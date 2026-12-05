@@ -32,7 +32,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-EXE = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'
+EXE = os.environ.get('UX_CHROME',
+                     '/opt/pw-browsers/chromium-1194/chrome-linux/chrome')
 HOST, PORT = '127.0.0.1', int(os.environ.get('PDF_TEST_PORT', 5099))
 B = 'http://%s:%d' % (HOST, PORT)
 DEVA = re.compile(r'[ऀ-ॿ]')
