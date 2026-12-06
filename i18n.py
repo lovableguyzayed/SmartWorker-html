@@ -1480,6 +1480,13 @@ TRANSLATIONS = {
         'New Designation': 'नया पद',
         'No Notifications': 'कोई सूचना नहीं',
         'No Work, No Pay': 'काम नहीं तो पैसा नहीं',
+        # Said where the toggle used to sit in the monthly section, because
+        # the toggle did nothing there and the employer had no way to know.
+        'For a monthly salary, absences follow the salary rule: the paid leaves allowed each month and the cut for each extra day. No Work, No Pay applies to daily wages only.':
+            'महीने की तनख़्वाह में गैरहाज़िरी तनख़्वाह के नियम से चलती है — '
+            'महीने में कितनी छुट्टी पैसे के साथ मिलती है, और उससे ज़्यादा हर '
+            'दिन पर कितना कटेगा। “काम नहीं तो पैसा नहीं” सिर्फ़ दिहाड़ी पर '
+            'लागू होता है।',
         'No attendance allowed': 'हाज़िरी नहीं लग सकती',
         'No attendance users yet.': 'अभी कोई हाज़िरी वाला उपयोगकर्ता नहीं।',
         'No change': 'कोई बदलाव नहीं',

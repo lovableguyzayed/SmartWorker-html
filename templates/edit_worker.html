@@ -545,13 +545,30 @@
                             {{ _('Absence Policy') }}
                         </h3>
                         <div class="space-y-3">
-                            <div class="flex items-center justify-between p-3 bg-white rounded-xl border border-red-200">
-                                <span class="text-sm font-medium text-gray-700">{{ _('No Work, No Pay') }}</span>
-                                <label class="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" name="no_work_no_pay" {% if not worker or worker.no_work_no_pay %}checked{% endif %} class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-red-300/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-500"></div>
-                                </label>
-                            </div>
+                            {# "No Work, No Pay" was a working toggle here and did
+                               nothing at all for a monthly worker: the flag is only
+                               read in the daily-wage branch of the pay calculation.
+                               Measured on Rs 23,000 with five absent days marked,
+                               the month came to Rs 20,345 whether it was on or off,
+                               so an employer could switch it off, watch it save, and
+                               believe he was paying Rs 2,655 he was not.
+
+                               A monthly man's absences are governed by the salary
+                               rule instead -- paid leaves allowed, and the cut per
+                               extra day -- which is the richer rule and the one that
+                               actually runs.
+
+                               The hidden field is emitted ONLY when the stored value
+                               is true, because the route reads this as
+                               'no_work_no_pay' in request.form: a field that was
+                               present but empty would read as true and quietly flip
+                               a stored false on every save. #}
+                            {% if not worker or worker.no_work_no_pay %}
+                            <input type="hidden" name="no_work_no_pay" value="1">
+                            {% endif %}
+                            <p class="text-xs text-red-900 p-3 bg-white rounded-xl border border-red-200">
+                                {{ _('For a monthly salary, absences follow the salary rule: the paid leaves allowed each month and the cut for each extra day. No Work, No Pay applies to daily wages only.') }}
+                            </p>
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Half Day Rate') }}</label>
                                 <div class="relative">
