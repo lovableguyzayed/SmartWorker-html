@@ -233,6 +233,18 @@ with app.test_client() as s:
             worker_id=IDS['out'], amount=500.0, date=DAY).count()
     check('nor record one for a worker off their list', outside, 0)
 
+    # nor dated into a month no screen looks at. The ledger's span stops at
+    # the end of the current month, so money dated past it is in neither the
+    # worker's account nor any payroll figure — see tests/test_future_money.
+    ahead = TODAY + timedelta(days=3)
+    s.post('/me/team/transaction', data={'worker_id': IDS['a'], 'txn_type': 'advance',
+                                         'amount': '500', 'date': ahead.isoformat()},
+           follow_redirects=True)
+    with app.app_context():
+        future_money = m.WorkerTransaction.query.filter_by(
+            worker_id=IDS['a'], date=ahead).count()
+    check('nor record money dated in the future', future_money, 0)
+
     # a zero or negative amount
     for bad in ('0', '-500'):
         s.post('/me/team/transaction', data={'worker_id': IDS['b'], 'txn_type': 'advance',

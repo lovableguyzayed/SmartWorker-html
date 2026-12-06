@@ -1979,6 +1979,8 @@ FLASH_MESSAGES = {
             'तनख़्वाह के हिसाब का नियम सेव हो गया। जिस वेतन पर “दे दिया” लगा है, उस पर असर नहीं पड़ेगा।',
         'That date is in the future — attendance cannot be marked yet.':
             'यह तारीख़ आगे की है — अभी हाज़िरी नहीं लग सकती।',
+        'That date is in the future. Record the money on the day it actually changed hands.':
+            'यह तारीख़ आगे की है। पैसा जिस दिन असल में दिया या लिया गया, उसी दिन का लिखें।',
         'This account has been disabled. Please contact the Administrator.':
             'यह खाता बंद कर दिया गया है। एडमिन से कहें।',
         'This mobile number is already registered to another account.':

@@ -4560,6 +4560,13 @@ def supervisor_transaction():
     if amount <= 0:
         flash('Transaction amount must be greater than zero.', 'error')
         return redirect(back)
+    # Same guard as transactions_save: see the note there for what a future
+    # date does to the account. A mukadam picks the date off the team screen,
+    # so this is less likely here, but the hole is the same hole.
+    if on_date > today_ist():
+        flash('That date is in the future. Record the money on the day it '
+              'actually changed hands.', 'error')
+        return redirect(url_for('supervisor_team'))
 
     mode, reference, mode_errors = _payment_mode_and_reference(request.form)
     for problem in mode_errors:
@@ -5557,6 +5564,16 @@ def transactions_save():
         txn_date = datetime.strptime(txn_date_raw, '%Y-%m-%d').date()
     except (TypeError, ValueError):
         txn_date = today_ist()
+    # A year typed wrong is how money disappears. The ledger's span stops at
+    # the end of the current month, so a ₹5,000 advance dated next year is
+    # filtered out of the worker's account AND is in no month payroll will
+    # deduct it from — while the flash below cheerfully says payroll updates
+    # by itself. Attendance has refused a future date for a long time; money
+    # had not, and money is the half that is harder to notice.
+    if txn_date > today_ist():
+        flash('That date is in the future. Record the money on the day it '
+              'actually changed hands.', 'error')
+        return redirect(redirect_to)
 
     mode, reference, mode_errors = _payment_mode_and_reference(request.form)
     for problem in mode_errors:

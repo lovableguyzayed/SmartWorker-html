@@ -35,7 +35,7 @@
             <select name="worker" data-act="submit-form" class="p-2.5 bg-white/20 border border-white/30 rounded-xl text-white text-sm">
                 <option value="0" class="text-gray-800">{{ _('All workers') }}</option>
                 {% for w in workers %}
-                <option value="{{ w.id }}" {{ 'selected' if w.id == worker_filter }} class="text-gray-800">{{ w.full_name }}</option>
+                <option value="{{ w.id }}" {{ 'selected' if w.id == worker_filter }} class="text-gray-800">{{ w.full_name }} ({{ w.worker_id }})</option>
                 {% endfor %}
             </select>
         </form>
@@ -209,7 +209,11 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Date') }}</label>
-                        <input type="date" name="date" id="txn-date" value="{{ today.isoformat() }}" required
+                        {# max stops the picker offering tomorrow. The route
+                           refuses a future date anyway -- a phone keyboard can
+                           still type one straight into the field. #}
+                        <input type="date" name="date" id="txn-date" value="{{ today.isoformat() }}"
+                               max="{{ today.isoformat() }}" required
                                class="w-full p-3 border border-lightGray rounded-xl">
                     </div>
                 </div>
