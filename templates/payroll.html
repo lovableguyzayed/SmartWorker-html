@@ -125,6 +125,21 @@
     </section>
     {% endif %}
 
+    {% if totals.left_unmarked_count %}
+    {# Separate from the banner above on purpose. A man still on the roster
+       whose days nobody marked is the setting doing what it says; a man who
+       has LEFT will never be marked absent by anybody, so the rest of his
+       month pays itself. Said before Generate, with the figure, because the
+       row otherwise reads as an ordinary full month -- which is exactly what
+       it is. #}
+    <section class="bg-amber-50 border border-amber-200 rounded-3xl p-4">
+        <p class="text-sm text-amber-900 font-semibold">
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ _('%(count)s worker(s) who have left are being paid for %(days)s day(s) nobody marked.') % {'count': totals.left_unmarked_count, 'days': totals.left_unmarked_days} }}
+        </p>
+        <p class="text-xs text-amber-800 mt-1">{{ _('Nobody will mark them absent now, so those days pay themselves. Mark the days they did not work, or pay a part amount when you hand the money over.') }}</p>
+    </section>
+    {% endif %}
+
     <!-- Generate / Refresh -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <div>
@@ -209,6 +224,10 @@
                            man still on the roster. #}
                         {% if row.has_left %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fee2e2;color:#b91c1c">{{ _('Has left') }}</span>{% endif %}
                         {% if row.never_marked %}<span class="inline-block bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap">{{ _('Attendance never marked') }}</span>{% endif %}
+                        {# The number, on the row itself, for the man it is
+                           about. The banner totals it; this says which of
+                           them and how much of his month. #}
+                        {% if row.left_unmarked_days %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(days)s unmarked day(s) being paid') % {'days': row.left_unmarked_days} }}</span>{% endif %}
                     </div>
                 </a>
 

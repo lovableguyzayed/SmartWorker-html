@@ -1276,6 +1276,18 @@ TRANSLATIONS = {
         # Paid without a single attendance mark. The figure looks like any
         # other month, which is exactly why it has to be said.
         'Attendance never marked': 'हाज़िरी कभी नहीं लगी',
+        # A man who has left is never going to be marked absent by anybody,
+        # so the rest of his month pays itself. The figure is exact: days
+        # times the rate the month was actually priced at.
+        '%(count)s worker(s) who have left are being paid for %(days)s day(s) nobody marked.':
+            '%(count)s मज़दूर, जो काम छोड़ चुके हैं, उन %(days)s दिनों का पैसा '
+            'पा रहे हैं जिन पर किसी ने हाज़िरी नहीं लगाई।',
+        'Nobody will mark them absent now, so those days pay themselves. Mark the days they did not work, or pay a part amount when you hand the money over.':
+            'अब उन्हें कोई गैरहाज़िर नहीं लगाएगा, इसलिए वे दिन अपने आप जुड़ '
+            'जाते हैं। जिन दिनों वे नहीं आए उन पर गैरहाज़िर लगा दें, या पैसा '
+            'देते वक़्त उतना ही दें जितना बनता है।',
+        '%(days)s unmarked day(s) being paid':
+            'बिना हाज़िरी के %(days)s दिन का पैसा''',
         '%(count)s worker(s) are being paid with no attendance marked at '
         'all this month.':
             'इस महीने %(count)s मज़दूरों को तनख़्वाह मिल रही है जबकि उनकी '

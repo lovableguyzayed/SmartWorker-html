@@ -3926,6 +3926,22 @@ def _build_payroll_rows(month, year):
             if record_status == 'partial':
                 partial_count += 1
 
+        # Unmarked days this policy did not charge for, on a departed man.
+        # Both counts come out of the salary breakdown, which reports them
+        # whatever the policy says, so nothing is recomputed here.
+        #
+        # Days only, no rupee figure, and that is deliberate. days x the
+        # month's daily rate does NOT reconcile to the salary: the basis is
+        # 26 days while October has 31, so a man present 10 days scores
+        # ₹8,850 worked plus ₹17,700 unmarked against a salary of ₹23,000 —
+        # the parts come to more than the whole. A money figure that cannot
+        # be added up is worse than none, and the day count is exact.
+        _breakdown = (pay_summary or {}).get('salary_breakdown') or {}
+        _unpaid_for = (int(_breakdown.get('unmarked_days') or 0)
+                       - int(_breakdown.get('charged_unmarked_days') or 0))
+        left_unmarked_days = (_unpaid_for if worker.id in departed_ids
+                              and _unpaid_for > 0 and net_pay > 0.005 else 0)
+
         rows.append({
             'worker': worker,
             'frozen': frozen,
@@ -3956,6 +3972,26 @@ def _build_payroll_rows(month, year):
             # the screen says so rather than listing him as though
             # nothing had changed.
             'has_left': worker.id in departed_ids,
+            # Days nobody marked, on a man who has left, being paid.
+            #
+            # For somebody still on the roster that is the employer's own
+            # setting working as intended: a monthly salary is paid unless
+            # an absence is marked, and absences get marked. For a man who
+            # has left, that premise can never come true — nobody is going
+            # to mark him absent for the rest of the month, so every
+            # remaining day pays automatically and in silence.
+            #
+            # Measured on a monthly worker on ₹23,000, basis 26 days, rate
+            # ₹885: present 10 days, left, and the month still came to
+            # ₹23,000 rather than ₹8,850. The figure on the screen looks
+            # exactly like a full ordinary month, because it is one.
+            #
+            # The arithmetic is NOT touched here. Only the employer knows
+            # the day he actually stopped, and this app has no field for
+            # it — so guessing it from the last marked day could as easily
+            # underpay a man as overpay one. What the screen owes him is
+            # the number, not a silent correction.
+            'left_unmarked_days': left_unmarked_days,
         })
 
     return rows, {
@@ -3972,6 +4008,8 @@ def _build_payroll_rows(month, year):
         # the employer taps Generate, rather than only on whichever rows he
         # happens to scroll past.
         'never_marked_count': sum(1 for r in rows if r['never_marked']),
+        'left_unmarked_count': sum(1 for r in rows if r['left_unmarked_days']),
+        'left_unmarked_days': sum(r['left_unmarked_days'] for r in rows),
     }, start_date
 
 
