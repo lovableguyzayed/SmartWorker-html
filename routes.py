@@ -7739,6 +7739,45 @@ def _lparts(value):
     return ' · '.join(piece(part) for part in text.split('·'))
 
 
+@app.template_filter('lntitle')
+def _lntitle(value):
+    """A notification's first line, in the reader's language.
+
+    The body has been translated piece by piece for a while — "bulk"
+    becomes "एक साथ कई", "scanner" becomes "स्कैनर". The title never was:
+    it is printed raw, and `lparts` would not help it because it splits on
+    the dot and a title is joined by an em dash. So the line an owner
+    actually reads on the notifications screen stayed in English:
+
+        3 workers — present
+        Ramesh Thapa (USC010) — half day
+
+    The part after the dash is the whole point of the line, and the part
+    before it is either somebody's name, which must not be touched, or a
+    count and its noun.
+
+    Stored titles are canonical English — see bulk._plural_en for why that
+    matters — so this is a display-time lookup and nothing in the database
+    changes.
+    """
+    text = (value or '').strip()
+    if not text or NOTE_DASH not in text:
+        return text
+    lang = _current_lang()
+    head, _, tail = text.partition(NOTE_DASH)
+
+    # The status or label: 'present', 'on leave', 'checked out', or a
+    # transaction's proper name. Anything unknown passes through.
+    said = i18n.translate(tail.strip(), lang)
+
+    # '3 workers' -> '3 मज़दूर'. A name is left exactly as it was written.
+    count = re.match(r'^(\d+)\s+(\S+)$', head.strip())
+    if count:
+        head = '%s %s' % (count.group(1),
+                          i18n.bulk_noun(count.group(2), lang))
+    return '%s%s%s' % (head, NOTE_DASH, said)
+
+
 @app.template_filter('ltxn')
 def _ltxn(value):
     """A transaction type as its proper label, in the reader's language.

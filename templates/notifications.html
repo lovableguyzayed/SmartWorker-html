@@ -37,7 +37,7 @@
         <div class="space-y-3 mb-5">
             {% for row in group.rows %}
             <div class="bg-white rounded-2xl shadow border p-4 {{ 'border-accent/40' if row.unread else 'border-gray-100 opacity-70' }}"
-                 data-ms-item="{{ row.ids|join(',') }}" data-ms-label="{{ row.title }}">
+                 data-ms-item="{{ row.ids|join(',') }}" data-ms-label="{{ row.title|lntitle }}">
                 <div class="flex items-start space-x-3">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0
                         {{ 'bg-blue-100 text-blue-600' if row.category == 'attendance' else 'bg-gray-100 text-gray-500' }}">
@@ -50,7 +50,7 @@
                             {%- elif row.names -%}
                                 {{ row.names[0] }}{{ ' — ' }}{{ _(row.outcome) }}
                             {%- else -%}
-                                {{ row.title }}
+                                {{ row.title|lntitle }}
                             {%- endif -%}
                         </div>
                         {% if row.shown %}

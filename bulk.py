@@ -94,8 +94,30 @@ def _plural(n, singular, plural=None):
     copied across untouched. "Deleted 3 workers." becomes "3 मज़दूर मिटा
     दिए।" only if the noun was already Hindi on the way in.
     """
-    word = singular if n == 1 else (plural or singular + 's')
-    return i18n.bulk_noun(word, R._current_lang())
+    return i18n.bulk_noun(_plural_en(n, singular, plural),
+                          R._current_lang())
+
+
+def _plural_en(n, singular, plural=None):
+    """The counted noun in English, for text that gets STORED.
+
+    Everything _plural() feeds is a message on its way to a screen, so
+    translating the noun there is right. A notification row is different:
+    it is written to the database once and read later, possibly by somebody
+    reading in the other language, and this app keeps stored prose in
+    canonical English and translates it at the point of display -- that is
+    what i18n.translate_note and _NOTE_PATTERNS_SOURCE are for.
+
+    I broke that when _plural started translating. Measured, the title a
+    bulk attendance mark stores:
+
+        admin working in English   '3 workers — present'
+        admin working in Hindi     '3 मज़दूर — present'
+
+    Half translated, permanently, and unreachable by the display-time
+    translator afterwards, because that matches against the English.
+    """
+    return singular if n == 1 else (plural or singular + 's')
 
 
 # --------------------------------------------------------------------------
@@ -217,7 +239,9 @@ def _bulk_attendance(action):
             where.append(f'{len(sites)} sites')
         where.append('bulk')
         R.notify_admin(
-            f'{changed} {_plural(changed, "worker")}'
+            # _plural_en, not _plural: this goes into the database and is
+            # translated when somebody reads it. See _plural_en's note.
+            f'{changed} {_plural_en(changed, "worker")}'
             f'{R.NOTE_DASH}{labels.get(action, action)}',
             ' · '.join(where),
         )

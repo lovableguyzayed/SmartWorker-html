@@ -1234,6 +1234,12 @@ TRANSLATIONS = {
         'absent': 'ग़ैरहाज़िर',
         'late': 'देर से',
         'half day': 'आधा दिन',
+        # The status words a notification title ends in. 'present', 'absent',
+        # 'late' and 'half day' were already here; these three were the ones
+        # a bulk mark or a check-out writes and nothing could translate.
+        'on leave': 'छुट्टी पर',
+        'checked out': 'छुट्टी हो गई',
+        'worker': 'मज़दूर',
         'leave': 'छुट्टी',
         'not marked': 'नहीं लगी',
         'disabled': 'बंद',
