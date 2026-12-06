@@ -125,6 +125,20 @@
     </section>
     {% endif %}
 
+    {% if totals.overtime_unpriced_count %}
+    {# Overtime switched on, hours recorded, and no rate to price them with.
+       That is the state a worker starts life in -- overtime_enabled defaults
+       to on, the rate defaults to empty -- so the gate records his extra
+       hours and the money is zero. No rate is invented: what it should be is
+       the employer's to say. #}
+    <section class="bg-amber-50 border border-amber-200 rounded-3xl p-4">
+        <p class="text-sm text-amber-900 font-semibold">
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ _('%(hours)s hour(s) of overtime are recorded this month with no overtime rate set, for %(count)s worker(s).') % {'hours': totals.overtime_unpriced_hours, 'count': totals.overtime_unpriced_count} }}
+        </p>
+        <p class="text-xs text-amber-800 mt-1">{{ _('Nothing is being paid for those hours. Set an overtime rate on the worker, or switch overtime off if it is not paid here.') }}</p>
+    </section>
+    {% endif %}
+
     {% if totals.left_unmarked_count %}
     {# Separate from the banner above on purpose. A man still on the roster
        whose days nobody marked is the setting doing what it says; a man who
@@ -227,6 +241,7 @@
                         {# The number, on the row itself, for the man it is
                            about. The banner totals it; this says which of
                            them and how much of his month. #}
+                        {% if row.overtime_unpriced_hours %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(hours)s overtime hour(s) unpaid: no rate') % {'hours': row.overtime_unpriced_hours} }}</span>{% endif %}
                         {% if row.left_unmarked_days %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(days)s unmarked day(s) being paid') % {'days': row.left_unmarked_days} }}</span>{% endif %}
                     </div>
                 </a>

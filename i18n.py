@@ -1287,7 +1287,18 @@ TRANSLATIONS = {
             'जाते हैं। जिन दिनों वे नहीं आए उन पर गैरहाज़िर लगा दें, या पैसा '
             'देते वक़्त उतना ही दें जितना बनता है।',
         '%(days)s unmarked day(s) being paid':
-            'बिना हाज़िरी के %(days)s दिन का पैसा''',
+            'बिना हाज़िरी के %(days)s दिन का पैसा',
+        # Overtime recorded with no rate to price it. The hours are real and
+        # on the payslip; the money is zero and nothing used to say so.
+        '%(hours)s hour(s) of overtime are recorded this month with no overtime rate set, for %(count)s worker(s).':
+            'इस महीने %(count)s मज़दूरों के %(hours)s घंटे ओवरटाइम दर्ज हैं, '
+            'पर ओवरटाइम का रेट तय नहीं है।',
+        'Nothing is being paid for those hours. Set an overtime rate on the worker, or switch overtime off if it is not paid here.':
+            'उन घंटों का कोई पैसा नहीं दिया जा रहा। मज़दूर पर ओवरटाइम का रेट '
+            'भर दें, या अगर यहाँ ओवरटाइम का पैसा नहीं मिलता तो ओवरटाइम बंद '
+            'कर दें।',
+        '%(hours)s overtime hour(s) unpaid: no rate':
+            '%(hours)s घंटे ओवरटाइम बिना पैसे: रेट नहीं है',
         '%(count)s worker(s) are being paid with no attendance marked at '
         'all this month.':
             'इस महीने %(count)s मज़दूरों को तनख़्वाह मिल रही है जबकि उनकी '

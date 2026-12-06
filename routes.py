@@ -4001,6 +4001,34 @@ def _build_payroll_rows(month, year):
         left_unmarked_days = (_unpaid_for if worker.id in departed_ids
                               and _unpaid_for > 0 and net_pay > 0.005 else 0)
 
+        # Overtime recorded, overtime switched on, and no rate to price it
+        # with. overtime_enabled defaults to True on every new worker and
+        # overtime_rate defaults to None, so this is the state a worker
+        # starts life in: the gate records his extra hours, the payslip
+        # carries the minutes, and the money is zero.
+        #
+        # Measured on a daily man at ₹600 with two hours extra on each of 26
+        # days: 3,120 minutes on the payslip, ₹0 of overtime pay, and not one
+        # word in the policy notes. At ₹75 an hour that is ₹3,900 of his
+        # month, and the Factories Act puts overtime at twice the ordinary
+        # rate, which would make it ₹7,800.
+        #
+        # A rate is NOT invented here. What it should be is the employer's to
+        # say, and guessing it would quietly move real wages. The number is
+        # said instead, the way the minimum-wage floor is said.
+        #
+        # A worker with overtime switched OFF is left alone: the employer has
+        # made a decision there, and the minutes are recorded for the record
+        # rather than for pay. The whole signal is the difference between
+        # "switched on but unpriced" and "switched off".
+        _ot_minutes = int((pay_summary or {}).get('overtime_minutes') or 0)
+        overtime_unpriced = bool(
+            getattr(worker, 'overtime_enabled', False)
+            and _ot_minutes > 0
+            and not worker.overtime_rate)
+        overtime_unpriced_hours = (round(_ot_minutes / 60.0, 1)
+                                   if overtime_unpriced else 0)
+
         rows.append({
             'worker': worker,
             'frozen': frozen,
@@ -4051,6 +4079,7 @@ def _build_payroll_rows(month, year):
             # underpay a man as overpay one. What the screen owes him is
             # the number, not a silent correction.
             'left_unmarked_days': left_unmarked_days,
+            'overtime_unpriced_hours': overtime_unpriced_hours,
         })
 
     return rows, {
@@ -4069,6 +4098,10 @@ def _build_payroll_rows(month, year):
         'never_marked_count': sum(1 for r in rows if r['never_marked']),
         'left_unmarked_count': sum(1 for r in rows if r['left_unmarked_days']),
         'left_unmarked_days': sum(r['left_unmarked_days'] for r in rows),
+        'overtime_unpriced_count': sum(
+            1 for r in rows if r['overtime_unpriced_hours']),
+        'overtime_unpriced_hours': round(
+            sum(r['overtime_unpriced_hours'] for r in rows), 1),
     }, start_date
 
 
