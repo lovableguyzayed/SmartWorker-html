@@ -129,13 +129,30 @@ try:
                              service_workers='block')
         pg = ctx.new_page()
         pg.goto(B + '/login', wait_until='domcontentloaded')
-        pg.wait_for_timeout(700)
+        # Wait for the thing being waited FOR, not for a number of
+        # milliseconds. This test failed once in a full-suite run and passed
+        # four times after, isolated and in sequence, which is the signature
+        # of a fixed wait that is long enough on an idle machine and not on a
+        # busy one. Nothing here waits on a clock any more.
+        pg.wait_for_selector('input[name="username"]', timeout=20000)
+        pg.wait_for_selector('#signin-form button[type="submit"]',
+                             timeout=20000)
         pg.fill('input[name="username"]', 'demo@acme.test')
         pg.fill('input[name="password"]', 'demo12345')
         pg.click('#signin-form button[type="submit"]')
         pg.wait_for_url(lambda u: '/login' not in u, timeout=20000)
         pg.goto(B + '/scan', wait_until='domcontentloaded')
-        pg.wait_for_timeout(1200)
+        # static/js/offline-sync.js queues by replacing window.fetch, and
+        # every POST below depends on that replacement being in place: before
+        # it is, an offline fetch throws instead of queueing and the 202 check
+        # fails. The only mark it leaves is window.fetch no longer being
+        # native, so that is what gets polled.
+        pg.wait_for_function(
+            '() => typeof window.fetch === "function"'
+            ' && !/\\[native code\\]/.test(window.fetch.toString())',
+            timeout=20000)
+        pg.wait_for_selector('meta[name=csrf-token]', state='attached',
+                             timeout=20000)
 
         args = {'wid': WID, 'today': today_ist().isoformat()}
 
@@ -150,7 +167,8 @@ try:
         print('\n--- with no signal, it goes to the phone ---')
         ctx.set_offline(True)
         pg.evaluate("() => window.dispatchEvent(new Event('offline'))")
-        pg.wait_for_timeout(400)
+        pg.wait_for_function('() => navigator.onLine === false',
+                             timeout=20000)
         check('the browser agrees it is offline',
               pg.evaluate('() => navigator.onLine'), False)
 
