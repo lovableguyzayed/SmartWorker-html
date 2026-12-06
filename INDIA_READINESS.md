@@ -8,15 +8,26 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 61 test files, all passing. No English left on
-any Hindi screen. PF/ESI, a minimum wage floor, Aadhaar masked at rest and
-a backup you can take yourself are all built and merged — the statutory
-rules and the wage floor sit silent until you fill them in.
+**Where it stands now:** 81 test files, **all 81 passing, no failures**,
+and the shared test database left exactly as it was found. No English left
+on any Hindi screen, including the messages that only ever travel as JSON.
+PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
+take yourself are all built and merged — the statutory rules and the wage
+floor sit silent until you fill them in.
 
-**Three things are still yours and I cannot do them from here:** check
-which database `DATABASE_URL` points at before the free one expires, make
-the repository private, and change the two passwords that are in its
-history. They are at the end, under *Still needs a decision from you*.
+The zero is recent and it was not free. For many rounds the suite ran
+"three failures, pre-existing, not a regression", and I reported it that
+way each time. All three turned out to be tests measuring the wrong thing,
+and two of them had been broken by my own earlier fixes being correct. A
+gate that always shows three failures hides the fourth, and it did: one
+round lost an afternoon to a failure I could not attribute because the
+gate loop overwrote its own logs. Both are fixed. See *Round four* below.
+
+**What is still yours, and I cannot do any of it from here:** the database
+expiry (a running clock, and the most dangerous item in this document),
+the 50% statutory cap on deductions, making the repository private, the
+two passwords in its history, and the Aadhaar numbers already stored.
+They are at the end, under *Still needs a decision from you*.
 
 ---
 
@@ -299,17 +310,236 @@ with the wage book.
 
 ---
 
+## Round four: the money that two screens disagreed about
+
+The method that found most of this: take two places in the app that report
+the same fact, and check they agree. Four of the nine below came out of
+that, and they were the worst four, because each one was a figure somebody
+would act on.
+
+### 10. The account said a man was owed more than his own payslip did
+
+Every deduction that comes off a wage — PF, ESI, a late cut, an unpaid
+leave cut, a delay penalty — was computed, handed to the ledger, and
+thrown away. Measured on the plainest case there is, a monthly man on
+₹25,000 with EPF on:
+
+| payroll screen | | his account | |
+|---|---|---|---|
+| gross | ₹25,000 | earned | ₹25,000 |
+| deductions | ₹1,800 | **outstanding** | **₹25,000** |
+| **net payable** | **₹23,200** | | |
+
+₹1,800 apart, every month, compounding — ₹21,600 a year on one worker, and
+the account is the figure read out at the gate when somebody asks what he
+is owed. The advance had to stay counted once while fixing it: ₹25,000
+with EPF and a ₹5,000 peshgi reads earned 23,200, drawn 5,000, owed
+18,200. `d1a8621`, tests/test_ledger_deductions.py, 19 checks.
+
+### 11. The payslip printed a leave balance it then refused to honour
+
+Unused leave accrues from the joining date and three screens showed the
+total. Whether those days can be TAKEN is a policy question, and the
+answer is no unless you switch carry-forward on. Measured, ₹23,000, two
+paid leaves a month, joined January, 21 days taken in October:
+
+    the screens said   carried 18 days, chargeable 1 day
+    the payslip said   unpaid leave 19 days, deduction ₹16,815
+
+Both numbers were on the same payslip — "Carried 18" in one column, 19
+days docked a few lines below. ₹15,930 apart. No pay changed; three
+screens stopped describing a policy that was not running. `0361e63`,
+tests/test_leave_carry_forward.py, 24 checks, both settings.
+
+### 12. The worker's own payslip said he was paid more than he got
+
+The slip's figure is computed fresh; the green Paid tick comes from the
+saved record; nothing on it came from what was handed over. Pay a month of
+ten days at ₹600, then mark five days the mukadam missed:
+
+    the slip said          Net Payable ₹9,000, with a ✓ Paid
+    actually handed over   ₹6,000
+
+This is the sheet he keeps and would show anybody if he were short, and it
+was arguing against him. It now carries the amount handed over and says
+₹3,000 is still owed. `342baee` (and `6a2f8b6` for the employer's half of
+the same gap), tests/test_slip_paid_amount.py, 22 checks.
+
+### 13. A man who left mid-month vanished from the screen that pays him
+
+Marked inactive — which the app's own button says "keeps all records" —
+and then: payroll screen for October, **not there**, while his account
+said ₹9,735 owed. His last wage could not be paid through the normal flow
+at all. Same shape as the dues-screen bug fixed in round two; that fix
+went to one screen and not the other. `ea0ceba`,
+tests/test_leaver_payroll.py, 15 checks.
+
+### 14. Money dated in the future fell through every screen that recovers it
+
+₹5,000 of peshgi with the year typed wrong — 2027 for 2026 — and the app
+said "Payroll updates automatically." It does not:
+
+    his account      ₹3,600 owed → ₹3,600 owed   (nothing)
+    this month's net ₹3,600      → ₹3,600        (nothing deducted)
+
+The ledger's span stops at the end of the current month, so the row was in
+no month payroll could deduct it from and no month the account could show
+it in. Refused on both money routes now; back-dating still works, because
+writing up Tuesday's cash on Thursday is ordinary. `232473c`,
+tests/test_future_money.py, 15 checks.
+
+### 15. Deleting a worker erased money nobody could then prove
+
+One man's confirmation dialog read "64 attendance day(s)". What was
+actually at stake was ₹6,08,225 no screen would ever show again. Delete
+now refuses while the account has money in it, either direction — wages
+owed to him, or peshgi to recover from him — and the bulk path refuses
+too, which mattered more because ticking twenty boxes has no dialog at
+all. A worker entered by mistake, at ₹0, still goes. `01bb95f`,
+tests/test_delete_unsettled.py, 24 checks.
+
+### 16. ESI was charged to a man it does not cover
+
+A wage ceiling asks about the WAGE. ESI stops above ₹21,000 a month, so a
+supervisor on ₹25,000 is never an ESI employee — but the test was applied
+to what the month happened to pay, and a joining month pays a part month:
+
+    joined the 1st,  earned ₹25,000   no ESI                      right
+    joined the 25th, earned ₹6,734    ESI ₹51 + employer ₹219     wrong
+
+Inside ESI in his joining month and outside it the next, and it recurs
+every time a man leaves or is away long enough. The ceiling now asks about
+the contracted wage; a daily rate is converted on the same basis the month
+is priced at. EPF is unchanged, because it IS charged on wages paid.
+`340c454`, tests/test_statutory_cover.py, 16 checks, both directions.
+
+### 17. Overtime was recorded, shown, and paid at nothing
+
+`overtime_enabled` defaults to on and the rate defaults to empty, so that
+is the state every new worker starts in. Two hours extra on each of 26
+days at ₹600 a day:
+
+    52 hours on the payslip, ₹0 of overtime pay, and not one word anywhere
+
+No rate is invented — what overtime is worth here is yours to say — but
+the hours are now said, on the row and in a banner. A worker whose
+overtime is switched OFF raises nothing, because that is a decision you
+made. `b3c1c14`, tests/test_overtime_unpriced.py, 20 checks.
+
+### 18. A man who left kept drawing for days nobody marked
+
+Monthly pay is the salary minus the absences that were marked. For a man
+still on the roll that is fine; for one who has left, nobody will ever
+mark him absent again, so the rest of the month pays itself. Ten days
+worked, then gone: still ₹23,000. The days are now counted on the screen.
+Pay is NOT changed, because only you know the day he stopped and the app
+has no field for it — guessing from the last marked day could underpay a
+man his final wage, which is the worse of the two mistakes. `5086c16`,
+tests/test_left_unmarked.py, 23 checks.
+
+### 19. A toggle in the monthly form did nothing and said nothing
+
+"No Work, No Pay" is read in one place — the daily-wage branch — and was
+offered as a working switch in the monthly section too. 21 days present, 5
+absent, ₹23,000: ₹20,345 whether it was on or off. You could switch it
+off, watch it save, and believe you were paying ₹2,655 you were not.
+`3bb5013`, tests/test_no_work_no_pay.py, 18 checks.
+
+### Hindi, the half that could not be seen
+
+Every bulk action — tick boxes, press delete, mark paid — answered in
+English on a Hindi screen. All 32 messages. The plumbing was there all
+along; the translation table had no entry for any of them, so the hook
+looked each one up, found nothing, and correctly passed the English
+through. The sweep in `tools/ux` could not see them because it reads
+rendered HTML and these only ever travel as JSON. One of them already had
+a Hindi translation written that had never once fired, and that is what
+gave it away. Four more were found by scanning every `jsonify()` in
+routes.py, among them the whole password-reset flow. `c26e856`.
+
+### What was checked here and held
+
+Said plainly so nobody looks twice: the CSV and xlsx exports cannot
+disagree with the payroll screen (same code builds both); `/me` and
+`/me/payslip` cannot disagree with each other (same context); the
+dashboard carries no money at all; February and leap years are handled
+properly; future-dated **attendance** was already refused in six places;
+and a worker who joins AND leaves inside one month comes out right —
+joined the 10th, worked eleven days, ₹9,735 monthly or ₹6,600 daily, with
+both accounts agreeing and the join date correctly capping the month.
+
+---
+
+## Round four's own lesson: the gate
+
+For many rounds this document could have said "three tests fail, they are
+pre-existing". It would have been true and useless. They were:
+
+* **test_departed_dues** compared the after-rows-minus-leavers against a
+  before-list that included everybody. Those are the same set only while
+  no departed worker is owed anything — and the fixture has one, owed
+  ₹1,08,000, who is on that screen *because of* the fix the test exists to
+  protect.
+* **test_whole_rupees** had a daily case made vacuous by the borrowed
+  worker's twelve-hour shift: 24 × ₹512.33 × 515/720 = ₹8,794.9983, whole
+  inside the file's own tolerance. It had been proving nothing.
+* **test_dues_queries** compared a per-worker query count against a month
+  span. The real protection — a query budget — passed throughout at 40
+  against 70.
+
+All three fixed in `79c41a1`, and the bounds re-proved by breaking the
+code they guard. The gate is zero now, so a failure in it means something.
+
+---
+
+---
+
 ## Still needs a decision from you
 
-### The database will expire
+### The database will expire — and the clock has been running a month
 
 Render's free Postgres is deleted 30 days after creation, plus a 14-day
-grace period, **with no backup**. If the live data is on it, there is a
-date on which it goes. Check which database `DATABASE_URL` points at.
+grace period, **with no backup of any kind**. That is not a risk, it is a
+schedule. More than a month has passed since this was first written down,
+and I cannot see your Render account to tell you how much of the grace
+period is left.
 
-The backup button above means you can now protect yourself whatever you
-decide — take one every month. But where this thing is hosted is your
-call, not mine, and it is still the item most likely to lose real work.
+Everything else in this document — nineteen fixed bugs, 81 passing tests —
+is worth exactly nothing the day that database is deleted. The roster, the
+attendance, the accounts, the arrears: all of it.
+
+Two things, both about five minutes:
+
+1. **Press Settings → backup** and keep the ZIP somewhere that is not
+   Render. It is built, it works, it writes 20 CSVs — the roster,
+   attendance, payroll, transactions, the lot.
+2. **Check `DATABASE_URL` and the plan on Render**, and when that database
+   was created.
+
+Where this is hosted is your call. Taking the backup is not really a call
+at all.
+
+### The 50% legal cap on deductions
+
+There is no cap on what deductions can take. Measured: a daily man at ₹600
+with ten days worked and a late-policy rule of ₹10 a minute, where each day
+was logged as arriving ten hours late — which one bad scan, or a night
+shift with no shift time set, will do:
+
+    gross ₹6,000   late deduction ₹60,000   net −₹54,000
+
+The payslip tells the worker he owes his employer ₹54,000.
+
+**Section 7(3) of the Payment of Wages Act** caps total deductions at 50%
+of wages (75% where co-operative society dues are involved). Applying that
+cap changes what people are actually paid, in both directions, so I am not
+doing it on my own judgement. Say the word and it goes in with a test.
+
+### The Aadhaar numbers already in the database
+
+New saves keep only the last four digits. The rows that were stored before
+that change still hold whatever was entered. Rewriting existing rows
+destroys data, so it waits for you to ask.
 
 ### The repository is public, and the old passwords are in its history
 
