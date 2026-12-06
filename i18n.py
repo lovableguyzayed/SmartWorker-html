@@ -1314,6 +1314,13 @@ TRANSLATIONS = {
             'कर दें।',
         '%(hours)s overtime hour(s) unpaid: no rate':
             '%(hours)s घंटे ओवरटाइम बिना पैसे: रेट नहीं है',
+        # A settled month is frozen at what it was paid at. If the attendance
+        # was corrected afterwards, the account carries the difference and
+        # this row used to say nothing about it.
+        'Worth %(amount)s more since it was paid':
+            'पैसा देने के बाद से %(amount)s ज़्यादा बनता है',
+        'Worth %(amount)s less since it was paid':
+            'पैसा देने के बाद से %(amount)s कम बनता है',
         '%(count)s worker(s) are being paid with no attendance marked at '
         'all this month.':
             'इस महीने %(count)s मज़दूरों को तनख़्वाह मिल रही है जबकि उनकी '

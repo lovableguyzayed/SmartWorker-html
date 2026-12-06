@@ -243,6 +243,21 @@
                            them and how much of his month. #}
                         {% if row.overtime_unpriced_hours %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(hours)s overtime hour(s) unpaid: no rate') % {'hours': row.overtime_unpriced_hours} }}</span>{% endif %}
                         {% if row.left_unmarked_days %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(days)s unmarked day(s) being paid') % {'days': row.left_unmarked_days} }}</span>{% endif %}
+                        {# A settled month is frozen at the figure it was paid
+                           at, which is right -- a closed month must not be
+                           rewritten by a later policy change. But if the
+                           attendance was corrected afterwards, this row keeps
+                           showing the old figure while the worker's account
+                           quietly carries the difference. Measured: a month
+                           paid at Rs 6,000, five missed days marked after,
+                           and the account said Rs 3,000 owed while this row
+                           still read Rs 6,000 and a green Paid tick.
+
+                           Two sentences rather than one with the direction in
+                           a slot, because owed-to-him and overpaid are
+                           opposite facts. #}
+                        {% if row.saved_net is not none and row.fresh_net > row.saved_net + 0.005 %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('Worth %(amount)s more since it was paid') % {'amount': (row.fresh_net - row.saved_net)|money0} }}</span>{% endif %}
+                        {% if row.saved_net is not none and row.fresh_net < row.saved_net - 0.005 %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('Worth %(amount)s less since it was paid') % {'amount': (row.saved_net - row.fresh_net)|money0} }}</span>{% endif %}
                     </div>
                 </a>
 
