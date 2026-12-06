@@ -2214,6 +2214,34 @@ def resolve_salary_policy(worker):
     return salary.resolve_policy(worker, base, override)
 
 
+def contracted_monthly_wage(worker, period_start, period_end):
+    """What this worker is engaged at for a month, or None if unknowable.
+
+    Not what he earned — what he is on. The two differ in his joining
+    month, in the month he leaves, and in any month he was away, and the
+    difference decides whether a wage ceiling covers him.
+
+    A daily or hourly rate is converted with the same basis the month is
+    priced at, so the answer matches the payslip's own arithmetic rather
+    than a second idea of how long a month is. A piece rate has no monthly
+    wage at all, so this returns None and the caller falls back to what was
+    earned, which is the behaviour this app always had.
+    """
+    pay_type = getattr(worker, 'pay_type', None)
+    if pay_type == 'monthly':
+        return float(worker.monthly_salary or 0) or None
+    policy = resolve_salary_policy(worker)
+    basis = salary.basis_days_for(policy, period_start, period_end)
+    if pay_type == 'daily':
+        rate = float(worker.daily_rate or 0)
+        return (rate * basis) or None
+    if pay_type == 'hourly':
+        rate = float(worker.hourly_rate or 0)
+        hours = float(getattr(worker, 'standard_working_hours', 0) or 8)
+        return (rate * hours * basis) or None
+    return None
+
+
 def _statutory_rules():
     """The account's statutory deductions, once per request.
 
@@ -2522,8 +2550,29 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     employer_statutory = 0.0
     statutory_breakdown = []
     wage_for_statutory = base_pay + overtime_pay
+    # Whether a ceiling covers this man is a question about his WAGE, not
+    # about what this particular month happened to pay him. ESI is the case
+    # that matters: coverage stops above the ceiling, so a man on ₹25,000
+    # who joined on the 25th and earned ₹6,734 was being pulled into ESI
+    # for his joining month and dropped out of it the next.
+    #
+    # Measured, same man, same contract, ceiling ₹21,000:
+    #
+    #   joined the 1st, earned ₹25,000    no ESI          (right)
+    #   joined the 25th, earned ₹6,734    ESI ₹51 + ₹219  (wrong)
+    #
+    # Both the deduction off his wage and the employer's ₹219 share were
+    # money neither of them owed. Overtime is left out of this for the same
+    # reason: it is wages for the contribution but not for deciding cover,
+    # and including it could push a man who IS covered out.
+    #
+    # What the percentage is taken OF does not change — that is the month's
+    # own gross, which is what EPF is rightly charged on and what the ₹808
+    # above was. Only the question of cover is asked of the wage.
+    wage_for_cover = (contracted_monthly_wage(worker, period_start, period_end)
+                      or wage_for_statutory)
     for rule in _statutory_rules():
-        if not rule.applies_to(wage_for_statutory):
+        if not rule.applies_to(wage_for_cover):
             continue
         rule_base = rule.base_for(wage_for_statutory)
         own = _whole(rule_base * float(rule.percent or 0) / 100.0)
