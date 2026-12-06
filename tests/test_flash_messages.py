@@ -126,6 +126,42 @@ uncovered = sorted(t for t in shaped
                    if i18n.translate_flash(t, 'hi') == t)
 check('every message carrying a value has a matching shape', uncovered, [])
 
+
+# --- and every message bulk.py can raise ----------------------------------
+# These are not flashes. The bulk endpoint answers in JSON and
+# multiselect.js toasts the text straight onto the screen, so for a long
+# time every one of them was in English whatever the language was set to,
+# and the Hindi sweep could not see them because it reads rendered HTML and
+# these never appear in any. bulk._msg() now sends them through
+# translate_flash, which is why they belong in this test: it is the only
+# thing that will notice the next one added without a translation.
+bulk_src = open(os.path.join(ROOT, 'bulk.py'), encoding='utf-8').read()
+bulk_plain, bulk_shaped = set(), set()
+for node in ast.walk(ast.parse(bulk_src)):
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == '_msg' and node.args):
+        continue
+    for text, interpolated in literals(node.args[0]):
+        text = ' '.join(text.split())
+        if not text:
+            continue
+        (bulk_shaped if interpolated else bulk_plain).add(text)
+
+check('bulk.py really does raise messages', len(bulk_plain) > 10, True)
+check('every plain message bulk.py raises has a translation',
+      sorted(t for t in bulk_plain if t not in table), [])
+check('every counted bulk message has a matching shape',
+      sorted(t for t in bulk_shaped if i18n.translate_flash(t, 'hi') == t), [])
+
+# The counted nouns go in already translated, because a shape copies a slot
+# across untouched. Without this the sentences above would come out as
+# "3 workers मिटा दिए गए।"
+check('the counted nouns are translated at the source',
+      i18n.bulk_noun('workers', 'hi'), 'मज़दूर')
+check('and an unknown noun falls back to English, not to nothing',
+      i18n.bulk_noun('widgets', 'hi'), 'widgets')
+check('and English is left alone', i18n.bulk_noun('workers', 'en'), 'workers')
+
 print('\n%d plain messages, %d shapes, %d failed'
       % (len(table), len(i18n._FLASH_PATTERNS['hi']), len(failures)))
 for f in failures:

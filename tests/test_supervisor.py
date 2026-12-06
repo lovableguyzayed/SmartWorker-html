@@ -243,6 +243,17 @@ with app.test_client() as s:
     with app.app_context():
         future_money = m.WorkerTransaction.query.filter_by(
             worker_id=IDS['a'], date=ahead).count()
+        # Cleaned up even though it should never exist. This test posts to a
+        # fixture worker, not a throwaway one, so anything it does write
+        # stays in the shared database -- and a row dated in the future
+        # fails test_payment_audit, which rightly reports a payment that
+        # falls outside every month it could be paying for. That is exactly
+        # what happened while the guard was removed to prove this check has
+        # teeth: the break left a Rs 500 advance behind and two unrelated
+        # tests failed on it afterwards.
+        m.WorkerTransaction.query.filter_by(
+            worker_id=IDS['a'], date=ahead).delete(synchronize_session=False)
+        db.session.commit()
     check('nor record money dated in the future', future_money, 0)
 
     # a zero or negative amount

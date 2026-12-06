@@ -3316,6 +3316,30 @@ def deactivate_worker(worker_id):
 def delete_worker(worker_id):
     worker = tenant_get_or_404(Worker, worker_id)
     name = worker.full_name
+    # An unsettled account is not deleted. The dialog already lists what the
+    # delete erases, with counts, but a count is not a rupee figure: "64
+    # attendance day(s)" does not read as "₹6,08,225 that nobody will ever
+    # be able to prove again", which is what it was on a real roster here.
+    # And it cuts both ways — a worker who has drawn ₹4,000 of peshgi more
+    # than he has earned is a debt the employer wants to keep, and deleting
+    # him is how the employer loses it.
+    #
+    # Not a general ban on deleting people. A worker created by mistake, with
+    # nothing earned and nothing drawn, is settled at ₹0 and goes. What this
+    # refuses is erasing money, and it points at the button one tap away on
+    # the same screen that keeps everything.
+    balance = worker_ledger(worker)['outstanding']
+    if balance > 0.005:
+        flash(f'{name} cannot be deleted while ₹{balance:,.2f} is still owed. '
+              f'Settle the account or mark the worker inactive instead — '
+              f'inactive keeps every record.', 'error')
+        return redirect(url_for('worker_profile', worker_id=worker.id))
+    if balance < -0.005:
+        flash(f'{name} cannot be deleted while ₹{-balance:,.2f} drawn in '
+              f'advance has not been earned back. Recover it or mark the '
+              f'worker inactive instead — inactive keeps every record.',
+              'error')
+        return redirect(url_for('worker_profile', worker_id=worker.id))
     AttendanceRecord.query.filter_by(worker_id=worker_id).delete()
     PayrollRecord.query.filter_by(worker_id=worker_id).delete()
     ProjectAssignment.query.filter_by(worker_id=worker_id).delete()

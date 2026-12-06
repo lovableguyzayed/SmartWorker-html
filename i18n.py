@@ -2029,6 +2029,34 @@ FLASH_MESSAGES = {
         'Create a login for this worker first.':
             'पहले इस मज़दूर का लॉगिन बनाएँ।',
         'Access Restricted': 'अनुमति नहीं है',
+
+        # Bulk actions — the tick-the-boxes toolbar on every list. These
+        # answer in JSON and are toasted by multiselect.js, so they were in
+        # English whatever the language was set to; bulk._msg now sends them
+        # through here. Terse on purpose: they land in a small toast.
+        'No records needed updating.': 'कुछ भी बदलने की ज़रूरत नहीं थी।',
+        'Invalid date.': 'तारीख़ ठीक नहीं है।',
+        'Nothing to update — those workers are not available on this date.':
+            'कुछ नहीं बदला — इस तारीख़ को वे मज़दूर उपलब्ध नहीं हैं।',
+        'No workers selected.': 'कोई मज़दूर नहीं चुना गया।',
+        'No records selected.': 'कोई रिकॉर्ड नहीं चुना गया।',
+        'No transactions selected.': 'कोई लेन-देन नहीं चुना गया।',
+        'No notifications selected.': 'कोई सूचना नहीं चुनी गई।',
+        'No closure days selected.': 'छुट्टी का कोई दिन नहीं चुना गया।',
+        'No attendance users selected.': 'हाज़िरी का कोई लॉगिन नहीं चुना गया।',
+        'No action given.': 'कौन सा काम करना है, यह नहीं बताया गया।',
+        'Missing payroll period.': 'कौन सा महीना है, यह नहीं बताया गया।',
+        'Choose a site or project first.': 'पहले साइट या प्रोजेक्ट चुनें।',
+        'Those workers have no saved payroll for this month — generate it first.':
+            'इस महीने का वेतन उन मज़दूरों के लिए सेव नहीं है — पहले बनाएँ।',
+        'None of those workers has an active assignment.':
+            'उनमें से किसी मज़दूर की कोई चालू तैनाती नहीं है।',
+        'Unknown list.': 'यह सूची पहचानी नहीं गई।',
+        'That action could not be completed. Nothing was changed.':
+            'यह काम पूरा नहीं हो सका। कुछ भी नहीं बदला।',
+        'No change — already in that state.':
+            'कुछ नहीं बदला — वे पहले से ही ऐसे ही हैं।',
+        'Those are already cancelled.': 'वे पहले से ही रद्द हैं।',
     },
 }
 
@@ -2051,12 +2079,109 @@ def _hi_money(shape):
     return repl
 
 
+#: The nouns a bulk action counts. A flash pattern cannot look a captured
+#: group up in a dictionary — whatever sits in a slot is copied across
+#: untouched — so "Deleted 3 workers." has to have its noun translated
+#: before it is interpolated, not after. bulk._plural() is the single place
+#: every one of those nouns passes through, which is why this table can be
+#: small and why it is read from there.
+#:
+#: Hindi does not inflect most of these for number the way English does, so
+#: the singular and the plural map to the same word, and the ones that do
+#: differ are spelled out rather than derived.
+#:
+#: Deliberately separate from TRANSLATIONS: 'project' there is the pay-type
+#: fragment 'ठेके की', which would read as nonsense counted ("3 ठेके की"),
+#: and 'day' there is a salary word. A count needs the plain noun.
+BULK_NOUNS = {
+    'hi': {
+        'worker': 'मज़दूर', 'workers': 'मज़दूर',
+        'record': 'रिकॉर्ड', 'records': 'रिकॉर्ड',
+        'transaction': 'लेन-देन', 'transactions': 'लेन-देन',
+        'assignment': 'तैनाती', 'assignments': 'तैनातियाँ',
+        'notification': 'सूचना', 'notifications': 'सूचनाएँ',
+        'day': 'दिन', 'days': 'दिन',
+        'user': 'लॉगिन', 'users': 'लॉगिन',
+        'site': 'साइट', 'sites': 'साइटें',
+        'project': 'प्रोजेक्ट', 'projects': 'प्रोजेक्ट',
+        'task': 'काम', 'tasks': 'काम',
+        'department': 'विभाग', 'departments': 'विभाग',
+    },
+}
+
+
+def bulk_noun(word, lang):
+    """One counted noun, for a bulk message, before it goes into a slot.
+
+    Returns the English unchanged when there is no entry, so a noun added
+    to bulk.py later reads oddly rather than not at all.
+    """
+    return BULK_NOUNS.get(lang, {}).get(word, word)
+
+
 #: Flash messages that carry a value. Same approach as the salary notes:
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
         (r'^(.+) will no longer be deducted\.$',
          r'\1 अब नहीं काटा जाएगा।'),
+        # Bulk actions. The noun in \2 arrives already in Hindi from
+        # bulk._plural(); these only have to put the sentence in the right
+        # order, which in Hindi means the verb goes last. The specific
+        # shapes come before the general ones — 'Deleted 3 workers and
+        # their records.' must not be eaten by 'Deleted 3 workers.'
+        (r'^Deleted (\S+) (.+) and their records\.$',
+         r'\1 \2 और उनके सारे रिकॉर्ड मिटा दिए।'),
+        (r'^(\S+) (.+) kept: money is still on their account\. Settle it, '
+         r'or mark them inactive to keep the records\.$',
+         r'\1 \2 नहीं मिटाए: उनके खाते में अभी पैसा बाक़ी है। हिसाब चुका '
+         r'दें, या इनएक्टिव कर दें ताकि रिकॉर्ड बना रहे।'),
+        (r'^Deleted (\S+) closure (.+)\.$',
+         r'छुट्टी के \1 \2 मिटा दिए।'),
+        (r'^Locked attendance on (\S+) closure (.+)\.$',
+         r'छुट्टी के \1 \2 पर हाज़िरी बंद कर दी।'),
+        (r'^Unlocked attendance on (\S+) closure (.+)\.$',
+         r'छुट्टी के \1 \2 पर हाज़िरी खोल दी।'),
+        # One shape here serves लेन-देन, सूचनाएँ, साइटें, लॉगिन and the
+        # rest, and Hindi has no verb form that agrees with all of them.
+        # The masculine plural is the usual default in an interface and is
+        # what this takes; को + singular was tried and is worse, because it
+        # needs the oblique noun ('सूचनाओं को', not 'सूचनाएँ को') and the
+        # table cannot hold a different case per sentence shape.
+        (r'^Deleted (\S+) (.+)\.$', r'\1 \2 मिटा दिए गए।'),
+        (r'^Activated (\S+) (.+)\.$', r'\1 \2 चालू कर दिए।'),
+        (r'^Deactivated (\S+) (.+)\.$', r'\1 \2 इनएक्टिव कर दिए।'),
+        (r'^Enabled (\S+) (.+)\.$', r'\1 \2 चालू कर दिए।'),
+        (r'^Disabled (\S+) (.+)\.$', r'\1 \2 बंद कर दिए।'),
+        (r'^Archived (\S+) (.+)\.$', r'\1 \2 पुराने में डाल दिए गए।'),
+        (r'^Restored (\S+) (.+)\.$', r'\1 \2 वापस चालू कर दिए गए।'),
+        (r'^Cancelled (\S+) (.+)\.$', r'\1 \2 रद्द कर दिए।'),
+        (r'^Ended (\S+) (.+)\.$', r'\1 \2 ख़त्म कर दीं।'),
+        (r'^Assigned (\S+) (.+)\.$', r'\1 \2 तैनात कर दिए।'),
+        (r'^Generated payroll for (\S+) (.+)\.$',
+         r'\1 \2 का वेतन बना दिया।'),
+        (r'^Marked (\S+) (.+) paid\.$', r'\1 \2 पर “दे दिया” लगा दिया।'),
+        (r'^Marked (\S+) (.+) pending\.$', r'\1 \2 पर “बाक़ी” लगा दिया।'),
+        (r'^Marked (\S+) (.+) read\.$', r'\1 \2 पढ़ी हुई मान लीं।'),
+        (r'^Marked (\S+) (.+) unread\.$', r'\1 \2 अनपढ़ी मान लीं।'),
+        (r'^No (.+) selected\.$', r'कुछ भी नहीं चुना गया।'),
+        (r'^(\S+) skipped — locked by a closure day\.$',
+         r'\1 छोड़ दिए — उस दिन छुट्टी है।'),
+        # Deleting a worker whose account still has money in it. Two
+        # sentences, not one with the direction in a slot: owed to him and
+        # drawn by him are opposite facts and the Hindi verb differs.
+        (r'^(.+?) cannot be deleted while (\S+) is still owed\. Settle the '
+         r'account or mark the worker inactive instead — inactive keeps '
+         r'every record\.$',
+         r'\1 को मिटाया नहीं जा सकता, क्योंकि \2 अभी देने बाक़ी हैं। हिसाब '
+         r'चुका दें, या मज़दूर को इनएक्टिव कर दें — इनएक्टिव करने पर सारा '
+         r'रिकॉर्ड बना रहता है।'),
+        (r'^(.+?) cannot be deleted while (\S+) drawn in advance has not '
+         r'been earned back\. Recover it or mark the worker inactive '
+         r'instead — inactive keeps every record\.$',
+         r'\1 को मिटाया नहीं जा सकता, क्योंकि पेशगी के \2 अभी कमाई से पूरे '
+         r'नहीं हुए हैं। वह वसूल कर लें, या मज़दूर को इनएक्टिव कर दें — '
+         r'इनएक्टिव करने पर सारा रिकॉर्ड बना रहता है।'),
         # Nothing to hand over, because the peshgi already exceeded the
         # month. The shortfall is a debt, not a wage.
         (r'^(.+?) has already drawn (\S+) for (.+?) (\d{4}), so there is '
@@ -2065,7 +2190,10 @@ _FLASH_PATTERNS_SOURCE = {
          r'\1 ने \3 \4 के लिए पहले ही \2 ले लिए हैं, इसलिए अब कुछ देना '
          r'नहीं है। जो बचा है वह उनके खाते में उनके नाम चढ़ा है और अगले '
          r'महीने से कटेगा।'),
-        (r'^(\d+) worker\(s\) had already drawn more than the month was '
+        # Was written against 'worker(s)', which bulk.py never emitted --
+        # it says 'workers'. The pattern therefore never fired, and because
+        # _msg did not translate at all, nobody could have noticed.
+        (r'^(\S+) (.+) had already drawn more than the month was '
          r'worth, so nothing was handed over for them\. It stands in '
          r'their account\.$',
          r'\1 मज़दूरों ने महीने की कमाई से ज़्यादा पहले ही ले लिया था, '

@@ -26,6 +26,7 @@ from models import (AttendanceRecord, ClosureDay, Department, LeaveAdjustment,
                     Notification, PayrollRecord, Project, ProjectAssignment,
                     Site, User, WorkTask, Worker, WorkerModification,
                     WorkerTransaction)
+import i18n
 import routes as R
 
 
@@ -54,7 +55,25 @@ def _ids():
 
 
 def _msg(text, category='success'):
-    return {'category': category, 'text': text}
+    """One bulk-action message, translated on its way into the JSON.
+
+    The flash path translates at the point of display — a template filter on
+    get_flashed_messages — which is why none of routes.py's hundred-odd
+    flash() calls had to change. This path has no display to hook: the
+    endpoint answers in JSON and multiselect.js toasts m.text straight onto
+    the screen. So every one of these messages arrived in English whatever
+    language the app was set to, and the Hindi sweep never saw them because
+    it reads rendered HTML and these are never in any.
+
+    One of them already had a Hindi shape written for it — the sentence
+    about workers who had drawn more than the month was worth — and it had
+    been sitting unused, which is how this was found.
+
+    _msg is the single funnel for all of them, so translating here covers
+    the lot, including any added later.
+    """
+    return {'category': category,
+            'text': i18n.translate_flash(text, R._current_lang())}
 
 
 def _reply(messages, success=True, **extra):
@@ -69,7 +88,17 @@ def _denied():
 
 
 def _plural(n, singular, plural=None):
-    return singular if n == 1 else (plural or singular + 's')
+    """The counted noun, in the reader's language.
+
+    Every bulk message that counts something takes its noun from here, so
+    this is the one place the translation has to happen — and it has to
+    happen HERE rather than in the Hindi pattern, because a pattern cannot
+    look a captured group up in the dictionary: what sits in a slot is
+    copied across untouched. "Deleted 3 workers." becomes "3 मज़दूर मिटा
+    दिए।" only if the noun was already Hindi on the way in.
+    """
+    word = singular if n == 1 else (plural or singular + 's')
+    return i18n.bulk_noun(word, R._current_lang())
 
 
 # --------------------------------------------------------------------------
@@ -238,10 +267,15 @@ def _bulk_workers(action):
                 w.status = target
                 touched += 1
         db.session.commit()
-        verb = 'Activated' if action == 'activate' else 'Deactivated'
-        return _reply([_msg(f'{verb} {touched} {_plural(touched, "worker")}.'
-                            if touched else 'No change — already in that state.',
-                            'success' if touched else 'info')])
+        # A sentence each rather than one with the verb in a slot: a Hindi
+        # pattern copies a slot across untouched, so '{verb} 3 मज़दूर.'
+        # would keep the one word that says what happened in English.
+        if not touched:
+            return _reply([_msg('No change — already in that state.', 'info')])
+        noun = _plural(touched, 'worker')
+        if action == 'activate':
+            return _reply([_msg(f'Activated {touched} {noun}.')])
+        return _reply([_msg(f'Deactivated {touched} {noun}.')])
 
     if action == 'delete':
         # Mirrors delete_worker() exactly: every table with a NOT NULL
@@ -249,7 +283,21 @@ def _bulk_workers(action):
         # foreign key and the whole batch fails. WorkerModification and
         # LeaveAdjustment were missing here, so deleting any worker who had
         # ever been promoted or had leave adjusted silently did nothing.
+        # A worker whose account still has money in it is not deleted, the
+        # same rule delete_worker() applies one at a time — and it matters
+        # more here, because this path has no per-worker dialog naming what
+        # goes. Ticking twenty boxes is how a wage debt gets erased twenty
+        # at a time without anybody reading a figure.
+        #
+        # The batch is not refused whole: the settled ones go, the ones with
+        # money stay, and the reply says how many and why. Refusing all
+        # twenty over one unsettled man would teach people to delete them
+        # singly, which is the same erasure with more taps.
+        kept = []
         for w in workers:
+            if abs(R.worker_ledger(w)['outstanding']) > 0.005:
+                kept.append(w)
+                continue
             AttendanceRecord.query.filter_by(worker_id=w.id).delete()
             PayrollRecord.query.filter_by(worker_id=w.id).delete()
             ProjectAssignment.query.filter_by(worker_id=w.id).delete()
@@ -258,7 +306,18 @@ def _bulk_workers(action):
             WorkerTransaction.query.filter_by(worker_id=w.id).delete()
             db.session.delete(w)
         db.session.commit()
-        return _reply([_msg(f'Deleted {n} {_plural(n, "worker")} and their records.')])
+        gone = n - len(kept)
+        messages = []
+        if gone:
+            messages.append(_msg(
+                f'Deleted {gone} {_plural(gone, "worker")} and their records.'))
+        if kept:
+            k = len(kept)
+            messages.append(_msg(
+                f'{k} {_plural(k, "worker")} kept: money is still on their '
+                f'account. Settle it, or mark them inactive to keep the '
+                f'records.', 'warning'))
+        return _reply(messages, success=bool(gone))
 
     if action == 'assign':
         site_id = request.form.get('site_id', type=int)
@@ -363,9 +422,10 @@ def _bulk_payroll(action):
             row.status = action
             row.finalized_at = now_ist() if action == 'paid' else None
         db.session.commit()
-        label = 'paid' if action == 'paid' else 'pending'
         done = len(rows) - drawn
-        messages = [_msg(f'Marked {done} {_plural(done, "record")} {label}.')]
+        noun = _plural(done, 'record')
+        messages = [_msg(f'Marked {done} {noun} paid.' if action == 'paid'
+                         else f'Marked {done} {noun} pending.')]
         if drawn:
             messages.append(_msg(
                 f'{drawn} {_plural(drawn, "worker")} had already drawn more '
@@ -395,9 +455,10 @@ def _bulk_transactions(action):
                 t.status = 'cancelled'
                 touched += 1
         db.session.commit()
-        return _reply([_msg(f'Cancelled {touched} {_plural(touched, "transaction")}.'
-                            if touched else 'Those are already cancelled.',
-                            'success' if touched else 'info')])
+        if not touched:
+            return _reply([_msg('Those are already cancelled.', 'info')])
+        return _reply([_msg(
+            f'Cancelled {touched} {_plural(touched, "transaction")}.')])
 
     if action == 'restore':
         for t in rows:
@@ -477,8 +538,9 @@ def _bulk_notifications(action):
         for item in rows:
             item.is_read = want
         db.session.commit()
-        label = 'read' if want else 'unread'
-        return _reply([_msg(f'Marked {n} {_plural(n, "notification")} {label}.')])
+        noun = _plural(n, 'notification')
+        return _reply([_msg(f'Marked {n} {noun} read.' if want
+                            else f'Marked {n} {noun} unread.')])
 
     if action == 'delete':
         for item in rows:
@@ -511,8 +573,12 @@ def _bulk_closures(action):
         for c in rows:
             c.allow_attendance = (action == 'unlock')
         db.session.commit()
-        verb = 'Locked' if action == 'lock' else 'Unlocked'
-        return _reply([_msg(f'{verb} attendance on {n} closure {_plural(n, "day")}.')])
+        noun = _plural(n, 'day')
+        if action == 'lock':
+            return _reply([_msg(
+                f'Locked attendance on {n} closure {noun}.')])
+        return _reply([_msg(
+            f'Unlocked attendance on {n} closure {noun}.')])
 
     return _reply([_msg('Unknown action.', 'error')], success=False)
 
@@ -535,7 +601,8 @@ def _bulk_entities(scope, action):
     model, noun = _ENTITY_MODELS[scope]
     rows = model.query.filter(model.id.in_(_ids())).all() if _ids() else []
     if not rows:
-        return _reply([_msg(f'No {noun}s selected.', 'info')], success=False)
+        return _reply([_msg(f'No {_plural(0, noun)} selected.', 'info')],
+                      success=False)
     n = len(rows)
 
     if action in ('archive', 'restore'):
@@ -543,8 +610,10 @@ def _bulk_entities(scope, action):
         for row in rows:
             row.status = target
         db.session.commit()
-        verb = 'Archived' if action == 'archive' else 'Restored'
-        return _reply([_msg(f'{verb} {n} {_plural(n, noun)}.')])
+        said = _plural(n, noun)
+        if action == 'archive':
+            return _reply([_msg(f'Archived {n} {said}.')])
+        return _reply([_msg(f'Restored {n} {said}.')])
 
     if action == 'delete':
         for row in rows:
@@ -571,8 +640,10 @@ def _bulk_attendance_users(action):
         for u in rows:
             u.status = target
         db.session.commit()
-        verb = 'Enabled' if action == 'enable' else 'Disabled'
-        return _reply([_msg(f'{verb} {n} {_plural(n, "user")}.')])
+        said = _plural(n, 'user')
+        if action == 'enable':
+            return _reply([_msg(f'Enabled {n} {said}.')])
+        return _reply([_msg(f'Disabled {n} {said}.')])
 
     if action == 'delete':
         for u in rows:
