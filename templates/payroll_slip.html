@@ -742,9 +742,24 @@
                         <div class="text-2xl font-bold mt-0.5 leading-snug">{{ pay_summary.estimated_pay|money2 }}</div>
                     </div>
                     {% if payroll_record and payroll_record.status == 'paid' %}
+                    {# The figure on the left is what the month is worth NOW,
+                       computed fresh. The tick comes from the saved record. So
+                       when attendance is corrected after the money changed
+                       hands, this box used to read "Net Payable Rs 9,000" with
+                       a green Paid tick beside it while Rs 6,000 had actually
+                       been handed over -- measured, five days marked late.
+
+                       This is the sheet the worker keeps. If he is short, the
+                       document was arguing against him, so it now says what
+                       was handed over and what is still owed. Both figures,
+                       not one: the amount paid is a fact about the past and
+                       cannot be read off the fresh total. #}
                     <div class="text-right">
                         <i class="fa-solid fa-circle-check text-green-300 text-3xl"></i>
                         <div class="text-xs opacity-90 mt-1">{{ _('Paid') }}</div>
+                        {% if payroll_record.settled_amount is not none %}
+                        <div class="text-[0.65rem] opacity-90">{{ payroll_record.settled_amount|money0 }}</div>
+                        {% endif %}
                     </div>
                     {% else %}
                     <div class="text-right">
@@ -753,6 +768,23 @@
                     </div>
                     {% endif %}
                 </div>
+
+                {# Said in words under the box, because a worker reading this on
+                   a phone should not have to subtract two figures himself. Two
+                   sentences rather than one with the direction in a slot: still
+                   owed and paid in excess are opposite facts. #}
+                {% if payroll_record and payroll_record.status == 'paid' and payroll_record.settled_amount is not none %}
+                {% set slip_gap = (pay_summary.estimated_pay - payroll_record.settled_amount)|round(2) %}
+                {% if slip_gap > 0.005 %}
+                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2 mt-2" data-pdf-block>
+                    {{ _('%(paid)s was handed over for this month. %(owed)s is still owed, because the attendance changed after payment.') % {'paid': payroll_record.settled_amount|money0, 'owed': slip_gap|money0} }}
+                </p>
+                {% elif slip_gap < -0.005 %}
+                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2 mt-2" data-pdf-block>
+                    {{ _('%(paid)s was handed over for this month, which is %(extra)s more than it now comes to, because the attendance changed after payment.') % {'paid': payroll_record.settled_amount|money0, 'extra': (-slip_gap)|money0} }}
+                </p>
+                {% endif %}
+                {% endif %}
 
                 {# Printed only where the salary calculation above is not: when it
                    is, its "How this was calculated" lines are this same note. #}

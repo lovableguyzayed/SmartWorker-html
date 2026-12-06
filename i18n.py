@@ -1321,6 +1321,15 @@ TRANSLATIONS = {
             'पैसा देने के बाद से %(amount)s ज़्यादा बनता है',
         'Worth %(amount)s less since it was paid':
             'पैसा देने के बाद से %(amount)s कम बनता है',
+        # On the payslip itself, which is the sheet the worker keeps. The
+        # figure beside "Net Payable" is what the month is worth now; this
+        # says what was actually handed over, and the gap.
+        '%(paid)s was handed over for this month. %(owed)s is still owed, because the attendance changed after payment.':
+            'इस महीने के लिए %(paid)s दिए गए थे। %(owed)s अभी बाक़ी है, '
+            'क्योंकि पैसा देने के बाद हाज़िरी बदली।',
+        '%(paid)s was handed over for this month, which is %(extra)s more than it now comes to, because the attendance changed after payment.':
+            'इस महीने के लिए %(paid)s दिए गए थे, जो अब बनने वाली रक़म से '
+            '%(extra)s ज़्यादा है, क्योंकि पैसा देने के बाद हाज़िरी बदली।',
         '%(count)s worker(s) are being paid with no attendance marked at '
         'all this month.':
             'इस महीने %(count)s मज़दूरों को तनख़्वाह मिल रही है जबकि उनकी '
