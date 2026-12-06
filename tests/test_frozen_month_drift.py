@@ -63,6 +63,7 @@ app.config['TESTING'] = True
 app.config['WTF_CSRF_ENABLED'] = False
 
 MARK = 'ZZDrift'
+PRE_EXISTING = None
 WID = None
 ACCOUNT = None
 
@@ -82,8 +83,28 @@ def scrub():
         if ids:
             m.Worker.query.filter(m.Worker.id.in_(ids)).delete(
                 synchronize_session=False)
+        # /payroll/save saves the WHOLE month, for every worker on the
+        # roster, not just the one this test made. Cleaning up only its own
+        # worker left ten October rows behind on the fixture workers and
+        # turned October into a saved month for all of them -- which changes
+        # the status on their payroll rows and what _payroll_effect_note
+        # says. Caught by counting payroll_records in the gate run: 10 before
+        # this test, 20 after. So every row this test's save could have
+        # created goes too.
+        if PRE_EXISTING is not None:
+            keep = PRE_EXISTING or [-1]
+            db.session.execute(text(
+                'delete from payroll_records where month = 10 and year = 2026'
+                ' and id not in (%s)' % ','.join(str(int(i)) for i in keep)))
         db.session.commit()
 
+
+with app.app_context():
+    # Every payroll row that already existed for the month this test works
+    # in, so scrub() can tell them from the ones it caused.
+    PRE_EXISTING = [r[0] for r in db.session.execute(text(
+        'select id from payroll_records where month = 10 and year = 2026'
+    )).all()]
 
 scrub()
 
@@ -220,6 +241,13 @@ finally:
         check('and no orphan rows', db.session.execute(text(
             'select count(*) from attendance_records where worker_id '
             'not in (select id from workers)')).scalar(), 0)
+        # The one this test got wrong the first time: /payroll/save writes a
+        # row for every worker on the roster, so the month must be left with
+        # exactly the rows it had before.
+        check('and the month has only the payroll rows it started with',
+              db.session.execute(text(
+                  'select count(*) from payroll_records where month = 10 '
+                  'and year = 2026')).scalar(), len(PRE_EXISTING or []))
 
 print()
 if fails:
