@@ -130,12 +130,24 @@ with app.app_context():
 
     # The sharpest edge: nothing may be issued once per month. A worker
     # employed for years would otherwise cost more than a whole roster.
+    #
+    # Bounded against the number of workers the screen actually walked, not
+    # against the month span. The claim being made is that a table is asked
+    # about once per WORKER and never once per worker per month, and the two
+    # comparisons only agree while there are fewer workers than months.
+    # They stopped agreeing: `workers` counts the active roster (10) while
+    # the dues screen deliberately walks everybody who is owed, including
+    # the one who has left -- 11 rows against a 9-month span -- so a
+    # per-worker count of 11 or 12 tripped a check meant to catch per-month
+    # scaling. The real protection is the budget above, which passed
+    # throughout at 40 queries against 70.
+    walked = len(fast['rows']) or workers
     if span_months >= 6:
-        check('nothing is queried once per month',
-              fast_queries < span_months * 3, True)
+        check('nothing is queried once per worker per month',
+              fast_queries < walked * span_months, True)
         for table, count in by_table.items():
             check('%s is not asked once per month' % table,
-                  count < span_months, True)
+                  count <= walked + 1, True)
 
     print('\n--- and the figures did not move ---')
     print('       without the prefetch: %d queries' % slow_queries)

@@ -71,6 +71,30 @@ def records(worker_id, days=24, overtime=0, late=False):
         for d in range(1, days + 1)]
 
 
+def structure_records(worker, shape, days=24):
+    """Attendance for the pay-structure loop.
+
+    'shared' keeps the partial day the rest of this file uses. 'full_shift'
+    spans the worker's own scheduled hours, so a daily wage is the whole
+    rate and the month is rate x days rather than a pro-rata fraction of
+    somebody else's shift length.
+    """
+    if shape != 'full_shift':
+        return records(worker.id, days=days)
+    start = worker.start_time or datetime.time(9, 0)
+    end = worker.end_time or datetime.time(18, 0)
+    return [
+        m.AttendanceRecord(
+            worker_id=worker.id, date=datetime.date(2026, 10, d),
+            status='present',
+            check_in_time=datetime.datetime.combine(
+                datetime.date(2026, 10, d), start),
+            check_out_time=datetime.datetime.combine(
+                datetime.date(2026, 10, d), end),
+            overtime_minutes=0)
+        for d in range(1, days + 1)]
+
+
 #: Each one is a real setting on the worker form, with a rate or a
 #: percentage that does not divide evenly. These are the shapes that used
 #: to leak paise.
@@ -207,13 +231,24 @@ with app.app_context():
             # 'no rounding' half of this check would prove nothing.
             ('monthly', dict(pay_type='monthly', monthly_salary=23000),
              dict(basis_days=7,
-                  calculation_method='rate_times_payable_days')),
-            ('daily',   dict(pay_type='daily', daily_rate=512.33), {}),
-            ('hourly',  dict(pay_type='hourly', hourly_rate=118.75), {}),
-            ('project', dict(pay_type='project', project_rate=40000.50), {}),
+                  calculation_method='rate_times_payable_days'), 'shared'),
+            # Full-shift records for this one, so the day earns the whole
+            # rate and the figure is rate x days. With the shared records
+            # above (08:25-17:00, 515 minutes) a day is paid pro-rata
+            # against this worker's twelve-hour shift, and
+            # 24 x 512.33 x 515/720 = 8794.9983 -- whole inside this file's
+            # own 0.004 tolerance. The "no rounding" half of the check was
+            # then proving nothing for the daily structure, by arithmetic
+            # coincidence of the borrowed worker's shift length. Measured:
+            # with a full shift it is 12,295.92 on 'none' and 12,296.00 on
+            # 'nearest', which is the difference this check exists to see.
+            ('daily',   dict(pay_type='daily', daily_rate=512.33), {},
+             'full_shift'),
+            ('hourly',  dict(pay_type='hourly', hourly_rate=118.75), {}, 'shared'),
+            ('project', dict(pay_type='project', project_rate=40000.50), {}, 'shared'),
         ]
         real_resolver = routes.resolve_salary_policy
-        for structure, fields, extra in STRUCTURES:
+        for structure, fields, extra, shape in STRUCTURES:
             saved = {k: getattr(worker, k) for k in fields}
             for key, value in fields.items():
                 setattr(worker, key, value)
@@ -223,7 +258,8 @@ with app.app_context():
                     routes.resolve_salary_policy = lambda w, _p=policy: _p
                     try:
                         s = routes.calculate_pay_summary(
-                            worker, records(worker.id), START, END)
+                            worker, structure_records(worker, shape),
+                            START, END)
                     finally:
                         routes.resolve_salary_policy = real_resolver
                     got = whole(s['estimated_pay'])

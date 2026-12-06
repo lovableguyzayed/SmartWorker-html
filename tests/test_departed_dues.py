@@ -140,12 +140,25 @@ with app.app_context():
               round(owed_statement['outstanding'], 2))
 
         active_rows = [r for r in after['rows'] if not r['has_left']]
+        # Compared against the people who had NOT left when the baseline was
+        # taken, not against everybody on it. This check used to compare the
+        # after-rows-minus-leavers against the whole before-list, which is
+        # only the same set while no departed worker is owed anything --
+        # and the fixture has one, Gopal Das, inactive and owed Rs 1,08,000.
+        # He is on the dues screen both times, correctly, with has_left set;
+        # he was simply in one side of the comparison and filtered out of the
+        # other, so this failed for reasons that had nothing to do with the
+        # behaviour it describes. Its own docstring says the claim is that
+        # "the active roster is untouched", so both sides are now the active
+        # roster.
+        before_active = [r for r in before['rows'] if not r['has_left']]
         check('every active worker is still there',
-              {r['full_name'] for r in active_rows}, before_names)
+              {r['full_name'] for r in active_rows},
+              {r['full_name'] for r in before_active})
         check('and none of their figures moved',
               sorted((r['full_name'], r['outstanding']) for r in active_rows),
               sorted((r['full_name'], r['outstanding'])
-                     for r in before['rows']))
+                     for r in before_active))
 
         # ------------------------------------------------------------------
         print('\n--- and when he is finally paid, he goes ---')
