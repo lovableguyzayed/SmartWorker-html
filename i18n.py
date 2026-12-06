@@ -1294,6 +1294,13 @@ TRANSLATIONS = {
             '%(pay)s महीने की तनख़्वाह और %(txn)s पैसे की एंट्री मिट '
             'जाएँगी। यह वापस नहीं आएगा। रिकॉर्ड रखने हैं तो उन्हें बंद '
             'कर दें।',
+        # The rule those counts are about. A settled man's delete really
+        # does destroy the register: measured, 92 days of muster roll and
+        # three paid wage months, kept nowhere afterwards. Rule 26(5) of
+        # the Minimum Wages (Central) Rules asks for three years.
+        'Indian rules require wage and attendance registers to be kept for three years after the last entry.':
+            'भारतीय नियमों के मुताबिक़ मज़दूरी और हाज़िरी का रजिस्टर आख़िरी '
+            'एंट्री के बाद तीन साल तक रखना ज़रूरी है।',
         # Paid without a single attendance mark. The figure looks like any
         # other month, which is exactly why it has to be said.
         'Attendance never marked': 'हाज़िरी कभी नहीं लगी',

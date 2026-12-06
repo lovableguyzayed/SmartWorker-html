@@ -864,7 +864,15 @@
                 </form>
 
                 <form method="POST" action="{{ url_for('delete_worker', worker_id=worker.id) }}"
-                      data-confirm="{{ _('Permanently delete %(name)s? This erases %(att)s attendance day(s), %(pay)s payroll month(s) and %(txn)s money entr(y/ies). It cannot be undone. To keep the records, make him inactive instead.') % {'name': worker.full_name, 'att': erase_counts.attendance, 'pay': erase_counts.payroll, 'txn': erase_counts.transactions} }}">
+                      {# The counts were added in an earlier round. The second
+                         sentence is the rule the counts are about: a settled
+                         man's delete really does destroy the register, and
+                         measured here it was 92 days of muster roll and three
+                         paid wage months, kept nowhere. Rule 26(5) of the
+                         Minimum Wages (Central) Rules requires three years.
+                         A separate _() call so the first sentence keeps its
+                         own translation key, which tests already check. #}
+                      data-confirm="{{ _('Permanently delete %(name)s? This erases %(att)s attendance day(s), %(pay)s payroll month(s) and %(txn)s money entr(y/ies). It cannot be undone. To keep the records, make him inactive instead.') % {'name': worker.full_name, 'att': erase_counts.attendance, 'pay': erase_counts.payroll, 'txn': erase_counts.transactions} }} {{ _('Indian rules require wage and attendance registers to be kept for three years after the last entry.') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit"
                             class="w-full flex items-center space-x-3 p-4 bg-red-50 hover:bg-red-100 rounded-2xl transition-colors">
