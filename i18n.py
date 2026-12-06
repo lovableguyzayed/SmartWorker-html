@@ -96,6 +96,21 @@ TRANSLATIONS = {
         'Remove override and follow company policy': 'अलग नियम हटाएँ और कंपनी का नियम मानें',
         'Unused monthly leaves (%s/month) accumulate automatically since joining.': 'बची हुई मासिक छुट्टियाँ (%s/महीना) भर्ती के दिन से अपने-आप जुड़ती जाती हैं।',
         'Extra leaves consume this balance before any salary deduction.': 'ज़्यादा छुट्टियाँ पहले इसी बैलेंस से कटती हैं, उसके बाद ही वेतन कटता है।',
+        # Said where that promise used to be made unconditionally. With
+        # carry-forward off, which is the default, the accrued days are a
+        # record and not a balance anybody can spend.
+        "Carry-forward is off in the salary rule, so only each month's own quota is paid. The total above is a record of what went unused, not days that can be taken now.":
+            'तनख़्वाह के नियम में कैरी-फ़ॉरवर्ड बंद है, इसलिए हर महीने का '
+            'अपना कोटा ही मिलता है। ऊपर का जोड़ इस बात का हिसाब है कि कितनी '
+            'छुट्टी बिना इस्तेमाल रह गई — ये अभी ली जा सकने वाली छुट्टियाँ '
+            'नहीं हैं।',
+        "Carry-forward is off, so only this month's quota of %(quota)s day(s) is paid. The %(accrued)s day(s) accrued since joining are a record, not days that can be taken.":
+            'कैरी-फ़ॉरवर्ड बंद है, इसलिए इस महीने का अपना %(quota)s दिन का '
+            'कोटा ही मिलता है। भर्ती से अब तक जुड़े %(accrued)s दिन हिसाब के '
+            'लिए हैं, ली जा सकने वाली छुट्टी नहीं।',
+        "Carry-forward is off, so only each month's own quota of %(quota)s day(s) is paid.":
+            'कैरी-फ़ॉरवर्ड बंद है, इसलिए हर महीने का अपना %(quota)s दिन का '
+            'कोटा ही मिलता है।',
         'Includes %s day(s) manual adjustment.': 'इसमें %s दिन का हाथ से किया गया बदलाव शामिल है।',
         'Closed for': 'कितने समय बंद',
         'Full day': 'पूरा दिन',

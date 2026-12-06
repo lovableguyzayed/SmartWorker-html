@@ -555,10 +555,18 @@
                     </div>
                     <div class="grid grid-cols-4 gap-2 text-center">
                         <div><div class="text-sm font-bold text-blue-700">{{ lb.monthly_quota }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Quota/mo') }}</div></div>
-                        <div><div class="text-sm font-bold text-blue-700">{{ lb.balance_before }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Carried') }}</div></div>
+                        {# "Carried" has to be what the pay actually carried,
+                           not what has piled up. With carry-forward off this
+                           printed 18 beside a deduction for 19 days of unpaid
+                           leave on the same slip -- the one piece of paper the
+                           worker himself reads. #}
+                        <div><div class="text-sm font-bold text-blue-700">{{ lb.spendable_before }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Carried') }}</div></div>
                         <div><div class="text-sm font-bold text-blue-700">{{ lb.used_this_month }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Used') }}</div></div>
                         <div><div class="text-sm font-bold {{ 'text-red-700' if lb.balance_after < 0 else 'text-blue-700' }}">{{ lb.balance_after }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Remaining') }}</div></div>
                     </div>
+                    {% if not lb.carry_forward %}
+                    <p class="text-[0.6rem] text-gray-600 mt-1.5">{{ _('Carry-forward is off, so only this month\'s quota of %(quota)s day(s) is paid. The %(accrued)s day(s) accrued since joining are a record, not days that can be taken.') % {'quota': lb.monthly_quota, 'accrued': lb.balance_before} }}</p>
+                    {% endif %}
                 </div>
                 {% endif %}
 

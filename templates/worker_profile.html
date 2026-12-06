@@ -330,7 +330,15 @@
         </div>
         <div class="text-xs text-gray-500">
             {{ _('Unused monthly leaves (%s/month) accumulate automatically since joining.') % leave_balance.monthly_quota }}
+            {# This used to promise the balance was spent before any
+               deduction, flatly, whatever the salary rule said. With
+               carry-forward off -- which is the default -- it is not: the
+               payslip charged 19 days while this box showed 18 carried. #}
+            {% if leave_balance.carry_forward %}
             {{ _('Extra leaves consume this balance before any salary deduction.') }}
+            {% else %}
+            {{ _('Carry-forward is off in the salary rule, so only each month\'s own quota is paid. The total above is a record of what went unused, not days that can be taken now.') }}
+            {% endif %}
             {% if leave_balance.manual_adjustment %}{{ _('Includes %s day(s) manual adjustment.') % leave_balance.manual_adjustment }}{% endif %}
         </div>
     </section>

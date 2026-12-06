@@ -282,6 +282,10 @@
                 <div class="flex justify-between"><span class="text-gray-500">{{ _('Manual Adjustments') }}</span><span class="font-medium">{{ leave_balance.manual_adjustment }}</span></div>
                 <div class="flex justify-between"><span class="text-gray-500">{{ _('Used This Month') }}</span><span class="font-medium">{{ leave_balance.used_this_month }}</span></div>
                 <div class="flex justify-between border-t pt-1"><span class="text-gray-700 font-semibold">{{ _('Available Balance') }}</span><span class="font-bold text-primary">{{ leave_balance.balance_after }}</span></div>
+                {# "Available" is only available if carry-forward is on. #}
+                {% if not leave_balance.carry_forward %}
+                <div class="text-[0.65rem] text-gray-500 pt-1">{{ _('Carry-forward is off, so only each month\'s own quota of %(quota)s day(s) is paid.') % {'quota': leave_balance.monthly_quota} }}</div>
+                {% endif %}
             </div>
             {% else %}
             <div class="text-xs text-gray-500">{{ _('Leave policy not applicable.') }}</div>

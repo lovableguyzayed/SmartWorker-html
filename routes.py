@@ -647,6 +647,22 @@ def calculate_leave_balance(worker, period_start, period_end):
     credited/debited on top."""
     quota = int(worker.allowed_leaves_per_month or 0)
     join_date = worker.join_date or period_start
+    # Whether the accrued days can actually be SPENT is a salary-policy
+    # question, and the answer is no by default: leave_carry_forward is off
+    # unless an employer turns it on. salary.compute honours that and
+    # ignores the carried balance; this function used to accrue and report
+    # the balance as though it were always spendable, and three screens
+    # printed it -- the payslip among them.
+    #
+    # Measured, a man on ₹23,000 with 2 paid leaves a month, joined in
+    # January, 21 days of leave taken in October:
+    #
+    #   the screens said   carried 18 days, chargeable 1 day
+    #   the payslip said   unpaid leave 19 days, deduction ₹16,815
+    #
+    # 18 days apart, ₹15,930 at his own rate, on one payslip that printed
+    # "Carried 18" beside a deduction for 19.
+    carry_forward = bool(resolve_salary_policy(worker)['leave_carry_forward'])
 
     months_total = _months_in_range(join_date, period_end)
     months_before = max(months_total - 1, 0)
@@ -659,12 +675,22 @@ def calculate_leave_balance(worker, period_start, period_end):
     used_this_month = ledger['used_this_month']
 
     balance_before = accrued_before + manual_adjustment - used_before
-    available_this_month = max(balance_before, 0) + quota
+    # What this month can actually cover, and what it will therefore charge
+    # for, both under the rule that really runs. With carry-forward off the
+    # quota is all a man has, however much he has accrued, so these two
+    # figures now agree with the payslip instead of contradicting it.
+    spendable_before = max(balance_before, 0) if carry_forward else 0.0
+    available_this_month = spendable_before + quota
     chargeable_days = max(used_this_month - available_this_month, 0)
     balance_after = balance_before + quota - used_this_month
 
     return {
         'monthly_quota': quota,
+        # The accrued figure is still reported in full, because an employer
+        # who turns carry-forward on wants the history to have been kept.
+        # This says whether it is a balance or only a record.
+        'carry_forward': carry_forward,
+        'spendable_before': round(spendable_before, 2),
         'months_accrued': months_total,
         'accrued_total': accrued_total,
         'manual_adjustment': round(manual_adjustment, 2),
