@@ -1237,6 +1237,9 @@ TRANSLATIONS = {
         # A month whose wage was already taken as peshgi. Nothing is
         # payable, and saying "pending" would promise a wage that is not
         # coming.
+        # He is off the roster but this month was his, so the payroll
+        # screen still has to pay him.
+        'Has left': 'काम छोड़ चुका',
         'Already drawn': 'पहले ले लिया',
 
         # The dialogs that destroy things. Ten of the eleven were raw

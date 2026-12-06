@@ -204,6 +204,10 @@
                         {# Paid without a single attendance mark. The figure
                            looks like any other month, which is why it has to
                            be said. #}
+                        {# He has left but this month was his. Said here
+                           because otherwise the row reads as an ordinary
+                           man still on the roster. #}
+                        {% if row.has_left %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fee2e2;color:#b91c1c">{{ _('Has left') }}</span>{% endif %}
                         {% if row.never_marked %}<span class="inline-block bg-red-100 text-red-800 px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap">{{ _('Attendance never marked') }}</span>{% endif %}
                     </div>
                 </a>

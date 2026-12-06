@@ -3783,6 +3783,34 @@ def _build_payroll_rows(month, year):
     start_date = date(year, month, 1)
     end_date = date(year, month, days_in_month)
 
+    # A man who leaves mid-month is still owed that month, and the payroll
+    # screen was the one place he vanished from the moment his status
+    # changed — while his own running account went on saying he was owed.
+    # Measured: worked the 10th to the 20th of October, marked inactive,
+    # and the account said ₹9,735 owed while this screen showed nothing to
+    # pay him with.
+    #
+    # Only the months he was actually part of: a worker who left in April
+    # has no business cluttering December. Either he has attendance in this
+    # period, or a payroll row was already saved for it.
+    on_roster = {w.id for w in workers}
+    departed = (Worker.query
+                .filter(Worker.status != 'active')
+                .filter(Worker.id.notin_(on_roster) if on_roster else True)
+                .filter(db.or_(
+                    Worker.id.in_(
+                        db.session.query(AttendanceRecord.worker_id)
+                        .filter(AttendanceRecord.date >= start_date,
+                                AttendanceRecord.date <= end_date)),
+                    Worker.id.in_(
+                        db.session.query(PayrollRecord.worker_id)
+                        .filter(PayrollRecord.month == month,
+                                PayrollRecord.year == year)),
+                ))
+                .all())
+    workers = workers + departed
+    departed_ids = {w.id for w in departed}
+
     # The month's attendance and any saved payroll rows, fetched once for the
     # whole roster instead of twice per worker.
     worker_ids = [w.id for w in workers]
@@ -3900,6 +3928,10 @@ def _build_payroll_rows(month, year):
             # is marking attendance yet, every monthly worker draws a full
             # salary in silence.
             'never_marked': not records and net_pay > 0.005,
+            # He is off the active roster but this month is his, so
+            # the screen says so rather than listing him as though
+            # nothing had changed.
+            'has_left': worker.id in departed_ids,
         })
 
     return rows, {
