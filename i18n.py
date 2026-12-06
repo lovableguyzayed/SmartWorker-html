@@ -2057,6 +2057,20 @@ FLASH_MESSAGES = {
         'No change — already in that state.':
             'कुछ नहीं बदला — वे पहले से ही ऐसे ही हैं।',
         'Those are already cancelled.': 'वे पहले से ही रद्द हैं।',
+
+        # Notices that reach a screen only through a JSON reply, translated
+        # on the way out by _translate_json_messages. Found by scanning
+        # every jsonify() in routes.py for human-readable text: 17 such
+        # strings, and these four were the only ones with nothing to look
+        # up. The password-reset page paints its own status line, and the
+        # scanner prints the last one under the camera.
+        'Invalid link or password too short (min 8 characters).':
+            'लिंक ठीक नहीं है, या पासवर्ड बहुत छोटा है (कम से कम 8 अक्षर)।',
+        'Password recovery is not available.':
+            'पासवर्ड वापस पाने की सुविधा चालू नहीं है।',
+        'Password updated. You can now log in.':
+            'पासवर्ड बदल गया। अब लॉग इन कर सकते हैं।',
+        'That entry was cancelled.': 'वह लाइन रद्द कर दी गई थी।',
     },
 }
 

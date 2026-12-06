@@ -55,25 +55,22 @@ def _ids():
 
 
 def _msg(text, category='success'):
-    """One bulk-action message, translated on its way into the JSON.
+    """One bulk-action message, in English.
 
-    The flash path translates at the point of display — a template filter on
-    get_flashed_messages — which is why none of routes.py's hundred-odd
-    flash() calls had to change. This path has no display to hook: the
-    endpoint answers in JSON and multiselect.js toasts m.text straight onto
-    the screen. So every one of these messages arrived in English whatever
-    language the app was set to, and the Hindi sweep never saw them because
-    it reads rendered HTML and these are never in any.
+    It is NOT translated here, and deliberately so. routes.py already has an
+    after_request hook, _translate_json_messages, that walks every JSON
+    response on this app and translates messages[].text — bulk.py registers
+    its routes on that same app, so these have always gone through it.
 
-    One of them already had a Hindi shape written for it — the sentence
-    about workers who had drawn more than the month was worth — and it had
-    been sitting unused, which is how this was found.
+    What was missing was the other half: the translation table had no entry
+    or shape for any of these sentences, so the hook looked each one up,
+    found nothing, and correctly passed the English through. The fix is in
+    i18n.py, not here.
 
-    _msg is the single funnel for all of them, so translating here covers
-    the lot, including any added later.
+    The one thing this module does have to do is translate the counted NOUN
+    before it is interpolated — see _plural().
     """
-    return {'category': category,
-            'text': i18n.translate_flash(text, R._current_lang())}
+    return {'category': category, 'text': text}
 
 
 def _reply(messages, success=True, **extra):

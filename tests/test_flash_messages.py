@@ -128,13 +128,14 @@ check('every message carrying a value has a matching shape', uncovered, [])
 
 
 # --- and every message bulk.py can raise ----------------------------------
-# These are not flashes. The bulk endpoint answers in JSON and
-# multiselect.js toasts the text straight onto the screen, so for a long
-# time every one of them was in English whatever the language was set to,
-# and the Hindi sweep could not see them because it reads rendered HTML and
-# these never appear in any. bulk._msg() now sends them through
-# translate_flash, which is why they belong in this test: it is the only
-# thing that will notice the next one added without a translation.
+# These are not flashes. They are toasted by multiselect.js from the JSON
+# reply, and routes.py's _translate_json_messages hook has always
+# translated messages[].text on the way out — what was missing was any
+# entry or shape for them in the table, so all 32 came through in English.
+# The Hindi sweep could not see them either: it reads rendered HTML and
+# these never appear in any. That is why they belong in this test. It is
+# the only thing that will notice the next one added without a
+# translation.
 bulk_src = open(os.path.join(ROOT, 'bulk.py'), encoding='utf-8').read()
 bulk_plain, bulk_shaped = set(), set()
 for node in ast.walk(ast.parse(bulk_src)):
@@ -158,6 +159,39 @@ check('every counted bulk message has a matching shape',
 # "3 workers मिटा दिए गए।"
 check('the counted nouns are translated at the source',
       i18n.bulk_noun('workers', 'hi'), 'मज़दूर')
+
+
+# --- and every notice that reaches a screen only as JSON ------------------
+# routes.py answers a lot of the phone's requests in JSON, and
+# _translate_json_messages translates messages[].text and message on the way
+# out. So those sentences need an entry or a shape just as much as a flash
+# does, and nothing was checking them: a scan of every jsonify() in
+# routes.py for human-readable text found 17 such strings and 4 with
+# nothing to look up, among them the whole password-reset flow.
+json_texts = set()
+for node in ast.walk(tree):
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+            and node.func.id == 'jsonify'):
+        continue
+    values = list(node.keywords)
+    dicts = [a for a in node.args if isinstance(a, ast.Dict)]
+    for d in dicts:
+        for key, value in zip(d.keys, d.values):
+            if isinstance(key, ast.Constant) and key.value in ('message',):
+                for text, _interp in literals(value):
+                    json_texts.add(' '.join(text.split()))
+    for kw in values:
+        if kw.arg == 'message':
+            for text, _interp in literals(kw.value):
+                json_texts.add(' '.join(text.split()))
+
+# Two words of lower-case prose: enough to tell a sentence from a slug.
+human = re.compile(r'[a-z]{3,}\s+[a-z]{2,}')
+json_human = sorted(t for t in json_texts if len(t) > 8 and human.search(t))
+check('routes.py really does answer with prose in JSON',
+      len(json_human) > 5, True)
+check('and every one of those sentences can be translated',
+      [t for t in json_human if i18n.translate_flash(t, 'hi') == t], [])
 check('and an unknown noun falls back to English, not to nothing',
       i18n.bulk_noun('widgets', 'hi'), 'widgets')
 check('and English is left alone', i18n.bulk_noun('workers', 'en'), 'workers')

@@ -5,23 +5,31 @@ a month paid, delete transactions — and each of those actions answers with
 a one-line toast. Those toasts were in English whatever language the app
 was set to, all of them, for every list.
 
-They were missed because of how they travel. A flash is translated at the
-point of display, by a template filter over get_flashed_messages, which is
-why none of routes.py's hundred-odd flash() calls had to be touched to get
-Hindi. A bulk action has no display to hook: the endpoint answers in JSON
-and multiselect.js toasts m.text straight onto the screen. And the Hindi
-sweep in tools/ux could not see them either, because it reads rendered
-HTML and these are never in any — which is why the sweep could report zero
-gaps while 32 messages sat in English.
+The plumbing was never the problem, and it is worth being exact about
+that. routes.py has an after_request hook, _translate_json_messages, that
+walks every JSON response on this app and translates messages[].text.
+bulk.py registers its routes on the same app, so its replies always went
+through that hook.
 
-One of them even had a Hindi shape already written for it, the sentence
-about workers who had drawn more than the month was worth. It had never
-once fired. That is what gave this away.
+What was missing was the translation table. There was no entry and no
+shape for any of these 32 sentences, so the hook looked each one up, found
+nothing, and passed the English straight through — exactly as it is
+supposed to, because a message with no translation should still reach the
+screen rather than vanish.
 
-bulk._msg() is the single funnel for all of them and now translates there.
-The counted noun has to be Hindi before it is interpolated, because a shape
-copies whatever sits in a slot across untouched — otherwise the sentence
-comes out as "3 workers मिटा दिए गए।"
+The reason nobody noticed is the Hindi sweep in tools/ux: it reads
+rendered HTML, and these messages are never in any, so it could report
+zero gaps while all 32 sat in English.
+
+One of them even had a shape written for it already — the sentence about
+workers who had drawn more than the month was worth. It had never once
+fired, because the shape was written for "worker(s)" and bulk.py says
+"workers". That dead pattern is what gave the whole thing away.
+
+So the fix is in i18n.py, not in bulk.py. The single thing bulk.py has to
+do is translate the counted NOUN before it is interpolated, because a
+shape copies whatever sits in a slot across untouched — otherwise the
+sentence comes out as "3 workers मिटा दिए गए।"
 
 tests/test_flash_messages.py guards the table: every message bulk.py can
 raise has a translation or that test fails. This one checks the other half
