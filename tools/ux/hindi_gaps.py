@@ -24,7 +24,8 @@ app.config['WTF_CSRF_ENABLED'] = False
 
 SCREENS = ['/dashboard', '/workers', '/attendance', '/payroll',
            '/payroll/preview', '/transactions', '/closures', '/assignments',
-           '/scan', '/settings', '/profile', '/notifications', '/add_worker']
+           '/scan', '/settings', '/profile', '/notifications',
+           '/add_worker', '/dues', '/transactions']
 
 with app.app_context():
     w = m.Worker.query.order_by(m.Worker.id).first()
@@ -61,6 +62,14 @@ with app.app_context():
     for row in m.Site.query.all():
         for value in (row.address, row.contact_person):
             DATA |= set(re.findall(r"[A-Za-z][\w'’.-]+", value or ''))
+    # The company's own name and address, and what the employer typed on a
+    # transaction. They head every payslip and report, and they are his
+    # words, not the interface's.
+    for row in m.CompanySetting.query.all():
+        for value in (row.name, row.address, row.email, row.website):
+            DATA |= set(re.findall(r"[A-Za-z][\w'’.-]+", value or ''))
+    for row in m.WorkerTransaction.query.all():
+        DATA |= set(re.findall(r"[A-Za-z][\w'’.-]+", row.description or ''))
 # Word by word as well as whole: an email address reaches the screen as
 # "demo@acme.test", which splits into words the whole-string match misses.
 DATA |= {word for value in list(DATA)
@@ -78,6 +87,10 @@ ENTITY = re.compile(r'&[A-Za-z][A-Za-z0-9]{1,8};')
 TAGS = re.compile(r'<(script|style)[^>]*>.*?</\1>', re.S | re.I)
 TEXT = re.compile(r'>([^<>]+)<')
 LATIN_WORD = re.compile(r"[A-Za-z][A-Za-z'’]{2,}")
+#: The attributes a person actually reads or hears. `placeholder` is left
+#: out on purpose: its contents are format examples — ABCDE1234F for a PAN,
+#: HDFC0001234 for an IFSC — which are the same in every language.
+ATTRS = re.compile(r'\b(data-confirm|aria-label|title)="([^"]{3,})"')
 
 per_screen = defaultdict(set)
 with app.test_client() as c:
@@ -87,14 +100,24 @@ with app.test_client() as c:
         s['lang'] = 'hi'
     for path in SCREENS:
         html = TAGS.sub(' ', c.get(path).get_data(as_text=True))
-        for chunk in TEXT.findall(html):
-            chunk = chunk.strip()
+        chunks = [(c_, '') for c_ in TEXT.findall(html)]
+        # Attributes too, which this tool used to be blind to. It read the
+        # text between tags, and a confirmation dialog is not text between
+        # tags — so ten of the eleven "are you sure?" dialogs sat in raw
+        # English while the tool reported zero gaps. Those are the only
+        # strings in the application where not understanding costs you the
+        # data. aria-label is the same kind of attribute and was the same
+        # kind of broken.
+        chunks += [(value, ' (%s)' % attr)
+                   for attr, value in ATTRS.findall(html)]
+        for chunk, where in chunks:
+            chunk = ' '.join(chunk.split())
             if not chunk or '{{' in chunk:
                 continue
             words = [w for w in LATIN_WORD.findall(ENTITY.sub(' ', chunk))
                      if w not in SKIP]
             if words:
-                per_screen[path].add(chunk[:60])
+                per_screen[path].add(chunk[:60] + where)
 
 total = sum(len(v) for v in per_screen.values())
 print('%d run(s) of English text across %d Hindi screens\n'

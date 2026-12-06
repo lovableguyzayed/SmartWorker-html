@@ -632,7 +632,7 @@
             {% for txn in recent_transactions[:5] %}
             <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
                 <div>
-                    <div class="text-sm font-medium text-gray-800">{{ txn.txn_type.replace('_', ' ')|title }}</div>
+                    <div class="text-sm font-medium text-gray-800">{{ txn.txn_type|ltxn }}</div>
                     <div class="text-xs text-gray-500">{{ txn.date|ldate('%d %b %Y') }}{% if txn.description %} • {{ txn.description }}{% endif %}</div>
                 </div>
                 <div class="font-semibold {{ 'text-green-700' if txn.is_earning else 'text-red-700' }}">
@@ -856,7 +856,7 @@
                 </form>
 
                 <form method="POST" action="{{ url_for('delete_worker', worker_id=worker.id) }}"
-                      data-confirm="Permanently delete {{ worker.full_name }}? This will erase all their attendance and payroll records and cannot be undone.">
+                      data-confirm="{{ _('Permanently delete %(name)s? This erases %(att)s attendance day(s), %(pay)s payroll month(s) and %(txn)s money entr(y/ies). It cannot be undone. To keep the records, make him inactive instead.') % {'name': worker.full_name, 'att': erase_counts.attendance, 'pay': erase_counts.payroll, 'txn': erase_counts.transactions} }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit"
                             class="w-full flex items-center space-x-3 p-4 bg-red-50 hover:bg-red-100 rounded-2xl transition-colors">

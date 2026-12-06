@@ -492,7 +492,7 @@
                     ('leave',   'leave',   'fa-house')] %}
                 <button type="button" data-status="{{ value }}"
                         class="ep-pill ep-pill-{{ cls }}{{ ' ep-pill-on' if current_status == value else '' }}"
-                        aria-label="{{ _('Mark') }} {{ value }}"
+                        aria-label="{{ _('Mark') }} {{ value|lterm }}"
                         data-act="markWorker" data-act-args='[{{ data.worker.id }}, "{{ value }}"]'>
                     <i class="fa-solid {{ icon }}"></i>
                 </button>

@@ -63,7 +63,7 @@
                     </div>
                     {% if current_user.profile_image %}
                     <form method="POST" action="{{ url_for('profile_remove_avatar') }}" class="inline"
-                          data-confirm="Remove your profile photo?">
+                          data-confirm="{{ _('Remove your profile photo?') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button class="text-xs glass-chip px-2 py-1 rounded-lg border border-red-400/60 hover:bg-red-500/30 transition-colors">
                             <i class="fa-solid fa-trash mr-1"></i>{{ _('Remove photo') }}

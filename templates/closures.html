@@ -151,7 +151,7 @@
                         {% endif %}
                     </div>
                 </div>
-                <form method="POST" action="{{ url_for('delete_closure', closure_id=closure.id) }}" data-confirm="Delete this closure date?">
+                <form method="POST" action="{{ url_for('delete_closure', closure_id=closure.id) }}" data-confirm="{{ _('Delete this closure date?') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button aria-label="{{ _('Delete') }}" type="submit" class="text-red-700 hover:text-red-700 p-2">
                         <i class="fa-solid fa-trash text-sm"></i>

@@ -178,7 +178,7 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Archive/Restore') }}"><i class="fa-solid fa-box-archive text-xs"></i></button>
                         </form>
-                        <form method="POST" action="{{ url_for('settings_site_delete', entity_id=site.id) }}" data-confirm="Delete this site permanently?">
+                        <form method="POST" action="{{ url_for('settings_site_delete', entity_id=site.id) }}" data-confirm="{{ _('Delete this site permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button aria-label="{{ _('Delete') }}" class="w-8 h-8 bg-red-50 text-red-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>
                         </form>
@@ -276,7 +276,7 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Archive/Restore') }}"><i class="fa-solid fa-box-archive text-xs"></i></button>
                         </form>
-                        <form method="POST" action="{{ url_for('settings_project_delete', entity_id=project.id) }}" data-confirm="Delete this project permanently?">
+                        <form method="POST" action="{{ url_for('settings_project_delete', entity_id=project.id) }}" data-confirm="{{ _('Delete this project permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button aria-label="{{ _('Delete') }}" class="w-8 h-8 bg-red-50 text-red-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>
                         </form>
@@ -328,7 +328,7 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button aria-label="{{ _('Archive') }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-box-archive text-xs"></i></button>
                         </form>
-                        <form method="POST" action="{{ url_for('settings_task_delete', entity_id=task.id) }}" data-confirm="Delete this task permanently?">
+                        <form method="POST" action="{{ url_for('settings_task_delete', entity_id=task.id) }}" data-confirm="{{ _('Delete this task permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button aria-label="{{ _('Delete') }}" class="w-8 h-8 bg-red-50 text-red-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>
                         </form>
@@ -364,7 +364,7 @@
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button aria-label="{{ _('Archive') }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-box-archive text-xs"></i></button>
                     </form>
-                    <form method="POST" action="{{ url_for('settings_department_delete', entity_id=dept.id) }}" data-confirm="Delete this department?">
+                    <form method="POST" action="{{ url_for('settings_department_delete', entity_id=dept.id) }}" data-confirm="{{ _('Delete this department?') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button aria-label="{{ _('Delete') }}" class="w-8 h-8 bg-red-50 text-red-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>
                     </form>
@@ -792,7 +792,7 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Enable/Disable') }}"><i class="fa-solid fa-power-off text-xs"></i></button>
                         </form>
-                        <form method="POST" action="{{ url_for('settings_attendance_user_delete', user_id=auser.id) }}" data-confirm="Delete this attendance user?">
+                        <form method="POST" action="{{ url_for('settings_attendance_user_delete', user_id=auser.id) }}" data-confirm="{{ _('Delete this attendance user?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button aria-label="{{ _('Delete') }}" class="w-8 h-8 bg-red-50 text-red-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>
                         </form>

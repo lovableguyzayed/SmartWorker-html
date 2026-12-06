@@ -96,7 +96,7 @@
                 </button>
                 {% if assignment %}
                 <form method="POST" action="{{ url_for('worker_assignment_end', worker_id=worker.id, assignment_id=assignment.id) }}"
-                      data-confirm="End the current assignment for {{ worker.full_name }}?">
+                      data-confirm="{{ _('End the current assignment for %(name)s?') % {'name': worker.full_name} }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="redirect_to" value="{{ request.full_path }}">
                     <button class="tap-target w-full px-3 py-2 bg-gray-100 text-gray-600 rounded-xl text-xs font-semibold hover:bg-gray-200 transition-colors">

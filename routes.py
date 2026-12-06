@@ -1969,8 +1969,22 @@ def worker_profile(worker_id):
         salary_preview = salary.compute(worker, effective_policy, _recs, _ps, _pe,
                                         carried_leave_balance=_bal['balance_before'])
 
+    # What a permanent delete would actually destroy. "This will erase all
+    # their records" is true and tells an employer nothing he can weigh;
+    # 64 attendance rows and 2 paid months is a fact that stops a hand.
+    # Three counts on an indexed foreign key, on a screen for one worker.
+    erase_counts = {
+        'attendance': AttendanceRecord.query.filter_by(
+            worker_id=worker.id).count(),
+        'payroll': PayrollRecord.query.filter_by(
+            worker_id=worker.id).count(),
+        'transactions': WorkerTransaction.query.filter_by(
+            worker_id=worker.id).count(),
+    }
+
     return render_template('worker_profile.html',
                          worker=worker,
+                         erase_counts=erase_counts,
                          worker_login=User.query.filter_by(
                              worker_id=worker.id, role='worker').first(),
                          salary_override=salary_override,
@@ -7494,6 +7508,22 @@ def _lparts(value):
         return said if said != part else i18n.translate_note(part, lang)
 
     return ' · '.join(piece(part) for part in text.split('·'))
+
+
+@app.template_filter('ltxn')
+def _ltxn(value):
+    """A transaction type as its proper label, in the reader's language.
+
+    The profile screen title-cased the stored keyword instead of looking
+    it up, so a wage payment read "Wage Payment" where every other screen
+    says "Wages Paid" — the raw column with its underscore removed, which
+    no dictionary can translate and which is not even the right words.
+    """
+    key = (value or '').strip()
+    label = TRANSACTION_TYPE_LABELS.get(key)
+    if not label:
+        return i18n.translate(key.replace('_', ' ').lower(), _current_lang())
+    return i18n.translate(label, _current_lang())
 
 
 @app.template_filter('lterm')

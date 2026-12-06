@@ -251,7 +251,7 @@
             <div class="att-row hover:bg-gray-50 transition-colors">
                 <!-- Worker: photo + name open the full profile -->
                 <a href="{{ url_for('worker_profile', worker_id=worker.id) }}"
-                   class="att-worker-link flex items-center space-x-2 min-w-0" title="Open {{ worker.full_name }}'s profile">
+                   class="att-worker-link flex items-center space-x-2 min-w-0" title="{{ _('Open the profile of %(name)s') % {'name': worker.full_name} }}">
                     {% if worker.profile_image %}
                     <img loading="lazy" decoding="async" src="{{ worker.profile_image }}"
                          alt="{{ worker.full_name }}" class="att-avatar">

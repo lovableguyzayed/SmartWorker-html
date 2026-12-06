@@ -1219,6 +1219,7 @@ TRANSLATIONS = {
         'absent': 'ग़ैरहाज़िर',
         'late': 'देर से',
         'half day': 'आधा दिन',
+        'leave': 'छुट्टी',
         'not marked': 'नहीं लगी',
         'disabled': 'बंद',
 
@@ -1237,6 +1238,38 @@ TRANSLATIONS = {
         # payable, and saying "pending" would promise a wage that is not
         # coming.
         'Already drawn': 'पहले ले लिया',
+
+        # The dialogs that destroy things. Ten of the eleven were raw
+        # English, so on a Hindi phone the last thing between a man's whole
+        # wage record and oblivion was a sentence its owner could not read.
+        # The gap tool never saw them: it reads the text between tags, and
+        # an attribute is not text between tags.
+        'Open the profile of %(name)s': '%(name)s की प्रोफ़ाइल खोलें',
+        'Download as Excel': 'एक्सेल में डाउनलोड करें',
+        'Delete this closure date?': 'यह बंदी की तारीख़ मिटाएँ?',
+        'Remove your profile photo?': 'अपनी फ़ोटो हटाएँ?',
+        'Delete this site permanently?':
+            'यह साइट हमेशा के लिए मिटाएँ?',
+        'Delete this project permanently?':
+            'यह प्रोजेक्ट हमेशा के लिए मिटाएँ?',
+        'Delete this task permanently?':
+            'यह काम हमेशा के लिए मिटाएँ?',
+        'Delete this department?': 'यह विभाग मिटाएँ?',
+        'Delete this attendance user?': 'यह हाज़िरी वाला लॉगिन मिटाएँ?',
+        'Delete this transaction permanently?':
+            'यह लेनदेन हमेशा के लिए मिटाएँ?',
+        'End the current assignment for %(name)s?':
+            '%(name)s की मौजूदा तैनाती ख़त्म करें?',
+        # Names what goes, with the counts, and points at the way that
+        # keeps everything — which the screen already offers one button up.
+        'Permanently delete %(name)s? This erases %(att)s attendance '
+        'day(s), %(pay)s payroll month(s) and %(txn)s money entr(y/ies). '
+        'It cannot be undone. To keep the records, make him inactive '
+        'instead.':
+            '%(name)s को हमेशा के लिए मिटाएँ? इससे %(att)s दिन की हाज़िरी, '
+            '%(pay)s महीने की तनख़्वाह और %(txn)s पैसे की एंट्री मिट '
+            'जाएँगी। यह वापस नहीं आएगा। रिकॉर्ड रखने हैं तो उन्हें बंद '
+            'कर दें।',
         # Paid without a single attendance mark. The figure looks like any
         # other month, which is exactly why it has to be said.
         'Attendance never marked': 'हाज़िरी कभी नहीं लगी',

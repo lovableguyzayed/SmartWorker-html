@@ -116,7 +116,7 @@
                             <input type="hidden" name="redirect_to" value="{{ request.full_path }}">
                             <button class="tap-target w-7 h-7 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Cancel / Restore') }}"><i class="fa-solid fa-ban text-xs"></i></button>
                         </form>
-                        <form method="POST" action="{{ url_for('transactions_delete', txn_id=txn.id) }}" data-confirm="Delete this transaction permanently?">
+                        <form method="POST" action="{{ url_for('transactions_delete', txn_id=txn.id) }}" data-confirm="{{ _('Delete this transaction permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="redirect_to" value="{{ request.full_path }}">
                             <button aria-label="{{ _('Delete') }}" class="tap-target w-7 h-7 bg-red-50 text-red-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-trash text-xs"></i></button>
