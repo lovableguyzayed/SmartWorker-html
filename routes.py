@@ -1573,8 +1573,18 @@ def _ledger_month(worker, year, month, records):
     summary = calculate_pay_summary(worker, records, start, end)
     gross = round(summary['base_pay'] + summary['overtime_pay']
                   + summary['transaction_earnings'], 2)
-    deductions = round(summary['deductions']
-                       + summary['transaction_deductions'], 2)
+    # What the month's wage is reduced by before anybody is owed anything:
+    # PF, ESI, a late-policy cut, an unpaid leave cut, a project delay
+    # penalty. These come off the wage itself, so the statement has to know
+    # about them or it says a man is owed more than his own payslip does.
+    #
+    # Transaction deductions — an advance, a loan, a recovery — are
+    # deliberately NOT in this figure, even though calculate_pay_summary
+    # reports them under 'deductions' as well. The ledger allocates every
+    # advance against the months it belongs to itself, as money already
+    # handed over. Counting them here too would take the same ₹5,000 off
+    # twice: once off what the month was worth, and again as a payment made.
+    deductions = round(summary['deductions'], 2)
     return gross, deductions, summary['estimated_pay']
 
 

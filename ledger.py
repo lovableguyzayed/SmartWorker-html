@@ -134,9 +134,23 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     span = list(months_between(worker.join_date, upto))
     earned = {}
     for year, month in span:
-        gross, _deductions, _net = compute_month(
+        # Net of what comes off the wage, not the gross. The deductions were
+        # always computed and handed to this loop, and this loop used to
+        # throw them away — so with EPF switched on, a man on ₹25,000 whose
+        # payslip said ₹23,200 payable had an account saying ₹25,000 was
+        # owed to him, every month, compounding. Measured: the two screens
+        # differed by exactly the ₹1,800.
+        #
+        # It is not only statutory. A late-policy cut, an unpaid leave cut
+        # and a project delay penalty all reduce the wage and all were
+        # missing here. An advance is not among them: compute_month leaves
+        # transaction deductions out of this figure on purpose, because the
+        # allocation below already counts every advance as money handed
+        # over, and taking it off here as well would subtract it twice.
+        gross, deductions, _net = compute_month(
             worker, year, month, by_month.get((year, month), []))
-        earned[(year, month)] = round(float(gross or 0), 2)
+        earned[(year, month)] = round(
+            float(gross or 0) - float(deductions or 0), 2)
 
     # Marking a payroll month paid is a statement about that month, so it is
     # never re-aimed at another one. Read from the saved row rather than
