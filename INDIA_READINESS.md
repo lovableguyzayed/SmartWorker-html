@@ -8,7 +8,7 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 81 test files, **all 81 passing, no failures**,
+**Where it stands now:** 85 test files, **all 85 passing, no failures**,
 and the shared test database left exactly as it was found. No English left
 on any Hindi screen, including the messages that only ever travel as JSON.
 PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
@@ -445,6 +445,87 @@ absent, ₹23,000: ₹20,345 whether it was on or off. You could switch it
 off, watch it save, and believe you were paying ₹2,655 you were not.
 `3bb5013`, tests/test_no_work_no_pay.py, 18 checks.
 
+### 20. A man who starts next month was on the gate list, and got paid
+
+Hiring somebody in December to start on the 1st is ordinary, and a joining
+date in the future is accepted on purpose. What was not ordinary is that
+every **browser** path then treated him as staff from the day he was typed
+in, while the phone refused him:
+
+| on 7 December, hired to start 1 January | what happened |
+| --- | --- |
+| the gate screen | listed him |
+| mark one man | marked him |
+| "mark all present" | marked him |
+| the phone's API | **refused him** |
+
+The phone was right. The rule lived inside one helper whose own comment
+calls it the "single enforcement point ... so every caller inherits" — and
+the two screens that actually mark attendance did not call it. The browser
+and the phone disagreed about the same man on the same day.
+
+Then the money. A daily man at ₹600, seven December days marked before a
+1 January start:
+
+| | |
+| --- | --- |
+| December payroll screen | gross **₹4,200**, net **₹4,200** |
+| his own account | **₹0**, and no months at all |
+| the dues screen | does not list him |
+
+₹4,200 payable on the screen you pay from, invisible on both screens that
+say what is owed — because a statement runs from the joining month onward
+and December is before it. The same unreconcilable shape as money dated in
+the future (#2 above), reached from the attendance side instead.
+
+Fixed in two places, because neither covers the other. The gate screen and
+both marking paths now apply the joining-date rule, so the day cannot be
+recorded. And pay now drops any day before the joining date, so a day that
+is **already** recorded cannot be paid — needed separately, because a
+joining date can be edited to a later date after days were marked, and
+nobody goes back to delete those rows. No existing figure moved: there
+were zero such rows in the database when this was fixed.
+
+This one sits right beside something recorded earlier as holding — "a
+worker who joins AND leaves inside one month comes out right, with the
+join date correctly capping the month". Both are true. The joining date
+was capping the **period** a month is worked out over; it was not filtering
+the **attendance rows** handed to the calculation. A check that holds can
+sit one line away from one that does not.
+
+`tests/test_prejoin_attendance.py`, 21 checks. Each one has a negative twin
+on a worker who has joined, because a filter that excluded everybody would
+have passed every positive check — and when that break was tried, the
+twins were the only checks that caught it.
+
+### Also fixed since this document was last brought up to date
+
+Written short because each one is small, and the commit carries the detail:
+
+* **A paid month went on showing a figure it was no longer worth.** Marking
+  a month paid freezes it, correctly — but attendance gets corrected after
+  the money is handed over, and the screen said nothing. Ten days paid at
+  ₹6,000, five missed days marked afterwards: the row still read ₹6,000
+  under a green Paid tick while his account read ₹3,000 owed. Both figures
+  were right; only the silence was wrong. Now the row says it, in rupees,
+  in both directions. `6a2f8b6`, tests/test_frozen_month_drift.py.
+* **The payslip told a worker he was paid more than he got.** `342baee`,
+  tests/test_slip_paid_amount.py.
+* **A regression of my own, and an untranslated notification title.** The
+  fix that translated bulk messages had started writing Hindi into *stored*
+  notification titles, where the display translator can never reach them —
+  so they were wrong permanently. Stored prose stays English and is
+  translated on the way to the screen. `4578cc3`,
+  tests/test_notification_title.py.
+* **A settled worker's delete destroyed a register the law asks you to
+  keep.** The Minimum Wages (Central) Rules want wage and attendance
+  registers kept three years after the last entry. Delete now says what it
+  will erase, and says that inactive keeps everything. `a81689a`,
+  tests/test_wage_register.py.
+* **A very long Hindi name on a phone screen**, locked in so it cannot
+  regress. Not a bug — a measurement that now has a test. `bc7abde`,
+  tests/test_long_names.py.
+
 ### Hindi, the half that could not be seen
 
 Every bulk action — tick boxes, press delete, mark paid — answered in
@@ -504,7 +585,7 @@ schedule. More than a month has passed since this was first written down,
 and I cannot see your Render account to tell you how much of the grace
 period is left.
 
-Everything else in this document — nineteen fixed bugs, 81 passing tests —
+Everything else in this document — twenty fixed bugs, 85 passing tests —
 is worth exactly nothing the day that database is deleted. The roster, the
 attendance, the accounts, the arrears: all of it.
 

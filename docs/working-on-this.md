@@ -10,7 +10,7 @@ a finding.
 ## The test suite
 
 **The gate is zero failures.** `for f in tests/test_*.py; do python3 "$f";
-done` — 84 files, all passing. Browser tests need
+done` — 85 files, all passing. Browser tests need
 `UX_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, or they
 look for a path that does not exist here.
 
@@ -39,9 +39,34 @@ sequential run of 84 files then cannot be attributed at all.
 `/payroll/save` saves the whole month for every worker on the roster. A
 test that scrubs only its own worker leaves ten rows behind and turns the
 month into a saved month for the entire fixture. Record what the month
-already had, remove the rest. Same lesson, twice: a deliberate break left
-a ₹500 advance on a fixture worker and two unrelated tests failed on it
-afterwards.
+already had, remove the rest. Same lesson, **three times now**:
+
+* a deliberate break left a ₹500 advance on a fixture worker, and two
+  unrelated tests failed on it afterwards;
+* `/payroll/save` in one test turned October into a saved month for all
+  ten fixture workers (10 payroll rows before, 20 after);
+* a throwaway probe posted `/mark_attendance` with `bulk_action` on
+  **today's** date. That marks the entire roster, and the probe tidied up
+  only the one worker it had made. All ten fixture workers got a row for
+  today, `test_attendance_dayview` could no longer find anybody unmarked,
+  and `test_attendance_tab` saw one group where it expects two. A whole
+  gate run wasted, and for some minutes it looked like my own fix had
+  broken two attendance screens.
+
+Three things make this specific trap worth its own paragraph. It is a
+**probe**, not a test, so it escapes the care a committed test gets. The
+route is **bulk**, so its reach is the roster and not the argument. And
+the date is **today**, which is the one date half the suite depends on.
+Before posting any bulk route in a throwaway script, ask what it writes
+for the other ten workers — or give it a date nothing else uses, the way
+`tests/test_prejoin_attendance.py` picks a day of this month that has no
+attendance at all and asserts it is empty before using it.
+
+The repair, when it happens anyway: every row my bulk call wrote carried
+`marked_via='bulk'`, which is what told me they were all mine rather than
+fixture data. Delete today's rows and run `tools/make_test_fixture.py`
+with `DATABASE_URL` pointed at the instance file — it rebuilds the three
+manual 09:00 rows it seeds, and only when no row for today exists.
 
 **Prove the test has teeth.** Break the code the way a careless
 implementation would, watch the test fail, restore, and write down which
@@ -76,6 +101,33 @@ Pairs checked and found sound, so nobody need look again: the CSV and
 xlsx exports take their figures from the same `_build_payroll_rows` the
 screen does; `/me` and `/me/payslip` share `_worker_slip_context`; the
 dashboard carries no money at all.
+
+**The phone and the browser are a pair too.** The two sides of this app
+reach the same data by different routes, and where only one of them
+enforces a rule, the one that enforces it is usually right. A joining
+date in the future was refused by `/api/mark_attendance` and accepted by
+the gate screen, "mark one man" and "mark all present" — so a man hired
+to start on the 1st was marked present in the previous month and the
+payroll screen offered ₹4,200 for him, while his own account showed ₹0
+and no months at all. When a guard exists on one route, grep for every
+other route that should have it.
+
+**A rule written inside a helper is not a rule the code obeys.** That
+one lived in `_visible_active_workers`, whose own docstring calls it the
+"single enforcement point ... so every caller inherits them" — and the
+two screens that actually mark attendance never called it. A comment
+claiming enforcement is a claim, not enforcement. Name the rule
+(`employed_on`) and call it from each place, so the grep for the name
+finds every site that respects it and, more usefully, the ones that do
+not.
+
+**A check that holds can sit one line from one that does not.** This
+document already recorded that a worker joining and leaving inside one
+month "comes out right, with the join date correctly capping the month".
+True — the joining date capped the *period* a month is computed over. It
+was never filtering the *attendance rows* handed to the computation. Both
+statements are about the same date field, three lines apart in the same
+function. Verifying one tells you nothing about the other.
 
 **`roster_query()` defaults to `status='active'`, and every screen built
 on it inherits that.** Two separate screens lost a departed worker's money
