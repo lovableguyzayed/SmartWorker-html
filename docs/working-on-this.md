@@ -10,7 +10,7 @@ a finding.
 ## The test suite
 
 **The gate is zero failures.** `for f in tests/test_*.py; do python3 "$f";
-done` — 86 files, all passing. Browser tests need
+done` — 87 files, all passing. Browser tests need
 `UX_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, or they
 look for a path that does not exist here.
 
@@ -160,6 +160,49 @@ statement overstated what was owed by whatever had been deducted. Note
 that `_ledger_month`'s figure deliberately excludes transaction
 deductions: the ledger allocates advances itself, and counting them twice
 takes the same ₹5,000 off twice.
+
+**Enumerate the write sites, then check each against the whole rule.**
+The ad-hoc version of the phone-and-browser grep found two bugs; doing it
+exhaustively found two more in one pass. The sweep is two greps:
+`WorkerTransaction(` and `AttendanceRecord(` outside `tests/`, six sites
+each, mapped to their routes. `/api/worker_transaction` came out sound,
+which is worth knowing too. `/worker/<id>/modify` came out with the
+future-money hole on four payment kinds AND a separate rate bug, and
+`promotion` turned out to run the same `setattr` as `salary_change`
+whenever a salary is typed into it — a second branch nobody would think
+to look at from the name.
+
+**A date box with no `max` next to a dropdown that mixes kinds.** One
+effective-date field serves Salary change, Bonus, Promotion and Leave
+credit on the same form. A date ahead is correct for a designation and a
+leave credit, wrong for money, and wrong in a *different* way for a rate.
+When one input feeds several kinds of write, the rule is per kind, and the
+refusals need separate sentences — a shape with the reason in a `%s` would
+have been a lie in Hindi.
+
+**An effective date that nothing reads is worse than no field.** The form
+asked for one, stored it in `worker_modifications`, and then set the rate
+immediately. Measured: a raise to ₹26,000 marked effective next February
+moved this month's payroll to ₹26,000 and the account's earned total from
+₹46,000 to ₹52,000, re-rating three open months. Honouring it needs a rate
+history the pay code can query ("what was he on in October"), which is a
+change to how every month is computed — so the future case is refused and
+the gap is written down rather than papered over. The backdated case still
+re-rates every open month.
+
+**There are two translation tables, and `translate_flash` hides the
+difference.** `FLASH_MESSAGES` is for messages the app flashes;
+`TRANSLATIONS` is for interface strings. `translate_flash` consults the
+interface table **last, as a fallback**, so an entry in the wrong one
+still returns Hindi at runtime and any check made through
+`translate_flash` passes. Only `test_flash_messages`, which reads
+`FLASH_MESSAGES['hi']` directly, can see it — and it did, costing a gate
+run. The trap was the anchor: grepping for a remembered sentence
+(`'Amount must be greater than zero.'`) and inserting beside it, without
+noticing that one is in the interface table *on purpose*, because the
+scanner raises it in JavaScript and an endpoint returns it in JSON. **When
+adding a translation, assert membership in the table you meant**, not that
+`translate_flash` returns something different.
 
 **A warning, not a silent correction.** Where only the employer can know
 the answer — the day a man actually stopped coming, what overtime is

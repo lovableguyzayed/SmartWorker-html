@@ -8,7 +8,7 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 86 test files, **all 86 passing, no failures**,
+**Where it stands now:** 87 test files, **all 87 passing, no failures**,
 and the shared test database left exactly as it was found. No English left
 on any Hindi screen, including the messages that only ever travel as JSON.
 PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
@@ -537,6 +537,58 @@ Teeth proved on four breaks; the two over-strict ones — a clamp that pins
 every date to today, a guard that refuses every date — were caught only by
 those twins.
 
+### 22. One date box with no cap, and two ways a date ahead went wrong
+
+The worker profile's "record a change" form has a single effective-date
+box with no cap on it, and one dropdown offering **Salary change beside
+Bonus**. A date ahead is wrong in two unrelated ways there, so it now gets
+two different refusals.
+
+**Money.** Bonus, incentive, refreshment and extra payment each write a
+payment dated then, and an account runs only to the end of the current
+month. On a monthly man at ₹23,000 with two open months behind him:
+
+| | account says earned | this month's payroll |
+| --- | --- | --- |
+| nothing done | ₹46,000 | ₹23,000 |
+| ₹5,000 bonus dated **today** | ₹51,000 | ₹28,000 |
+| ₹5,000 bonus dated **15 February** | ₹46,000 | ₹23,000 |
+
+The middle row is the control, and it is what proves it: the bonus works,
+the date breaks it. All four kinds went in — ₹20,000 — counted by nothing.
+This is the **third** place in the app with this same hole, after the two
+money screens (#2) and the attendance day panel (#21). The refusal reuses
+their sentence, so Hindi needed nothing new.
+
+**A rate.** The opposite failure. The effective date was written into the
+log and then ignored, and the new rate was applied at once. The same man,
+raised to ₹26,000 "effective 15 February":
+
+| | before | after |
+| --- | --- | --- |
+| his salary | ₹23,000 | **₹26,000 immediately** |
+| **this** month's payroll | ₹23,000 | **₹26,000** |
+| account earned, three open months | ₹46,000 | **₹52,000** |
+
+A raise promised for February raised December, November and October — two
+of them already closed in the employer's mind. Promotion does the same
+thing whenever a salary is typed into it, so it is covered too; a
+promotion carrying no salary is a record of a designation and is left
+alone, dated ahead or not.
+
+**What is still open, and it is your decision.** Honouring the date
+properly needs a history of rates, so that pay can ask *what was he on in
+October*. That changes how every month is computed and is not mine to
+decide. The same gap means a **backdated** raise still re-rates every open
+month — right for the months after it started, wrong for the ones before.
+Refusing the future case is the honest half: a control that silently pays
+three months at next year's rate is worse than one that says come back on
+the day it starts.
+
+`tests/test_future_effective_date.py`, 19 checks. Teeth proved on six
+breaks, including each half of the guard on its own and the forgotten
+promotion branch.
+
 ### Also fixed since this document was last brought up to date
 
 Written short because each one is small, and the commit carries the detail:
@@ -624,7 +676,7 @@ schedule. More than a month has passed since this was first written down,
 and I cannot see your Render account to tell you how much of the grace
 period is left.
 
-Everything else in this document — twenty-one fixed bugs, 86 passing tests —
+Everything else in this document — twenty-two fixed bugs, 87 passing tests —
 is worth exactly nothing the day that database is deleted. The roster, the
 attendance, the accounts, the arrears: all of it.
 
