@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Privacy Policy') }} - SmartWorker{% endblock %}
+
+{#  The privacy policy Google Play requires, served from the app itself so the
+    URL exists the moment the server is up: https://<domain>/privacy
+
+    Both languages are written out in full here rather than going through
+    _() and the translation tables. Three reasons:
+      * a legal text must not fall back to English silently if an entry is
+        missing — a half-translated policy is worse than none;
+      * tools/ux/hindi_gaps.py reads rendered pages for stranded English and
+        would report this whole document as a gap;
+      * the two versions are allowed to differ in wording where Hindi needs
+        a different sentence, which a shared key cannot express.
+
+    PLACEHOLDERS the owner must fill in before publishing. They are marked in
+    the page itself so they cannot be missed, and tests/test_privacy_policy.py
+    prints them as a NOTICE on every run — deliberately a notice and not a
+    failure, because filling them is the owner's action and holding the whole
+    suite hostage to it would block every unrelated change:
+      [COMPANY NAME]   the business that publishes the app
+      [CONTACT EMAIL]  an address somebody actually reads
+      [ADDRESS]        the registered business address
+#}
+
+{% block app_width %}max-w-2xl mx-auto{% endblock %}
+
+{% block content %}
+<div class="bg-white min-h-screen">
+  <section class="bg-gradient-to-br from-primary to-accent text-white p-6">
+    <h1 class="text-xl font-bold">
+      {% if current_lang == 'hi' %}गोपनीयता नीति{% else %}Privacy Policy{% endif %}
+    </h1>
+    <p class="text-sm opacity-90 mt-1">
+      {% if current_lang == 'hi' %}
+        SmartWorker — आख़िरी बदलाव {{ updated }}
+      {% else %}
+        SmartWorker — last updated {{ updated }}
+      {% endif %}
+    </p>
+  </section>
+
+  <article class="p-6 text-sm leading-relaxed text-gray-800 space-y-5">
+
+  {% if current_lang == 'hi' %}
+    <p>SmartWorker एक हाज़िरी और मज़दूरी का हिसाब रखने वाली ऐप है, जो
+    <strong>[COMPANY NAME]</strong> प्रकाशित करती है। यह नीति साफ़ बताती है कि ऐप
+    कौन-सा डेटा रखती है, क्यों रखती है, और वह कहाँ जाता है।</p>
+
+    <h2 class="font-bold text-base pt-2">ऐप किसके लिए है</h2>
+    <p>यह ऐप <strong>मालिक या ठेकेदार</strong> इस्तेमाल करता है, अपने मज़दूरों का
+    हिसाब रखने के लिए। ऐप में जो जानकारी भरी जाती है, वह मालिक अपने कारोबार के
+    रिकॉर्ड के तौर पर भरता है — और उस जानकारी का ज़िम्मेदार वही मालिक है।</p>
+
+    <h2 class="font-bold text-base pt-2">कौन-सा डेटा रखा जाता है</h2>
+    <p><strong>मालिक और उसके स्टाफ़ का:</strong> नाम, मोबाइल नंबर, ईमेल,
+    पासवर्ड (हमेशा एन्क्रिप्टेड रूप में, कभी सीधा नहीं), और प्रोफ़ाइल तस्वीर।</p>
+    <p><strong>मज़दूरों का, जो मालिक भरता है:</strong> नाम, मज़दूर संख्या,
+    मोबाइल नंबर, ईमेल, पता, पद, विभाग, जुड़ने की तारीख़, तस्वीर,
+    और पहचान के लिए बना QR कोड।</p>
+    <p><strong>मज़दूरी से जुड़ा:</strong> दर या तनख़्वाह, हाज़िरी (तारीख़, आने-जाने
+    का समय, ओवरटाइम, छुट्टी), पेशगी और भुगतान, कटौतियाँ, और हर महीने का हिसाब।</p>
+    <p><strong>पैसा देने के लिए, अगर मालिक भरता है:</strong> बैंक खाता संख्या,
+    खाताधारक का नाम, IFSC कोड, और UPI पता।</p>
+    <p><strong>आधार:</strong> ऐप <strong>आधार नंबर के सिर्फ़ आख़िरी चार अंक</strong>
+    रखती है। पूरा बारह अंकों का नंबर कभी सहेजा नहीं जाता — भरते समय ही छोड़ दिया
+    जाता है।</p>
+    <p><strong>PAN:</strong> अगर मालिक भरता है, तो PAN नंबर <strong>पूरा</strong>
+    रखा जाता है और मज़दूर की प्रोफ़ाइल पर पूरा दिखता है। आधार और PAN के साथ
+    जान-बूझकर अलग बरताव किया गया है: PAN आम तौर पर TDS के लिए मालिक को दिया
+    ही जाता है, आधार नहीं।</p>
+
+    <h2 class="font-bold text-base pt-2">जो ऐप नहीं लेती</h2>
+    <ul class="list-disc pl-5 space-y-1">
+      <li><strong>आपकी जगह (GPS) नहीं</strong> — यह सुविधा ऐप में बंद की हुई है।</li>
+      <li><strong>माइक्रोफ़ोन नहीं</strong> — बंद है।</li>
+      <li><strong>संपर्क सूची, कॉल रिकॉर्ड, SMS नहीं पढ़ी जाती।</strong></li>
+      <li><strong>कोई विज्ञापन नहीं</strong>, और विज्ञापन के लिए कोई डेटा नहीं जाता।</li>
+      <li><strong>कोई analytics या tracking नहीं।</strong> ऐप में कोई ऐसी
+      तीसरे पक्ष की लाइब्रेरी नहीं है जो आपका इस्तेमाल दर्ज करे।</li>
+      <li><strong>डेटा बेचा नहीं जाता</strong>, किसी को भी नहीं।</li>
+    </ul>
+
+    <h2 class="font-bold text-base pt-2">कैमरा क्यों माँगा जाता है</h2>
+    <p>दो कामों के लिए, और दोनों आपके दबाने पर ही: मज़दूर की तस्वीर लेने के लिए,
+    और गेट पर हाज़िरी लगाते वक़्त QR कोड पढ़ने के लिए। कैमरा अपने आप कभी चालू
+    नहीं होता।</p>
+
+    <h2 class="font-bold text-base pt-2">डेटा कहाँ रखा जाता है</h2>
+    <p>डेटा उस server पर रखा जाता है जो [COMPANY NAME] चलाती है, एक
+    सुरक्षित (एन्क्रिप्टेड) connection पर। तस्वीरें और पहचान की सेवा के लिए
+    ऐप <strong>Supabase</strong> का इस्तेमाल करती है, जो हमारी ओर से डेटा
+    रखने वाली सेवा है। इनके अलावा किसी और को डेटा नहीं भेजा जाता।</p>
+
+    <h2 class="font-bold text-base pt-2">एक कारोबार का डेटा दूसरे से अलग</h2>
+    <p>हर कारोबार का डेटा अलग रखा जाता है। एक कारोबार का उपयोगकर्ता दूसरे
+    कारोबार के मज़दूर, हाज़िरी या मज़दूरी नहीं देख सकता।</p>
+
+    <h2 class="font-bold text-base pt-2">डेटा कितने समय रखा जाता है</h2>
+    <p>मज़दूरी और हाज़िरी के रजिस्टर भारतीय नियमों के अनुसार आख़िरी प्रविष्टि के
+    बाद कम से कम <strong>तीन साल</strong> रखे जाते हैं। मालिक चाहे तो किसी
+    मज़दूर का रिकॉर्ड हमेशा के लिए मिटा सकता है — ऐप मिटाने से पहले साफ़ बताती है
+    कि कितना रिकॉर्ड नष्ट होगा।</p>
+
+    <h2 class="font-bold text-base pt-2">अपना डेटा निकालना या मिटाना</h2>
+    <p>मालिक ऐप में <em>Settings → बैकअप</em> से अपना पूरा डेटा कभी भी ZIP में
+    निकाल सकता है। खाता और उसका सारा डेटा मिटाने के लिए नीचे दिए पते पर
+    लिखें; अनुरोध मिलने पर कार्रवाई की जाएगी।</p>
+
+    <h2 class="font-bold text-base pt-2">बच्चे</h2>
+    <p>यह ऐप कारोबार के लिए है और 18 साल से कम उम्र के लोगों के लिए नहीं है।</p>
+
+    <h2 class="font-bold text-base pt-2">संपर्क</h2>
+    <p>[COMPANY NAME]<br>[ADDRESS]<br>
+    ईमेल: <strong>[CONTACT EMAIL]</strong></p>
+
+    <h2 class="font-bold text-base pt-2">बदलाव</h2>
+    <p>इस नीति में बदलाव होने पर ऊपर की तारीख़ बदल दी जाएगी।</p>
+
+  {% else %}
+    <p>SmartWorker is an attendance and wage-record application published by
+    <strong>[COMPANY NAME]</strong>. This policy states plainly what the app
+    stores, why, and where it goes.</p>
+
+    <h2 class="font-bold text-base pt-2">Who the app is for</h2>
+    <p>The app is used by an <strong>employer or contractor</strong> to keep
+    records for their own workers. Information entered into the app is entered
+    by that employer as their own business record, and that employer is
+    responsible for it.</p>
+
+    <h2 class="font-bold text-base pt-2">What is stored</h2>
+    <p><strong>About the employer and their staff:</strong> name, mobile
+    number, email, password (always stored encrypted, never in readable
+    form), and a profile photograph.</p>
+    <p><strong>About workers, entered by the employer:</strong> name, employee
+    number, mobile number, email, address, position, department, joining date,
+    photograph, and a QR code generated for identification.</p>
+    <p><strong>Wage-related:</strong> rate or salary, attendance (date,
+    check-in and check-out times, overtime, leave), advances and payments,
+    deductions, and the monthly payroll record.</p>
+    <p><strong>For paying wages, where the employer enters them:</strong>
+    bank account number, account holder name, IFSC code, and UPI address.</p>
+    <p><strong>Aadhaar:</strong> the app stores <strong>only the last four
+    digits</strong> of an Aadhaar number. The full twelve-digit number is
+    never saved — it is discarded at the point of entry.</p>
+    <p><strong>PAN:</strong> where the employer enters one, the PAN number is
+    stored <strong>in full</strong> and shown in full on the worker's
+    profile. Aadhaar and PAN are treated differently on purpose: a PAN is
+    ordinarily given to an employer for TDS, an Aadhaar number is not.</p>
+
+    <h2 class="font-bold text-base pt-2">What the app does NOT collect</h2>
+    <ul class="list-disc pl-5 space-y-1">
+      <li><strong>No location (GPS).</strong> The capability is switched off
+      in the application itself.</li>
+      <li><strong>No microphone.</strong> Switched off.</li>
+      <li><strong>No contacts, call logs or SMS are read.</strong></li>
+      <li><strong>No advertising</strong>, and no data is shared for
+      advertising.</li>
+      <li><strong>No analytics or tracking.</strong> The app contains no
+      third-party library that records how you use it.</li>
+      <li><strong>Data is never sold</strong>, to anyone.</li>
+    </ul>
+
+    <h2 class="font-bold text-base pt-2">Why the camera permission is asked for</h2>
+    <p>For two things, both only when you press a button: taking a worker's
+    photograph, and reading a QR code when marking attendance at the gate.
+    The camera is never switched on by itself.</p>
+
+    <h2 class="font-bold text-base pt-2">Where data is held</h2>
+    <p>Data is held on a server operated by [COMPANY NAME], over an encrypted
+    connection. The app uses <strong>Supabase</strong> for photograph storage
+    and for the sign-in service; Supabase holds data on our behalf as a
+    processor. No data is sent to anybody else.</p>
+
+    <h2 class="font-bold text-base pt-2">One business's data is separate from another's</h2>
+    <p>Each business's data is kept separate. A user of one business cannot
+    see another business's workers, attendance or wages.</p>
+
+    <h2 class="font-bold text-base pt-2">How long data is kept</h2>
+    <p>Wage and attendance registers are kept for at least
+    <strong>three years</strong> after the last entry, as Indian rules
+    require. An employer may permanently delete a worker's record; before
+    deleting, the app states exactly how much record will be destroyed.</p>
+
+    <h2 class="font-bold text-base pt-2">Getting your data out, or deleting it</h2>
+    <p>An employer can export all of their data as a ZIP at any time from
+    <em>Settings → Backup</em> inside the app. To delete an account and all
+    of its data, write to the address below and the request will be acted
+    on.</p>
+
+    <h2 class="font-bold text-base pt-2">Children</h2>
+    <p>This app is for business use and is not intended for anyone under
+    18 years of age.</p>
+
+    <h2 class="font-bold text-base pt-2">Contact</h2>
+    <p>[COMPANY NAME]<br>[ADDRESS]<br>
+    Email: <strong>[CONTACT EMAIL]</strong></p>
+
+    <h2 class="font-bold text-base pt-2">Changes</h2>
+    <p>If this policy changes, the date at the top will be updated.</p>
+  {% endif %}
+
+    <p class="pt-4">
+      <a class="text-primary underline"
+         href="{{ url_for('privacy', lang='en' if current_lang == 'hi' else 'hi') }}">
+        {% if current_lang == 'hi' %}Read in English{% else %}हिंदी में पढ़ें{% endif %}
+      </a>
+    </p>
+  </article>
+</div>
+{% endblock %}

@@ -1546,6 +1546,29 @@ def splash():
         return redirect(url_for('dashboard'), code=303)
     return render_template('splash.html')
 
+
+@app.route('/privacy')
+def privacy():
+    """The privacy policy, public and without a login.
+
+    Google Play will not publish an app without a privacy policy at a URL
+    that opens for anybody, so it is served from the app itself: the URL
+    exists the moment the server does, at https://<domain>/privacy, and it
+    cannot drift out of step with a copy pasted onto some other site.
+
+    ``?lang=hi`` / ``?lang=en`` picks the language for this page only and
+    does not change the session, so the link Google is given always shows
+    English however the reader's app is set.
+    """
+    lang = (request.args.get('lang') or '').strip().lower()
+    updated = date(2026, 12, 7).strftime('%d %B %Y')
+    if lang in ('hi', 'en'):
+        # Rendered directly rather than through the session language, so the
+        # two links at the foot of the page each show one language.
+        return render_template('privacy.html', updated=updated,
+                               current_lang=lang)
+    return render_template('privacy.html', updated=updated)
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
