@@ -5981,6 +5981,52 @@ def worker_modify(worker_id):
     except ValueError:
         effective_date = today_ist()
 
+    # One effective-date box serves this whole form, with no max on it, and
+    # the dropdown beside it offers Salary change next to Bonus. A date
+    # ahead is fine for a designation or a leave credit, which are records.
+    # It is wrong in two ways for the rest, and the two ways are different,
+    # so they get their own sentences rather than one with the reason in a
+    # slot.
+    #
+    # Money (bonus, incentive, refreshment, extra payment) is written as a
+    # transaction dated then, and a statement runs only to the end of the
+    # current month. Measured, a Rs 5,000 bonus dated 15 February from a
+    # 7 December screen: saved, and then invisible -- account earned
+    # unchanged at Rs 46,000, this month's payroll unchanged at Rs 23,000.
+    # The same bonus dated today moves both (Rs 51,000 and Rs 28,000), so
+    # the date is what breaks it, not the bonus. Third route family with
+    # this hole; the sentence is the one the other three already use, so
+    # the Hindi already written covers it.
+    #
+    # A rate change is the opposite problem: the effective date is written
+    # into the log and then ignored, and the new rate is set on the worker
+    # at once. Measured, a raise to Rs 26,000 marked effective 15 February:
+    # his salary became Rs 26,000 immediately, THIS month's payroll went
+    # from Rs 23,000 to Rs 26,000, and the account's earned total went from
+    # Rs 46,000 to Rs 52,000 -- three open months all re-rated, two of them
+    # already closed in the employer's mind. Promotion does the same
+    # setattr whenever a salary is typed into it.
+    #
+    # Honouring the date properly needs a rate history the pay code can ask
+    # "what was he on in October", which is a change to how every month is
+    # computed and is not mine to make. Refusing is the honest half: a
+    # control that silently pays three months at next year's rate is worse
+    # than one that says come back on the day.
+    _money_mods = ('bonus', 'incentive', 'refreshment', 'extra_payment')
+    _changes_rate = (mod_type == 'salary_change'
+                     or (mod_type == 'promotion'
+                         and parse_float(request.form.get('new_salary'), 0.0) > 0))
+    if effective_date > today_ist():
+        if mod_type in _money_mods:
+            flash('That date is in the future. Record the money on the day '
+                  'it actually changed hands.', 'error')
+            return redirect(url_for('worker_profile', worker_id=worker.id))
+        if _changes_rate:
+            flash('A new rate starts the moment it is saved, and it changes '
+                  'every month still open. Save it on the day the new rate '
+                  'actually starts, not before.', 'error')
+            return redirect(url_for('worker_profile', worker_id=worker.id))
+
     if mod_type == 'promotion':
         new_position = request.form.get('new_position', '').strip()
         new_salary = parse_float(request.form.get('new_salary'), 0.0)
