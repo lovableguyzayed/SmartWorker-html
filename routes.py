@@ -1121,6 +1121,38 @@ def closure_for_worker_on_date(worker, on_date, closures=None):
     locked = [c for c in applicable if not c.allow_attendance]
     return locked[0] if locked else applicable[0]
 
+def month_has_started(month, year):
+    """Has the first day of that month arrived?
+
+    A monthly man's pay is his salary minus the absences somebody marked.
+    In a month nobody has marked, that is the whole salary — which is right
+    for a month in progress and fiction for a month that has not begun.
+
+    Measured on 7 December 2026, asking the payroll screen for January
+    2027, which the year dropdown offers: every monthly worker showed his
+    full salary, the roster total came to ₹1,24,000, /payroll/save wrote a
+    row for all eleven of them without a word, and the row could then be
+    marked paid — settled_amount ₹23,000 on a month nobody had worked a day
+    of. His own account never saw it, because a statement stops at the end
+    of the current month. June 2027 behaved the same, and so would any
+    month up to 2099.
+
+    The current month IS allowed, and must be: wages are worked out before
+    the month ends, and /payroll/preview exists for exactly that.
+
+    Named rather than written inline because three places need it — the
+    screen, /payroll/save and bulk's generate action — and the last bug of
+    this kind came from a rule that lived inside one helper while the
+    callers that mattered never asked it.
+    """
+    try:
+        return date(int(year), int(month), 1) <= today_ist()
+    except (TypeError, ValueError):
+        # An unreadable month is somebody else's error to report, not a
+        # reason to claim the month has started.
+        return False
+
+
 def employed_on(worker, on_date):
     """Was this worker on the payroll on that date?
 
@@ -4230,6 +4262,15 @@ def payroll():
     except (TypeError, ValueError):
         month, year = today.month, today.year
 
+    # A month that has not begun is shown as the current month instead of
+    # as every monthly worker's full salary. The year dropdown offers next
+    # year, and after December the next click is January: that screen read
+    # ₹1,24,000 of net pay for a month nobody had worked a day of. Clamped
+    # the way the attendance screen and the supervisor's team screen clamp,
+    # rather than by changing what the dropdowns offer.
+    if not month_has_started(month, year):
+        month, year = today.month, today.year
+
     rows, totals, _ = _build_payroll_rows(month, year)
 
     # Two ways a row can disagree with what is stored against it, counted
@@ -4301,6 +4342,15 @@ def payroll_save():
         year = max(2020, min(2099, int(request.form.get('year', today.year))))
     except (TypeError, ValueError):
         month, year = today.month, today.year
+
+    # Nothing can be frozen, and nothing paid, for a month that has not
+    # begun. The screen clamps to the current month, so this is reached by
+    # a stale form or a hand-made post — and it is the half that guards the
+    # money, because a saved row can be marked paid.
+    if not month_has_started(month, year):
+        flash('That month has not started yet. Payroll can only be '
+              'generated once a month has begun.', 'error')
+        return redirect(url_for('payroll'))
 
     rows, _, _ = _build_payroll_rows(month, year)
     saved = 0

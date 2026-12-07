@@ -2055,6 +2055,11 @@ FLASH_MESSAGES = {
             'यह तारीख़ आगे की है — अभी हाज़िरी नहीं लग सकती।',
         'That date is in the future. Record the money on the day it actually changed hands.':
             'यह तारीख़ आगे की है। पैसा जिस दिन असल में दिया या लिया गया, उसी दिन का लिखें।',
+        # A month that has not begun pays every monthly worker his
+        # whole salary, because nobody has marked an absence in it.
+        # One sentence for the screen's flash and for bulk's JSON.
+        'That month has not started yet. Payroll can only be generated once a month has begun.':
+            'यह महीना अभी शुरू ही नहीं हुआ है। तनख़्वाह उसी महीने की बन सकती है जो शुरू हो चुका हो।',
         # A rate cannot be dated ahead either, for the opposite reason:
         # it is applied the moment it is saved and re-rates every month
         # still open, so the effective date on the form was a note the

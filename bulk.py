@@ -372,6 +372,15 @@ def _bulk_payroll(action):
     if not month or not year:
         return _reply([_msg('Missing payroll period.', 'error')], success=False)
 
+    # Same rule the screen and /payroll/save enforce: a month that has not
+    # begun pays every monthly worker his whole salary, because nobody has
+    # marked an absence in it yet. Selecting a few workers must not be a
+    # way round it -- this path writes the same PayrollRecord rows.
+    if not R.month_has_started(month, year):
+        return _reply([_msg('That month has not started yet. Payroll can '
+                            'only be generated once a month has begun.',
+                            'error')], success=False)
+
     worker_ids = _ids()
     workers = Worker.query.filter(Worker.id.in_(worker_ids)).all() if worker_ids else []
     if not workers:
