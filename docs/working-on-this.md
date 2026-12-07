@@ -10,7 +10,7 @@ a finding.
 ## The test suite
 
 **The gate is zero failures.** `for f in tests/test_*.py; do python3 "$f";
-done` — 89 files, all passing. Browser tests need
+done` — 90 files, all passing. Browser tests need
 `UX_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, or they
 look for a path that does not exist here.
 
@@ -160,6 +160,36 @@ statement overstated what was owed by whatever had been deducted. Note
 that `_ledger_month`'s figure deliberately excludes transaction
 deductions: the ledger allocates advances itself, and counting them twice
 takes the same ₹5,000 off twice.
+
+**A document that makes claims about the code must be tied to the code.**
+`templates/privacy.html` says what the app stores; Google's Data Safety
+form repeats those claims as a declaration. So
+`tests/test_privacy_policy.py` requires every column on `Worker` and `User`
+to be in one of two lists — `DECLARED` (with the phrase that must appear in
+**both** language versions) or `NOT_PERSONAL` — and fails by name on a
+column in neither. Three further checks tie claims to the code instead of
+to each other: `geolocation=()`, `microphone=()`, and `raw[-4:]`.
+
+It paid on the day it was written: enumerating the columns turned up
+`pan_number`, a working validated field stored and shown in full, which the
+first draft of the policy did not mention. The same trick suits any file
+that restates the code — a README feature list, an API doc, a compliance
+answer.
+
+**Assert the claim, not the subject.** Proving that policy test could fail
+exposed a weakness in it: deleting the entire Aadhaar sentence from the
+Hindi page passed, because the probe was the single word `आधार` and that
+word still stood in the PAN paragraph beside it. A one-word probe only
+proves the topic is mentioned somewhere. The substantive sentences are now
+checked as sentences. Related: strip HTML tags before matching, because the
+page marks key words with `<strong>` and that breaks a phrase in the middle.
+
+**Make the break realistic or it proves nothing.** The first attempt at
+"somebody adds a personal field" added a column to `models.py` alone — and
+the test crashed at import, because `app.py` queries the table at startup
+and the column was not in the database. A column is really added in two
+places, model and migration list; done that way, the check caught it and
+named `driving_licence`. A break that cannot happen is not evidence.
 
 **Defence in depth hides a rotted layer, so measure each layer alone.**
 Tenant isolation has two: the `with_loader_criteria` hook in `tenancy.py`

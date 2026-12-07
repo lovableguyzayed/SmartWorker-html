@@ -8,7 +8,7 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 89 test files, **all 89 passing, no failures**,
+**Where it stands now:** 90 test files, **all 90 passing, no failures**,
 and the shared test database left exactly as it was found. No English left
 on any Hindi screen, including the messages that only ever travel as JSON.
 PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
@@ -670,6 +670,57 @@ any screen, and that is written into the test rather than left looking like
 a pass.
 
 `tests/test_tenant_isolation.py`, 39 checks.
+
+### Play Store: the privacy policy, and the field it caught
+
+Google will not publish an app without a privacy policy at a URL anybody
+can open, and its Data Safety form is a sworn declaration that apps get
+removed for answering wrongly. Neither existed, so both were written — the
+policy from the code, not from memory.
+
+The policy is served by the app itself at **`https://<your-domain>/privacy`**,
+in English and Hindi, with no login. It exists the moment your server does,
+and it cannot drift out of step with a copy pasted somewhere else.
+
+`docs/PLAY_STORE_DATA_SAFETY.md` answers every question on the form with
+the evidence beside it, including the two that are easy to get wrong:
+nothing is "shared" in Google's sense (Supabase holds data on your behalf,
+and the policy says so), and nothing is processed ephemerally.
+
+What the code actually holds, which is what the form had to be answered
+from:
+
+| | |
+| --- | --- |
+| Aadhaar | **last four digits only** |
+| **PAN** | **stored and displayed in full** |
+| bank account, IFSC, UPI | in full — declared as financial information |
+| photographs | of workers and of staff |
+| location (GPS) | **none at all**, and switched off in the app |
+| microphone | off |
+| analytics, advertising, crash reporting | **none whatsoever** |
+
+**And writing it caught something.** Listing every column to build those
+answers turned up `pan_number` — a fully working, validated field, stored
+and shown in full — which the first draft of the policy did not mention.
+Answering the form from memory would have meant a false declaration to
+Google, which is a reason apps are taken down.
+
+So the policy is now tied to the code: every column on a worker or a user
+must be either declared in the policy, in **both** languages, or recorded
+as not personal. Add a field for a driving licence tomorrow and the test
+suite stops and names it. Three further checks tie the page's claims to the
+code rather than to themselves — that location is off, that the microphone
+is off, and that Aadhaar really is truncated.
+
+**Three things are still yours to fill in:** the company name, a contact
+email and an address. The test prints them on every run until they are
+done. The email has to be one somebody reads — Google expects a deletion
+request to be acted on, and if you would rather not handle email, an
+in-app "delete my account" button has to be built instead.
+
+`tests/test_privacy_policy.py`. Five deliberate breaks, all five caught —
+two of them only after the test's own weaknesses were found and fixed.
 
 ### Also fixed since this document was last brought up to date
 
