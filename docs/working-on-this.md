@@ -10,7 +10,7 @@ a finding.
 ## The test suite
 
 **The gate is zero failures.** `for f in tests/test_*.py; do python3 "$f";
-done` — 87 files, all passing. Browser tests need
+done` — 88 files, all passing. Browser tests need
 `UX_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, or they
 look for a path that does not exist here.
 
@@ -160,6 +160,34 @@ statement overstated what was owed by whatever had been deducted. Note
 that `_ledger_month`'s figure deliberately excludes transaction
 deductions: the ledger allocates advances itself, and counting them twice
 takes the same ₹5,000 off twice.
+
+**One bug, found four times: a figure dated outside the ledger span.**
+`ledger.build()` runs from the joining month to the end of the current
+month. Anything money-shaped dated outside that window is written, is
+believed by the screen that wrote it, and is invisible to the account and
+to dues — so it can never be reconciled. Four places had it, and they read
+as four bugs only because they were found one at a time:
+
+| where | dated | measured |
+|---|---|---|
+| the two browser money routes | next year | ₹5,000 advance (`232473c`) |
+| the attendance day panel | 10 February | ₹5,000, browser refused it, phone saved it |
+| bonus / incentive / refreshment / extra payment | 15 February | ₹20,000, control proved the date was the cause |
+| payroll generate + bulk generate | January 2027 | **₹1,24,000** roster net, frozen AND marked paid |
+
+So the question to ask of any new write is not "is this date validated"
+but **"can this land outside the span the statement covers"**. The date
+rules now have names — `employed_on`, `month_has_started` — and the
+future-money sentence is shared by four routes.
+
+**A control that offers a value the server must refuse.** Three instances
+in two rounds: the payroll year dropdown offers next year; the
+effective-date box on the worker profile has no `max` at all; the
+attendance next-day arrow had no cap beside a picker that did. Each time
+the fix was on the server — clamp on read, refuse on write — and the
+control was left alone, because a dropdown is a convenience and the server
+is the rule. Looking only at the markup would have found the arrow and
+missed the other two.
 
 **Enumerate the write sites, then check each against the whole rule.**
 The ad-hoc version of the phone-and-browser grep found two bugs; doing it

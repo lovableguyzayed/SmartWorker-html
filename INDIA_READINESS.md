@@ -8,7 +8,7 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 87 test files, **all 87 passing, no failures**,
+**Where it stands now:** 88 test files, **all 88 passing, no failures**,
 and the shared test database left exactly as it was found. No English left
 on any Hindi screen, including the messages that only ever travel as JSON.
 PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
@@ -589,6 +589,51 @@ the day it starts.
 breaks, including each half of the guard on its own and the forgotten
 promotion branch.
 
+### 23. Payroll for a month that had not happened, generated and paid
+
+A monthly man's pay is his salary minus the absences somebody marked. In a
+month nobody has marked, that is the **whole salary** — right for a month
+in progress, fiction for a month that has not begun.
+
+The year dropdown on the payroll screen runs to next year, so in December
+it offers 2027, and after December the next click is January. On 7 December
+2026, that screen for **January 2027**:
+
+| | |
+| --- | --- |
+| every monthly worker | his full salary — this one ₹23,000 |
+| the roster's net total | **₹1,24,000** |
+| pressing Generate payroll | wrote a row for all eleven, and said nothing |
+| marking that row paid | worked — ₹23,000 recorded as settled |
+| his own account | never saw a rupee of it |
+
+A month nobody had worked a day of, frozen and settled, and invisible to
+the statement because a statement stops at the end of the current month.
+June 2027 behaved the same, and so would any month up to 2099 — the only
+limits were month 1–12 and year 2020–2099.
+
+**₹1,24,000 is the largest figure this trial has measured.** And the
+"nobody marked this month" banner was showing the whole time, which for a
+past month means *go and mark it* and for a future month is the wrong
+prompt entirely.
+
+The rule now has a name and is asked in all three places that needed it:
+the screen lands on the current month instead; Generate payroll refuses,
+which is the half that guards the money, because a saved row can be marked
+paid; and the bulk version refuses too, since selecting a few workers
+wrote the same rows. **The current month is still allowed and must be** —
+wages are worked out before a month ends.
+
+Naming it was the point rather than a tidiness: the previous bug of this
+kind (#20) happened because the rule sat inside one helper, whose own note
+called it the single place the rule was enforced, while the screens that
+mattered never asked it.
+
+`tests/test_future_month_payroll.py`, 24 checks, each with a current-month
+or past-month twin. Teeth proved on six breaks across both files,
+including the careless version that forgets the year and compares only the
+month number.
+
 ### Also fixed since this document was last brought up to date
 
 Written short because each one is small, and the commit carries the detail:
@@ -676,7 +721,7 @@ schedule. More than a month has passed since this was first written down,
 and I cannot see your Render account to tell you how much of the grace
 period is left.
 
-Everything else in this document — twenty-two fixed bugs, 87 passing tests —
+Everything else in this document — twenty-three fixed bugs, 88 passing tests —
 is worth exactly nothing the day that database is deleted. The roster, the
 attendance, the accounts, the arrears: all of it.
 
