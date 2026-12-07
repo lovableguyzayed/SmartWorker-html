@@ -8,7 +8,7 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 88 test files, **all 88 passing, no failures**,
+**Where it stands now:** 89 test files, **all 89 passing, no failures**,
 and the shared test database left exactly as it was found. No English left
 on any Hindi screen, including the messages that only ever travel as JSON.
 PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
@@ -633,6 +633,43 @@ mattered never asked it.
 or past-month twin. Teeth proved on six breaks across both files,
 including the careless version that forgets the year and compares only the
 month number.
+
+### Selling this to other businesses: the isolation now has a guard
+
+Not a bug — a question nobody had asked, and the one that matters most once
+the app is sold to more than one business: **can one customer read another
+customer's wage register?** Eighty-eight test files, and not one of them
+tried.
+
+The isolation is enforced by the application, not by the database. The app
+connects to Postgres as the table owner, which bypasses Supabase Row Level
+Security, so a single filter inside the app is all that stands between two
+customers.
+
+So it was attacked. A worker was created under the second account with a
+₹31,000 salary and a ₹7,777 advance on him, and then, logged in as the
+first account's owner, 39 ways were tried to reach or change him:
+
+| | |
+| --- | --- |
+| nine screens that take a worker's id | all refused, no name and no figure |
+| four listing screens | he appears on none |
+| four export files an employer downloads | he is in none |
+| eight attempts to change him | name, salary, status, money and attendance all untouched |
+
+**No leak on any path tried.** Each blocking check has a twin on the first
+account's own worker, so a test that simply refused everything could not
+pass.
+
+One thing worth knowing came out of proving the test could actually fail.
+There are **two** layers of this protection, and when either one was
+weakened on its own, nothing noticed — the other covered it. That is how a
+safety layer rots unseen. The test now measures each layer separately, and
+four of five deliberate breaks are caught. The fifth cannot be seen from
+any screen, and that is written into the test rather than left looking like
+a pass.
+
+`tests/test_tenant_isolation.py`, 39 checks.
 
 ### Also fixed since this document was last brought up to date
 

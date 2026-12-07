@@ -10,7 +10,7 @@ a finding.
 ## The test suite
 
 **The gate is zero failures.** `for f in tests/test_*.py; do python3 "$f";
-done` — 88 files, all passing. Browser tests need
+done` — 89 files, all passing. Browser tests need
 `UX_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, or they
 look for a path that does not exist here.
 
@@ -160,6 +160,26 @@ statement overstated what was owed by whatever had been deducted. Note
 that `_ledger_month`'s figure deliberately excludes transaction
 deductions: the ledger allocates advances itself, and counting them twice
 takes the same ₹5,000 off twice.
+
+**Defence in depth hides a rotted layer, so measure each layer alone.**
+Tenant isolation has two: the `with_loader_criteria` hook in `tenancy.py`
+and the explicit `account_id` filter in `tenant_get` / `tenant_get_or_404`.
+Weakening either one on its own produced **no observable leak** — the other
+covered it — so a test written only against routes passes while half the
+protection is gone. Breaking both at once leaked immediately (account 1
+read account 2's worker, http 200). The fix for the test, not the code: do
+the per-layer checks **outside a request context**, where
+`current_account_id()` is `None` and the hook adds no criteria, so only the
+helper's own filter can refuse. Watch for this shape anywhere two
+mechanisms enforce one rule.
+
+**Flask's test client preserves its request context.** The first version of
+those per-layer checks sat inside `with app.test_client()` and passed for
+the wrong reason: `current_account_id()` answered `1` there, not `None`, so
+the hook was still doing the work and the checks proved nothing about the
+layer they named. An `app.app_context()` nested inside a client block is
+not a request-free context. Assert the precondition (`current_account_id()
+is None`) rather than assuming it.
 
 **One bug, found four times: a figure dated outside the ledger span.**
 `ledger.build()` runs from the joining month to the end of the current
