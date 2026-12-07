@@ -1047,11 +1047,6 @@ TRANSLATIONS = {
         'No connection — attendance was not saved.':
             'कनेक्शन नहीं है — हाज़िरी सेव नहीं हुई।',
         'Amount must be greater than zero.': 'रक़म शून्य से ज़्यादा होनी चाहिए।',
-        # A rate cannot be dated ahead: it is applied the moment it is
-        # saved and re-rates every month still open, so the effective
-        # date on the form was a note the pay code never read.
-        'A new rate starts the moment it is saved, and it changes every month still open. Save it on the day the new rate actually starts, not before.':
-            'नई दर सेव करते ही लागू हो जाती है, और हर खुले महीने को बदल देती है। जिस दिन से नई दर शुरू हो, उसी दिन सेव करें — पहले नहीं।',
         'Could not record the payment. Please try again.':
             'रक़म दर्ज नहीं हो सकी। दोबारा कोशिश करें।',
         'No connection — the payment was not recorded.':
@@ -2060,6 +2055,12 @@ FLASH_MESSAGES = {
             'यह तारीख़ आगे की है — अभी हाज़िरी नहीं लग सकती।',
         'That date is in the future. Record the money on the day it actually changed hands.':
             'यह तारीख़ आगे की है। पैसा जिस दिन असल में दिया या लिया गया, उसी दिन का लिखें।',
+        # A rate cannot be dated ahead either, for the opposite reason:
+        # it is applied the moment it is saved and re-rates every month
+        # still open, so the effective date on the form was a note the
+        # pay code never read.
+        'A new rate starts the moment it is saved, and it changes every month still open. Save it on the day the new rate actually starts, not before.':
+            'नई दर सेव करते ही लागू हो जाती है, और हर खुले महीने को बदल देती है। जिस दिन से नई दर शुरू हो, उसी दिन सेव करें — पहले नहीं।',
         'This account has been disabled. Please contact the Administrator.':
             'यह खाता बंद कर दिया गया है। एडमिन से कहें।',
         'This mobile number is already registered to another account.':
