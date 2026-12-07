@@ -827,12 +827,54 @@ three payslip routes share one context, so the employer's copy and the
 worker's own cannot disagree; and the CSV and xlsx exports share the
 screen's builder, so they already had the fix.
 
-`tests/test_double_settlement.py`, 43 checks. Teeth proved on five breaks
-each time. Two were not caught at first, both because a probe looked for a
-subject instead of a claim — a bare `23,000`, which the gross and net
-carry too, and a batch query widened to every kind of transaction with no
-worker who had both a payroll row and an advance. Both fixed, both now
-caught.
+**Then I backed the whole fix out, because it rewrote paid history.** The
+test suite stopped it — 90 of 91 — and chasing that failure found something
+worse than the bug.
+
+The stored "paid" figure is not only the tick's. It is what the app reads to
+decide whether a month is **frozen**, and freezing is what stops a month
+that has been paid from being rewritten later. Subtracting the account's
+payment from it left such a month unfrozen. Measured — ₹600 a day, ten days
+paid at ₹6,000, five more days marked afterwards, payroll regenerated:
+
+| | frozen? | the saved figure |
+| --- | --- | --- |
+| settled by the tick alone | yes | held at ₹6,000 |
+| settled with a payment on the account | **no** | **₹6,000 became ₹9,000** |
+
+Rewriting what a man was paid is worse than a wrong total on a screen. So
+the arithmetic is back as it was, and **the double count is now said out
+loud on every path that can cause it** — the tick, the part-payment box,
+bulk mark-paid, and recording a payment against a month already ticked —
+each naming the remedy. The payslip went back to printing what you
+**declared** was handed over, which is what the man received; the combined
+figure would have printed ₹46,000 on a ₹23,000 wage.
+
+Two things were kept, because they are right on their own and they remove
+the *invitation* to the mistake: the payroll screen counts payments on the
+account, so a month paid there no longer reads "Pending, ₹23,000 still
+owed"; and the part-payment box is pre-filled with the tick's own figure,
+so opening it and pressing save changes nothing.
+
+**The decision, with the shape of the fix.** Counting it once belongs in one
+place — the account — taking the *larger* of the two records for a month
+rather than their sum, because the tick claims a total and the payments are
+evidence of part of it. One question is open even then: under the
+oldest-first setting a payment can be carried back to an older debt, so
+"the payments for this month" has no fixed meaning. Answering that changes
+what the app says people are owed on records you already have. It is yours.
+
+`tests/test_double_settlement.py`, 44 checks, rewritten to the honest
+state: the warnings on every path, the freezing guard in both directions,
+and the double-count figures asserted on purpose, so that fixing the
+semantics makes this file fail and be read.
+
+Two probes along the way looked for a subject instead of a claim and proved
+nothing — a bare `23,000`, which the gross and net carry too, and a query
+widened to every kind of transaction with no worker who had both a payroll
+row and an advance. Both fixed. And `test_payment_flow`, the test that
+caught all this, needed no change in the end: its expectations were right
+and my arithmetic was wrong.
 
 ### Also fixed since this document was last brought up to date
 

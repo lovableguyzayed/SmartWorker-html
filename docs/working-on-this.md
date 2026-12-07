@@ -211,6 +211,26 @@ layer they named. An `app.app_context()` nested inside a client block is
 not a request-free context. Assert the precondition (`current_account_id()
 is None`) rather than assuming it.
 
+**A stored figure's meaning is load-bearing. Changing it is not a fix.**
+`PayrollRecord.paid_amount` looks like "what the tick put there", so I made
+three routes store the difference after the account's wage payment. But
+`payment_state`, `_month_is_settled` and `_build_payroll_rows`'s `frozen`
+all read it, and `frozen` is what stops a paid month being recalculated —
+so a month settled with an account payment beside it stopped being frozen
+and a later correction **rewrote its stored figure**: ₹6,000 became ₹9,000.
+Before changing what a column *means*, grep every reader of it and ask what
+each one concludes from the old meaning. Here the answer was "stop" — the
+arithmetic went back and the problem is warned about instead. Rewriting
+what somebody was paid is worse than a wrong total on a screen.
+
+**When a test fails on your change, suspect the change first.** The failing
+checks were in `test_payment_flow`, and its expectations looked out of
+date — I had changed the behaviour deliberately, so of course they did. The
+honest step was to measure the *account* in that exact scenario before
+touching the test: ₹11,500 declared, ₹20,500 counted. The test had been
+right the whole time. A test you are about to rewrite is the last thing
+standing between a regression and `main`.
+
 **Count the sides before you call it two.** Having written the rule below,
 I applied it to the payroll screen and the account and shipped — and broke
 the third side, the worker's own payslip, which told him "₹0 was handed
