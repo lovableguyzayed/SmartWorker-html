@@ -803,10 +803,36 @@ not, so a month paid only on the account can be regenerated even though it
 reads Paid. That is better than before — when the badge was wrong too —
 but it is only resolved by choosing which record is the single truth.
 
-`tests/test_double_settlement.py`, 34 checks. Teeth proved on five breaks.
-One was not caught at first: widening the batch query to count every kind
-of transaction as a wage paid, because no worker with both a payroll row
-and an advance had their screen row checked. Added, and now caught.
+**And then the screen fix broke the worker's own payslip.** I had just
+written down the rule "measure the other side after the change" and then
+shipped without measuring the third side. On the same month — ₹23,000 paid
+as a recorded payment, then ticked — the screen read correctly and **the
+slip said:**
+
+> "₹0 was handed over for this month. ₹23,000 is still owed, because the
+> attendance changed after payment."
+
+False, and the reason invented: the attendance had not changed. That is the
+sheet a worker is shown and read out, so it is the worst of the three
+places to be wrong — and it was my doing, because before the screen fix the
+tick held the whole figure and the slip was right. The slip now counts both
+records, like the screen.
+
+The warning that sentence belongs to still works, and that is checked: a
+daily man paid for ten days is told nothing about a shortfall, and five more
+days marked afterwards tells him, naming ₹6,000 as handed over.
+
+Two further pairs were checked rather than assumed, and are sound: all
+three payslip routes share one context, so the employer's copy and the
+worker's own cannot disagree; and the CSV and xlsx exports share the
+screen's builder, so they already had the fix.
+
+`tests/test_double_settlement.py`, 43 checks. Teeth proved on five breaks
+each time. Two were not caught at first, both because a probe looked for a
+subject instead of a claim — a bare `23,000`, which the gross and net
+carry too, and a batch query widened to every kind of transaction with no
+worker who had both a payroll row and an advance. Both fixed, both now
+caught.
 
 ### Also fixed since this document was last brought up to date
 

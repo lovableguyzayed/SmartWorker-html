@@ -211,6 +211,17 @@ layer they named. An `app.app_context()` nested inside a client block is
 not a request-free context. Assert the precondition (`current_account_id()
 is None`) rather than assuming it.
 
+**Count the sides before you call it two.** Having written the rule below,
+I applied it to the payroll screen and the account and shipped — and broke
+the third side, the worker's own payslip, which told him "₹0 was handed
+over for this month. ₹23,000 is still owed, because the attendance changed
+after payment." False, with an invented reason, on the sheet he is read
+out. One money fact in this app is reported in **four** places: the payroll
+screen, the running account, the payslip, and the exports. Two of those I
+checked; two I assumed. The exports happened to share the screen's builder
+and were fine; the slip had its own computation and was not. So: grep for
+every reader of the figure before changing it, not after.
+
 **Fixing one side of a disagreement is not fixing it.** The account was
 counting one wage twice; stopping that left the payroll screen reading
 "Pending, ₹23,000 still owed" on a month that had been paid and recorded.
