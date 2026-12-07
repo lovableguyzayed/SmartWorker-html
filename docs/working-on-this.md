@@ -10,7 +10,7 @@ a finding.
 ## The test suite
 
 **The gate is zero failures.** `for f in tests/test_*.py; do python3 "$f";
-done` — 90 files, all passing. Browser tests need
+done` — 91 files, all passing. Browser tests need
 `UX_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, or they
 look for a path that does not exist here.
 
@@ -210,6 +210,25 @@ the hook was still doing the work and the checks proved nothing about the
 layer they named. An `app.app_context()` nested inside a client block is
 not a request-free context. Assert the precondition (`current_account_id()
 is None`) rather than assuming it.
+
+**Two ways to record one fact is a bug waiting on a user.** A month's wage
+could be recorded as a `wage_payment` transaction OR as the payroll Paid
+tick, and `ledger._allocate()` added both — the payroll figure for the
+month, then settlement transactions on top. One wage, paid once, recorded
+both ways, came out as ₹46,000 settled against a ₹23,000 month and the man
+₹23,000 in credit; a ₹10,000 part payment followed by the tick came out
+₹10,000 in credit. **The screen caused it:** the row still read "pending"
+after ₹10,000 had been handed over, so the tick was the obvious next press.
+Look for this shape wherever two screens can assert the same thing.
+
+**Fix the arithmetic or warn, by what the action claims.** The two halves
+of that bug got different treatment on purpose. The tick means "this month
+is settled" — a claim about a *total*, so topping up instead of adding is
+simply correct. A payment entered against an already-paid month is a claim
+about *an event*, and a second event can be genuine (an arrear, a
+correction), so that one warns and leaves the figures alone: refusing real
+money entry is the worse error. Same rule as the leaving-date case — where
+only the employer can know, say the number and leave the arithmetic alone.
 
 **One bug, found four times: a figure dated outside the ledger span.**
 `ledger.build()` runs from the joining month to the end of the current

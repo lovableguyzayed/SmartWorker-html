@@ -8,7 +8,7 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 90 test files, **all 90 passing, no failures**,
+**Where it stands now:** 91 test files, **all 91 passing, no failures**,
 and the shared test database left exactly as it was found. No English left
 on any Hindi screen, including the messages that only ever travel as JSON.
 PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
@@ -722,6 +722,59 @@ in-app "delete my account" button has to be built instead.
 `tests/test_privacy_policy.py`. Five deliberate breaks, all five caught —
 two of them only after the test's own weaknesses were found and fixed.
 
+### 24. One wage, handed over once, recorded two ways, counted twice
+
+There are two ways in this app to say a month's wage was paid, and they did
+not know about each other: a **wage payment** on the transactions screen,
+and the **Paid tick** on the payroll screen. The worker's account added
+both.
+
+On ₹23,000 a month, in either order:
+
+| | |
+| --- | --- |
+| a ₹23,000 wage payment recorded | paid ₹23,000, square ✓ |
+| then the month ticked Paid | **paid ₹46,000 — the man ₹23,000 in credit** |
+
+And worse on a part payment, which is the case an employer actually meets:
+
+| | |
+| --- | --- |
+| ₹10,000 of ₹23,000 handed over | paid ₹10,000, ₹13,000 still owed ✓ |
+| the payroll row still read | **"pending", paid ₹0** |
+| so he ticks the month Paid | **paid ₹33,000 — ₹10,000 in credit** |
+
+**The app itself invited the mistake.** After ₹10,000 had been handed over
+the row still read "pending", so of course the tick gets pressed — and
+nothing warned him; the message said only "marked as Paid". That ₹10,000 of
+phantom credit is money an employer would hold back from next month's wage.
+
+Fixed in two different ways on purpose:
+
+- **The tick now tops up instead of adding.** It subtracts whatever is
+  already on record for that month and says so. Arithmetic is the right
+  answer here, because the tick means "this month is settled", which is a
+  claim about a total.
+- **The other order warns, and the arithmetic is left alone.** A second
+  payment against a paid month can be genuine — an arrear, a correction —
+  and refusing real money entry is the worse mistake. The warning names the
+  remedy: untick the month instead. It replaced a note that said "the
+  amount is recorded in their account", which was reassuring and wrong in
+  exactly this case.
+
+An **advance** against a paid month is a different thing and keeps its own
+message: that is money taken, not the same wage recorded twice.
+
+**What is still yours to decide.** In the reverse order, ignoring the
+warning still produces the wrong figure, and the payroll row still reads
+"pending" when a transaction has part-paid the month. Making the double
+count *impossible* means choosing which of the two records is the single
+truth — and that changes what the app says people are owed on data you
+already have. That is a decision, not a cleanup.
+
+`tests/test_double_settlement.py`, 28 checks. Teeth proved on six breaks,
+including both over-strict directions.
+
 ### Also fixed since this document was last brought up to date
 
 Written short because each one is small, and the commit carries the detail:
@@ -809,7 +862,7 @@ schedule. More than a month has passed since this was first written down,
 and I cannot see your Render account to tell you how much of the grace
 period is left.
 
-Everything else in this document — twenty-three fixed bugs, 88 passing tests —
+Everything else in this document — twenty-four fixed bugs, 91 passing tests —
 is worth exactly nothing the day that database is deleted. The roster, the
 attendance, the accounts, the arrears: all of it.
 
