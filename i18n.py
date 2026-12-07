@@ -2292,6 +2292,12 @@ _FLASH_PATTERNS_SOURCE = {
         # adding, and says what was already on record -- two sentences,
         # because "nothing further" and "only the rest" are different facts
         # and a slot cannot carry that difference into Hindi.
+        # The same fact in bulk: a count and a Hindi noun from
+        # bulk._plural() in the slots, the verb last.
+        (r'^(\S+) (.+) already had wages recorded on their account, so only '
+         r'the rest was added\.$',
+         r'\1 \2 के खाते पर मज़दूरी पहले ही दर्ज थी, तो सिर्फ़ बाक़ी रक़म '
+         r'जोड़ी गई।'),
         (r'^(\S+) was already recorded as paid for that month, so nothing '
          r'further was added\.$',
          r'उस महीने के लिए \1 पहले ही चुकाया हुआ दर्ज था, तो इसके ऊपर कुछ '

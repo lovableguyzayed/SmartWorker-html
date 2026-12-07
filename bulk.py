@@ -434,6 +434,7 @@ def _bulk_payroll(action):
             return _reply([_msg('Those workers have no saved payroll for this month — '
                                 'generate it first.', 'error')], success=False)
         drawn = 0
+        topped_up = 0
         for row in rows:
             due = round(float(row.net_pay or 0), 2)
             # A month already drawn as advances has nothing to hand over,
@@ -448,7 +449,26 @@ def _bulk_payroll(action):
             # other leaves a row whose badge says Pending above a figure
             # saying ₹11,500 was paid, and the running account believes the
             # figure.
-            row.paid_amount = (max(0.0, due) if action == 'paid' else 0.0)
+            # Top up, do not add on top. Writing the whole net here put
+            # the month's wage into the tick a second time when it had
+            # already been recorded as a wage payment on the account, and
+            # the running account adds both. Measured on a Rs 23,000 month
+            # already paid Rs 23,000 on the account: bulk said "Marked 1
+            # record paid" and the account read Rs 46,000 settled, the man
+            # Rs 23,000 in credit. Same bug as the single Paid tick had,
+            # left behind on the path that settles a whole roster at once.
+            #
+            # 'pending' still writes zero: that clears only the tick's own
+            # figure, and the account keeps whatever was really handed
+            # over, so nothing is double counted in that direction.
+            if action == 'paid':
+                already = R.wage_paid_by_transactions(
+                    row.worker_id, month, year)
+                if already > 0.005:
+                    topped_up += 1
+                row.paid_amount = max(0.0, round(due - already, 2))
+            else:
+                row.paid_amount = 0.0
             row.status = action
             row.finalized_at = now_ist() if action == 'paid' else None
         db.session.commit()
@@ -456,6 +476,11 @@ def _bulk_payroll(action):
         noun = _plural(done, 'record')
         messages = [_msg(f'Marked {done} {noun} paid.' if action == 'paid'
                          else f'Marked {done} {noun} pending.')]
+        if topped_up:
+            messages.append(_msg(
+                f'{topped_up} {_plural(topped_up, "record")} already had '
+                f'wages recorded on their account, so only the rest was '
+                f'added.', 'warning'))
         if drawn:
             messages.append(_msg(
                 f'{drawn} {_plural(drawn, "worker")} had already drawn more '

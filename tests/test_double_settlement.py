@@ -307,6 +307,105 @@ try:
         check('an advance is not counted as a wage paid',
               screen(k), ('pending', 0.0, 22500.0, 0.0))
 
+        print('\n--- the OTHER two ways paid_amount gets written ---')
+        # toggle_paid was taught to top up. Two other routes write
+        # paid_amount and were left behind, which a grep for every reader
+        # and writer of the figure found -- not a new hunt, the tail of
+        # this one. Measured before the fix, on a Rs 23,000 month already
+        # paid Rs 23,000 on the account, BOTH gave Rs 46,000 settled and
+        # the man Rs 23,000 in credit.
+        #
+        # The modal one was worse than before: it is pre-filled from
+        # row.settled, which the screen fix made the combined figure, so
+        # opening it and pressing save put the account's payment into the
+        # tick as well.
+        p1 = make('ee')
+        generate()
+        pay(p1, 23000)
+        r = c.post('/api/bulk/payroll',
+                   data={'action': 'paid', 'ids': str(p1),
+                         'month': str(MONTH), 'year': str(YEAR)})
+        texts = ' '.join(x.get('text', '')
+                         for x in (r.get_json() or {}).get('messages', []))
+        check('bulk mark-paid does not settle it twice',
+              settled_and_outstanding(p1), (23000.0, 0.0))
+        check('and the tick holds nothing on top', paid_amount(p1), 0.0)
+        check('and bulk says why',
+              'already had wages recorded' in texts
+              or 'पहले ही दर्ज थी' in texts, True)
+
+        p2 = make('ff')
+        generate()
+        pay(p2, 23000)
+        prefill = screen(p2)[1]
+        check('the modal is pre-filled with the combined figure',
+              prefill, 23000.0)
+        r = c.post('/payroll/%d/settle' % row_id(p2),
+                   data={'paid_amount': str(prefill)},
+                   follow_redirects=True)
+        check('saving that does not settle it twice',
+              settled_and_outstanding(p2), (23000.0, 0.0))
+        check('and the tick holds nothing on top', paid_amount(p2), 0.0)
+        # The badge is judged on the TOTAL typed, not on the reduced figure
+        # the tick ends up holding, or a month settled in full reads
+        # partial. Proving the teeth showed this was unchecked.
+        with app.app_context():
+            rec = m.PayrollRecord.query.filter_by(
+                worker_id=p2, month=MONTH, year=YEAR).first()
+            check('and the stored status says paid, not partial',
+                  rec.status, 'paid')
+        said = r.get_data(as_text=True)
+        check('and it says what was already on record',
+              'nothing further was added' in said
+              or 'कुछ और नहीं जोड़ा गया' in said, True)
+
+        # The twins: both paths must still settle a month that has nothing
+        # on the account, and the modal must still record a part payment.
+        p3 = make('gg')
+        generate()
+        c.post('/api/bulk/payroll',
+               data={'action': 'paid', 'ids': str(p3),
+                     'month': str(MONTH), 'year': str(YEAR)})
+        check('bulk still settles a month with nothing on the account',
+              settled_and_outstanding(p3), (23000.0, 0.0))
+        check('and the tick holds the whole wage', paid_amount(p3), 23000.0)
+
+        # Bulk mark-PENDING: it clears the tick's own figure and must not
+        # touch what the account holds. Unchecked until proving the teeth
+        # showed a break on this branch slipping through.
+        pp = make('jj')
+        generate()
+        pay(pp, 23000)
+        c.post('/api/bulk/payroll',
+               data={'action': 'paid', 'ids': str(pp),
+                     'month': str(MONTH), 'year': str(YEAR)})
+        c.post('/api/bulk/payroll',
+               data={'action': 'pending', 'ids': str(pp),
+                     'month': str(MONTH), 'year': str(YEAR)})
+        check('bulk pending clears the tick to exactly zero',
+              paid_amount(pp), 0.0)
+        check('and the money on the account is untouched',
+              settled_and_outstanding(pp), (23000.0, 0.0))
+
+        p4 = make('hh')
+        generate()
+        c.post('/payroll/%d/settle' % row_id(p4),
+               data={'paid_amount': '10000'}, follow_redirects=True)
+        check('the modal still records a part payment',
+              settled_and_outstanding(p4), (10000.0, 13000.0))
+        check('and the tick holds it', paid_amount(p4), 10000.0)
+        check('and the row reads partial', screen(p4)[0], 'partial')
+
+        p5 = make('ii')
+        generate()
+        pay(p5, 10000)
+        c.post('/payroll/%d/settle' % row_id(p5),
+               data={'paid_amount': '15000'}, follow_redirects=True)
+        check('Rs 10,000 on the account plus Rs 5,000 handed over now',
+              settled_and_outstanding(p5), (15000.0, 8000.0))
+        check('and the tick holds only the difference', paid_amount(p5),
+              5000.0)
+
         print('\n--- and the SLIP says what the screen says ---')
         # The slip read payroll_record.settled_amount, the tick alone. Once
         # the screen counted both, the two sheets disagreed -- and measured

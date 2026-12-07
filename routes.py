@@ -4614,8 +4614,23 @@ def payroll_settle(record_id):
               f'Record the extra as an advance instead.', 'error')
         return redirect(target)
 
-    record.paid_amount = amount
-    record.status = record.payment_state
+    # The typed figure is the month's cumulative total, and the screen it
+    # is read off now shows wage payments on the account as part of that
+    # total -- the modal is even pre-filled from it. So the tick must hold
+    # only the difference, or the account counts the payment twice.
+    #
+    # Measured before this: a Rs 23,000 month already paid Rs 23,000 on the
+    # account pre-filled the modal with Rs 23,000, and pressing save made
+    # the account read Rs 46,000 settled and the man Rs 23,000 in credit.
+    # My own screen fix is what put the account's payment into the
+    # pre-fill, so this one I made worse before I made it better.
+    #
+    # The STATUS is judged on the total, not on the reduced figure, or a
+    # month settled in full would badge itself partial.
+    already = wage_paid_by_transactions(record.worker_id, record.month,
+                                        record.year)
+    record.paid_amount = max(0.0, round(amount - already, 2))
+    record.status = payment_state_for(amount, due)
     # Only a month settled in full is history and frozen against
     # recalculation; a part-paid month is still open.
     record.finalized_at = now_ist() if record.status == 'paid' else None
@@ -4633,6 +4648,16 @@ def payroll_settle(record_id):
               f'{money.money(round(due - amount, 2))} still owed.', 'success')
     else:
         flash(f'{who}: reopened, nothing recorded as paid.', 'success')
+    # Say what of the total was already on record, in the same two
+    # sentences the Paid tick uses, so the Hindi written for them covers
+    # this route too.
+    if already > 0.005:
+        if already >= amount - 0.005:
+            flash(f'{money.money(already)} was already recorded as paid for '
+                  f'that month, so nothing further was added.', 'warning')
+        else:
+            flash(f'{money.money(already)} was already recorded as paid for '
+                  f'that month, so only the rest was added.', 'warning')
     return redirect(target)
 
 
