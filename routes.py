@@ -1121,6 +1121,31 @@ def closure_for_worker_on_date(worker, on_date, closures=None):
     locked = [c for c in applicable if not c.allow_attendance]
     return locked[0] if locked else applicable[0]
 
+def employed_on(worker, on_date):
+    """Was this worker on the payroll on that date?
+
+    A joining date in the future is a normal thing to type: the employer
+    hires a man in December who starts on the 1st. What is not normal is
+    the gate screen listing him before he starts, which is what happened —
+    the rule lived inside _visible_active_workers, documented there as the
+    "single enforcement point", and the two screens that actually mark
+    attendance did not call it. /api/mark_attendance did, and refused him,
+    so the phone and the browser disagreed about the same man.
+
+    Measured on a daily man at ₹600 hired on 7 December to start 1 January,
+    marked present for the first seven days of December: the payroll screen
+    paid him ₹4,200 and his own account showed ₹0 and no months at all,
+    because the statement spans his joining month onwards and December is
+    before it. Money out of one screen that the other cannot see.
+
+    A worker with no joining date recorded is treated as employed, which is
+    what every other date rule in this file does with a missing date.
+    """
+    if not on_date or not worker.join_date:
+        return True
+    return worker.join_date <= on_date
+
+
 def worker_visible_to_user(worker, user, on_date=None):
     """Attendance users only see workers assigned to their sites/projects.
 
@@ -2296,6 +2321,26 @@ def _statutory_rules():
 
 
 def calculate_pay_summary(worker, attendance_records, period_start=None, period_end=None):
+    # A day before he joined is not a working day, and must not be paid for
+    # even if a row exists for it. Stopping it at the gate (employed_on) is
+    # the cause fix; this is the money fix, and it is needed separately
+    # because a joining date can be edited to a later date AFTER days were
+    # marked, which leaves rows nobody will go back and delete.
+    #
+    # count_unmarked_days already states this rule for its own counting —
+    # "days before they joined. They were not employed." — but pay never
+    # applied it. Measured: a daily man at ₹600 with seven December days
+    # marked before a 1 January joining date was paid ₹4,200 by the payroll
+    # screen while his own statement showed ₹0, because the statement starts
+    # at his joining month. Now both say ₹0.
+    #
+    # Records only. The period is left alone, because mid-month proration
+    # for a joiner is worked out elsewhere from the same joining date and
+    # clamping here as well would charge him for it twice.
+    if worker is not None and getattr(worker, 'join_date', None):
+        attendance_records = [r for r in (attendance_records or [])
+                              if not r.date or r.date >= worker.join_date]
+
     # Derive the payroll month when the caller doesn't pass it explicitly.
     if period_start is None or period_end is None:
         if attendance_records:
@@ -3160,7 +3205,11 @@ def attendance():
     # user reads — and bulk actions run server-side over everyone, not over
     # the page.
     page = max(1, parse_int(request.args.get('page'), 1))
-    workers = roster_query().all()
+    # A man who starts on the 1st is not on the gate list in December. Same
+    # rule the day API enforces; it was missing here, which is how a day
+    # before his joining date got marked and paid at all.
+    workers = [w for w in roster_query().all()
+               if employed_on(w, selected_date)]
     closures_today = ClosureDay.query.filter_by(date=selected_date).all()
 
     # One query for the whole day's records instead of one per worker.
@@ -3681,7 +3730,11 @@ def mark_attendance():
         # Bulk attendance marking
         status = request.form['status']
 
-        workers = Worker.query.filter_by(status='active').all()
+        # "Mark all present" is the one a mukadam taps, and it walks the
+        # whole roster rather than the page. Anybody who had not joined on
+        # that date is not on the roster for it.
+        workers = [w for w in Worker.query.filter_by(status='active').all()
+                   if employed_on(w, attendance_date)]
         for worker in workers:
             worker_closure = closure_for_worker_on_date(worker, attendance_date, closures_today)
             if worker_closure and not worker_closure.allow_attendance:
@@ -3735,6 +3788,14 @@ def mark_attendance():
         if not worker_visible_to_user(worker, current_user, on_date=attendance_date):
             flash('Please contact the Administrator to make changes.', 'restricted')
             return redirect(url_for('attendance', date=attendance_date.isoformat()))
+
+        # He had not joined yet on that date, so there is no day to mark.
+        if not employed_on(worker, attendance_date):
+            flash(f'{worker.full_name} joins on '
+                  f'{worker.join_date.strftime("%d %B %Y")}. '
+                  f'Attendance cannot be marked before someone starts.',
+                  'error')
+            return redirect(redirect_target)
 
         worker_closure = closure_for_worker_on_date(worker, attendance_date, closures_today)
         if worker_closure and not worker_closure.allow_attendance:
@@ -6394,7 +6455,7 @@ def _visible_active_workers(on_date):
     return [
         w for w in workers
         if worker_visible_to_user(w, current_user, on_date=on_date)
-        and not (w.join_date and w.join_date > on_date)
+        and employed_on(w, on_date)
     ]
 
 

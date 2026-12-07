@@ -2270,6 +2270,14 @@ _FLASH_PATTERNS_SOURCE = {
          r'\1 को मिटाया नहीं जा सकता, क्योंकि पेशगी के \2 अभी कमाई से पूरे '
          r'नहीं हुए हैं। वह वसूल कर लें, या मज़दूर को इनएक्टिव कर दें — '
          r'इनएक्टिव करने पर सारा रिकॉर्ड बना रहता है।'),
+        # Marking a day before somebody started. The joining date sits in
+        # \2 as "07 January 2027"; the English month word inside it is
+        # swapped afterwards by _localise_months, which is why the date can
+        # travel through a slot at all.
+        (r'^(.+?) joins on (.+?)\. Attendance cannot be marked before '
+         r'someone starts\.$',
+         r'\1 \2 को काम पर आएँगे। जिस दिन वह शुरू ही नहीं हुए, उस दिन की '
+         r'हाज़िरी नहीं लग सकती।'),
         # Nothing to hand over, because the peshgi already exceeded the
         # month. The shortfall is a debt, not a wage.
         (r'^(.+?) has already drawn (\S+) for (.+?) (\d{4}), so there is '
