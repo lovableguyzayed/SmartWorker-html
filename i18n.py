@@ -2294,18 +2294,19 @@ _FLASH_PATTERNS_SOURCE = {
         # and a slot cannot carry that difference into Hindi.
         # The same fact in bulk: a count and a Hindi noun from
         # bulk._plural() in the slots, the verb last.
-        (r'^(\S+) (.+) already had wages recorded on their account, so only '
-         r'the rest was added\.$',
-         r'\1 \2 के खाते पर मज़दूरी पहले ही दर्ज थी, तो सिर्फ़ बाक़ी रक़म '
-         r'जोड़ी गई।'),
-        (r'^(\S+) was already recorded as paid for that month, so nothing '
-         r'further was added\.$',
-         r'उस महीने के लिए \1 पहले ही चुकाया हुआ दर्ज था, तो इसके ऊपर कुछ '
-         r'और नहीं जोड़ा गया।'),
-        (r'^(\S+) was already recorded as paid for that month, so only the '
-         r'rest was added\.$',
-         r'उस महीने के लिए \1 पहले ही चुकाया हुआ दर्ज था, तो सिर्फ़ बाक़ी '
-         r'रक़म जोड़ी गई।'),
+        (r'^(\S+) (.+) already had wages recorded on their account, so that '
+         r'money is now counted twice\. Untick those months, or remove the '
+         r'payments\.$',
+         r'\1 \2 के खाते पर मज़दूरी पहले ही दर्ज थी, तो वह पैसा अब दो बार '
+         r'गिना जा रहा है। उन महीनों का निशान हटा दें, या भुगतान हटा दें।'),
+        # The arithmetic is deliberately not changed -- subtracting broke
+        # freezing -- so the sentence warns instead of reporting a top-up.
+        (r'^(\S+) is already recorded as paid for that month on their '
+         r'account\. Ticking the month as well counts that money twice\. '
+         r'Untick the month and leave the payment, or remove the payment\.$',
+         r'उस महीने के लिए \1 उनके खाते पर पहले ही चुकाया हुआ दर्ज है। महीने '
+         r'पर निशान भी लगाने से वह पैसा दो बार गिना जाता है। महीने का निशान '
+         r'हटा दें और भुगतान रहने दें, या भुगतान हटा दें।'),
         # And the other order: a wage payment entered against a month that
         # was already ticked paid. The old sentence said "the amount is
         # recorded in their account", which was reassuring and wrong.

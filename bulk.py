@@ -462,13 +462,16 @@ def _bulk_payroll(action):
             # figure, and the account keeps whatever was really handed
             # over, so nothing is double counted in that direction.
             if action == 'paid':
-                already = R.wage_paid_by_transactions(
-                    row.worker_id, month, year)
-                if already > 0.005:
+                # The whole net, not the difference. Subtracting here broke
+                # freezing: paid_amount is what payment_state and the
+                # payroll screen's `frozen` read, and a month settled with
+                # an account payment then stopped being frozen and had its
+                # stored figure rewritten by a later correction. Said out
+                # loud instead; see routes.payroll_toggle_paid.
+                if R.wage_paid_by_transactions(row.worker_id, month,
+                                               year) > 0.005:
                     topped_up += 1
-                row.paid_amount = max(0.0, round(due - already, 2))
-            else:
-                row.paid_amount = 0.0
+            row.paid_amount = (max(0.0, due) if action == 'paid' else 0.0)
             row.status = action
             row.finalized_at = now_ist() if action == 'paid' else None
         db.session.commit()
@@ -479,8 +482,9 @@ def _bulk_payroll(action):
         if topped_up:
             messages.append(_msg(
                 f'{topped_up} {_plural(topped_up, "record")} already had '
-                f'wages recorded on their account, so only the rest was '
-                f'added.', 'warning'))
+                f'wages recorded on their account, so that money is now '
+                f'counted twice. Untick those months, or remove the '
+                f'payments.', 'warning'))
         if drawn:
             messages.append(_msg(
                 f'{drawn} {_plural(drawn, "worker")} had already drawn more '

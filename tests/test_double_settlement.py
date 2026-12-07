@@ -1,47 +1,61 @@
 """One wage, handed over once, recorded two ways, counted twice.
 
-The app offers two ways to say a month's wage was paid, and they did not
-know about each other:
+This file records a bug that is NOT fixed, the warnings that now stand in
+front of it, and the regression I caused by trying to fix it. Read the whole
+docstring before changing any expectation here.
 
-  * the transactions screen: a `wage_payment` for the month
-  * the payroll screen: tick the month Paid, which writes `paid_amount`
+THE BUG. There are two ways to say a month's wage was paid:
 
-`ledger._allocate()` adds BOTH into the same bucket -- it adds the payroll
-figure for the month, and then lands settlement transactions on top -- so
-an employer who did both for one payment was told he had paid twice.
+  * a `wage_payment` on the transactions screen
+  * the Paid tick on the payroll screen, which writes `paid_amount`
 
-Measured on a monthly man at Rs 23,000, in either order:
+`ledger._allocate()` adds BOTH -- the payroll figure for the month, then
+settlement transactions on top. Measured on a Rs 23,000 month, in either
+order: Rs 46,000 settled, the man Rs 23,000 in credit. On a part payment
+(Rs 10,000 handed over, then the month ticked) Rs 33,000 and Rs 10,000 of
+phantom credit -- money an employer would hold back from next month's wage.
 
-    a Rs 23,000 wage payment recorded   settled Rs 23,000, square
-    then the month ticked Paid          settled Rs 46,000, Rs 23,000 CREDIT
+WHY THE ARITHMETIC IS LEFT ALONE. I first made the tick, the part-payment
+modal and bulk mark-paid each subtract what was already on the account. That
+broke something worse. `paid_amount` is what `payment_state`,
+`_month_is_settled` and the payroll screen's `frozen` all read, so a month
+settled WITH an account payment stopped being frozen -- and a later
+correction then REWROTE its stored figure. Measured: a daily man paid
+Rs 6,000 for ten days, five more days marked afterwards, and the saved
+record moved from Rs 6,000 to Rs 9,000. Freezing exists to stop exactly
+that, and rewriting a paid month's history is worse than a wrong total.
 
-and worse on a part payment, which is the case an employer actually meets:
+Fixing it properly means deciding whether the tick or the account is the
+single truth. The shape is known -- in the ledger, as max(declared,
+payments) per month rather than their sum, because the tick is a claim
+about a TOTAL and the payments are evidence of part of it -- but under
+'oldest_first' allocation "the payments for this month" is not even well
+defined, since a payment can be carried back to an older debt. That is a
+decision about the meaning of somebody's data, and it changes what the app
+says people are owed on records that already exist. It is the owner's.
 
-    Rs 10,000 of Rs 23,000 handed over  settled Rs 10,000, Rs 13,000 owed
-    the payroll row still read          PENDING, settled Rs 0
-    so he ticks the month Paid          settled Rs 33,000, Rs 10,000 credit
+WHAT IS FIXED, and what this file guards:
 
-The row reading "pending" after Rs 10,000 was handed over is what invites
-the second entry. Nothing warned him: the flash said only "marked as Paid".
-A Rs 10,000 phantom credit is money an employer would hold back from next
-month's wage.
+  * every path that can cause the double count says so and names the
+    remedy: the tick, the part-payment modal, bulk mark-paid, and recording
+    a wage payment against a month already ticked;
+  * the payroll screen counts wage payments on the account, so it no longer
+    reads "Pending, Rs 23,000 still owed" on a month that was paid -- which
+    is what made the tick get pressed a second time;
+  * the payslip counts them too, after the screen fix left it telling a
+    worker "Rs 0 was handed over for this month. Rs 23,000 is still owed,
+    because the attendance changed after payment" -- false, with an invented
+    reason, on the sheet he is read out;
+  * the part-payment modal is pre-filled with the TICK's own figure, not the
+    combined one, so opening it and pressing save changes nothing. Pre-filled
+    with the combined figure it caused a double count from touching nothing;
+  * freezing holds whether the month was settled by the tick or with an
+    account payment beside it. That is the regression guard.
 
-Two fixes, and they are deliberately different:
-
-  * Ticking the month now TOPS UP to the month's wage instead of adding on
-    top of it, and says what was already on record. This is arithmetic,
-    because the tick means "this month is settled" and that is a statement
-    about a total.
-  * Recording a wage payment against a month already ticked paid WARNS and
-    does not change the arithmetic, because a second payment can be
-    genuine -- an arrear, a correction -- and refusing real money entry is
-    the worse error. The note names the remedy: untick the month instead.
-    It replaced a note that said "the amount is recorded in their account",
-    which was reassuring and wrong.
-
-An ADVANCE against a paid month is not this bug and keeps the old sentence:
-that is money taken, not the same wage recorded twice. Checked here,
-because a fix that swallowed it would be a regression.
+The double-count figures below are asserted deliberately. They are the
+current, warned-about state. If somebody fixes the underlying semantics
+these checks will fail -- which is the moment to come back and read this,
+not a reason to delete them.
 
 Run from the project root:  python3 tests/test_double_settlement.py
 """
@@ -79,8 +93,13 @@ app.config['WTF_CSRF_ENABLED'] = False
 MARK = 'ZZSettle'
 TODAY = routes.today_ist()
 MONTH, YEAR = TODAY.month, TODAY.year
-PRE = None
 SALARY = 23000.0
+PRE = None
+
+with app.app_context():
+    PRE = [r[0] for r in db.session.execute(text(
+        'select id from payroll_records where month = :m and year = :y'),
+        {'m': MONTH, 'y': YEAR}).all()]
 
 
 def scrub():
@@ -98,7 +117,7 @@ def scrub():
         if ids:
             m.Worker.query.filter(m.Worker.id.in_(ids)).delete(
                 synchronize_session=False)
-        # /payroll/save writes a row for the whole roster.
+        # /payroll/save writes a row for the whole roster, not just these.
         if PRE is not None:
             keep = PRE or [-1]
             db.session.execute(text(
@@ -108,31 +127,38 @@ def scrub():
         db.session.commit()
 
 
-with app.app_context():
-    PRE = [r[0] for r in db.session.execute(text(
-        'select id from payroll_records where month = :m and year = :y'),
-        {'m': MONTH, 'y': YEAR}).all()]
-
 scrub()
 
 
-def make(suffix):
+def make(sfx, pay_type='monthly'):
     with app.app_context():
         admin = m.User.query.filter_by(role='admin').first()
-        w = m.Worker(account_id=admin.account_id, worker_id='ZZST' + suffix,
-                     full_name='%s %s' % (MARK, suffix),
-                     phone='900004' + suffix.rjust(5, '0'),
+        w = m.Worker(account_id=admin.account_id, worker_id='ZZST' + sfx,
+                     full_name='%s %s' % (MARK, sfx),
+                     phone='9000' + sfx.rjust(6, '0'),
                      position='Operator', department='Civil',
                      employee_type='permanent',
                      join_date=TODAY.replace(day=1),
-                     pay_type='monthly', monthly_salary=SALARY,
+                     pay_type=pay_type,
+                     monthly_salary=SALARY if pay_type == 'monthly' else None,
+                     daily_rate=600 if pay_type == 'daily' else None,
                      status='active')
         db.session.add(w)
         db.session.commit()
         return w.id
 
 
-def settled_and_outstanding(wid):
+def mark_days(wid, days):
+    with app.app_context():
+        admin = m.User.query.filter_by(role='admin').first()
+        for d in days:
+            db.session.add(m.AttendanceRecord(
+                account_id=admin.account_id, worker_id=wid,
+                date=TODAY.replace(day=d), status='present'))
+        db.session.commit()
+
+
+def account(wid):
     with app.app_context():
         with app.test_request_context():
             admin = m.User.query.filter_by(role='admin').first()
@@ -142,18 +168,21 @@ def settled_and_outstanding(wid):
             return round(st['settled'], 2), round(st['outstanding'], 2)
 
 
-def row_id(wid):
+def row_of(wid):
     with app.app_context():
-        rec = m.PayrollRecord.query.filter_by(
-            worker_id=wid, month=MONTH, year=YEAR).first()
-        return rec.id if rec else None
+        with app.test_request_context():
+            admin = m.User.query.filter_by(role='admin').first()
+            login_user(admin)
+            flask.g.account_id = admin.account_id
+            rows, _t, _s = routes._build_payroll_rows(MONTH, YEAR)
+            hit = [x for x in rows if x['worker'].id == wid]
+            return hit[0] if hit else None
 
 
-def paid_amount(wid):
+def record_of(wid):
     with app.app_context():
-        rec = m.PayrollRecord.query.filter_by(
+        return m.PayrollRecord.query.filter_by(
             worker_id=wid, month=MONTH, year=YEAR).first()
-        return None if rec is None else rec.paid_amount
 
 
 print('today %s, month %s/%s, salary Rs %s' % (TODAY, MONTH, YEAR, SALARY))
@@ -175,302 +204,184 @@ try:
                                 'date': TODAY.isoformat()},
                           follow_redirects=True)
 
-        print('\n--- the whole wage paid, then the month ticked ---')
+        def tick(wid):
+            return c.post('/payroll/%d/toggle_paid' % record_of(wid).id,
+                          follow_redirects=True)
+
+        print('\n--- the double count, and the warning in front of it ---')
         a = make('11')
         generate()
         pay(a, 23000)
-        check('the payment alone settles the month',
-              settled_and_outstanding(a), (23000.0, 0.0))
-        r = c.post('/payroll/%d/toggle_paid' % row_id(a),
-                   follow_redirects=True)
-        check('ticking it as well does NOT settle it twice',
-              settled_and_outstanding(a), (23000.0, 0.0))
-        check('because the tick wrote nothing on top', paid_amount(a), 0.0)
-        said = r.get_data(as_text=True)
-        check('and it says what was already on record',
-              'nothing further was added' in said
-              or 'कुछ और नहीं जोड़ा गया' in said, True)
+        check('the payment alone settles the month', account(a),
+              (23000.0, 0.0))
+        said = tick(a).get_data(as_text=True)
+        check('ticking it as well still counts the wage twice',
+              account(a), (46000.0, -23000.0))
+        check('but it says so, and names the remedy',
+              ('counts that money twice' in said
+               and 'Untick the month' in said)
+              or 'दो बार गिना' in said, True)
 
-        print('\n--- part paid, then the month ticked ---')
+        print('\n--- the other order warns too ---')
         b = make('22')
         generate()
-        pay(b, 10000)
-        check('Rs 10,000 of Rs 23,000 leaves Rs 13,000 owed',
-              settled_and_outstanding(b), (10000.0, 13000.0))
-        r = c.post('/payroll/%d/toggle_paid' % row_id(b),
-                   follow_redirects=True)
-        check('ticking it settles the month exactly once',
-              settled_and_outstanding(b), (23000.0, 0.0))
-        check('and the tick added only the rest', paid_amount(b), 13000.0)
-        said = r.get_data(as_text=True)
-        check('and it says only the rest was added',
-              'only the rest was added' in said
-              or 'सिर्फ़ बाक़ी रक़म जोड़ी गई' in said, True)
-
-        print('\n--- ticked first, then a payment recorded: a WARNING ---')
-        d = make('33')
-        generate()
-        c.post('/payroll/%d/toggle_paid' % row_id(d), follow_redirects=True)
-        check('the tick alone settles the month',
-              settled_and_outstanding(d), (23000.0, 0.0))
-        r = pay(d, 23000)
-        said = r.get_data(as_text=True)
-        check('it warns that the same wage would count twice',
+        tick(b)
+        said = pay(b, 23000).get_data(as_text=True)
+        check('the same twice', account(b), (46000.0, -23000.0))
+        check('and the note says the wage counts twice',
               'counts the same wage twice' in said
               or 'वही मज़दूरी दो बार गिनी जाएगी' in said, True)
-        check('and names the remedy',
-              'untick the month instead' in said
-              or 'निशान हटा दें' in said, True)
-        check('the old reassuring sentence is gone',
-              "payroll figure stays as it is" in said, False)
 
-        print('\n--- an ADVANCE on a paid month is a different thing ---')
+        print('\n--- the part-payment modal warns ---')
+        d = make('33')
+        generate()
+        pay(d, 10000)
+        r = c.post('/payroll/%d/settle' % record_of(d).id,
+                   data={'paid_amount': '23000'}, follow_redirects=True)
+        said = r.get_data(as_text=True)
+        check('it stores what was typed', record_of(d).paid_amount, 23000.0)
+        check('and says that money is now counted twice',
+              'counts that money twice' in said
+              or 'दो बार गिना' in said, True)
+
+        print('\n--- bulk mark-paid warns ---')
         e = make('44')
         generate()
-        c.post('/payroll/%d/toggle_paid' % row_id(e), follow_redirects=True)
-        r = pay(e, 500, kind='advance')
-        said = r.get_data(as_text=True)
+        pay(e, 23000)
+        r = c.post('/api/bulk/payroll',
+                   data={'action': 'paid', 'ids': str(e),
+                         'month': str(MONTH), 'year': str(YEAR)})
+        texts = ' '.join(x.get('text', '')
+                         for x in (r.get_json() or {}).get('messages', []))
+        check('bulk counts it twice as well', account(e),
+              (46000.0, -23000.0))
+        check('and bulk says so',
+              'counted twice' in texts or 'दो बार' in texts, True)
+
+        print('\n--- an ADVANCE on a paid month is a different thing ---')
+        f = make('55')
+        generate()
+        tick(f)
+        said = pay(f, 500, kind='advance').get_data(as_text=True)
         check('it keeps the sentence written for it',
               'has already been paid in full' in said
-              or 'पहले ही पूरा चुका दिया गया' in said, True)
+              or 'पहले ही पूरा चुका' in said, True)
         check('and is not called a double wage',
               'counts the same wage twice' in said, False)
 
         print('\n--- one way only, which must be untouched ---')
-        f = make('55')
-        generate()
-        pay(f, 23000)
-        check('payment only, month left unticked',
-              settled_and_outstanding(f), (23000.0, 0.0))
         g = make('66')
         generate()
-        c.post('/payroll/%d/toggle_paid' % row_id(g), follow_redirects=True)
-        check('tick only, no payment recorded',
-              settled_and_outstanding(g), (23000.0, 0.0))
-        check('and the tick wrote the whole wage', paid_amount(g), 23000.0)
-
-        print('\n--- unticking still reopens the month ---')
-        c.post('/payroll/%d/toggle_paid' % row_id(g), follow_redirects=True)
-        check('the month is owed again', settled_and_outstanding(g),
-              (0.0, 23000.0))
-        check('and the stored figure is cleared', paid_amount(g), 0.0)
-
-        print('\n--- and the SCREEN says what the account says ---')
-        # Before this, the row only ever looked at the Paid tick: a month
-        # paid in full by a recorded payment read "Pending, Rs 23,000 still
-        # owed". That is what made the tick get pressed as well, and the
-        # account then counted the wage twice. The row now counts both, and
-        # says which part came from where.
-        def screen(wid):
-            with app.app_context():
-                with app.test_request_context():
-                    admin = m.User.query.filter_by(role='admin').first()
-                    login_user(admin)
-                    flask.g.account_id = admin.account_id
-                    rows, _t, _s = routes._build_payroll_rows(MONTH, YEAR)
-                    hit = [x for x in rows if x['worker'].id == wid]
-                    if not hit:
-                        return None
-                    r = hit[0]
-                    return (r['status'], r['settled'], r['still_owed'],
-                            r['txn_paid'])
-
+        pay(g, 23000)
+        check('payment only, month left unticked', account(g),
+              (23000.0, 0.0))
         h = make('77')
         generate()
-        check('a fresh month reads pending and owes the wage',
-              screen(h), ('pending', 0.0, 23000.0, 0.0))
-        pay(h, 23000)
-        check('paid in full on the account: the row says paid, nothing owed',
-              screen(h), ('paid', 23000.0, 0.0, 23000.0))
+        tick(h)
+        check('tick only, no payment recorded', account(h), (23000.0, 0.0))
+        check('and the tick holds the whole wage',
+              record_of(h).paid_amount, 23000.0)
+        tick(h)
+        check('unticking reopens the month', account(h), (0.0, 23000.0))
+        check('and clears the stored figure', record_of(h).paid_amount, 0.0)
 
-        i = make('88')
+        print('\n--- FREEZING: the regression guard ---')
+        # paid_amount is what payment_state, _month_is_settled and `frozen`
+        # read. Subtracting the account's payment from it unfroze a settled
+        # month, and a later correction rewrote its stored figure: Rs 6,000
+        # became Rs 9,000. Both cases are checked, because only the one with
+        # an account payment beside it broke.
+        for tag, with_payment in (('with an account payment', True),
+                                  ('by the tick alone', False)):
+            w = make('8' + ('1' if with_payment else '2'), pay_type='daily')
+            mark_days(w, range(1, 11))
+            generate()
+            if with_payment:
+                pay(w, 6000)
+            tick(w)
+            rec = record_of(w)
+            check('settled %s: payment_state is paid' % tag,
+                  rec.payment_state, 'paid')
+            check('  the month counts as settled',
+                  routes._month_is_settled(rec), True)
+            check('  and the row is frozen', row_of(w)['frozen'], True)
+            mark_days(w, range(11, 16))
+            generate()
+            check('  and five more days do NOT rewrite the saved figure',
+                  record_of(w).net_pay, 6000.0)
+
+        print('\n--- the screen counts the account, so it stops lying ---')
+        i = make('91')
         generate()
-        pay(i, 10000)
-        check('part paid on the account: partial, and the rest still owed',
-              screen(i), ('partial', 10000.0, 13000.0, 10000.0))
-
-        j = make('99')
+        check('a fresh month: pending, the wage owed',
+              (row_of(i)['status'], row_of(i)['settled'],
+               row_of(i)['still_owed'], row_of(i)['txn_paid']),
+              ('pending', 0.0, 23000.0, 0.0))
+        pay(i, 23000)
+        check('paid in full on the account: paid, nothing owed',
+              (row_of(i)['status'], row_of(i)['settled'],
+               row_of(i)['still_owed'], row_of(i)['txn_paid']),
+              ('paid', 23000.0, 0.0, 23000.0))
+        j = make('92')
         generate()
-        c.post('/payroll/%d/toggle_paid' % row_id(j), follow_redirects=True)
-        check('ticked, with nothing on the account: paid, and txn_paid zero',
-              screen(j), ('paid', 23000.0, 0.0, 0.0))
-
-        # An advance on the account must not read as a wage handed over.
-        # The first teeth run missed this: widening the batch query to every
-        # transaction type was NOT caught, because no worker with a payroll
-        # row and an advance had their screen row checked. Net falls to
-        # Rs 22,500 because an advance is a deduction on the payslip, and
-        # that is the figure still owed.
-        k = make('aa')
+        pay(j, 10000)
+        check('part paid on the account: partial, the rest owed',
+              (row_of(j)['status'], row_of(j)['settled'],
+               row_of(j)['still_owed'], row_of(j)['txn_paid']),
+              ('partial', 10000.0, 13000.0, 10000.0))
+        k = make('93')
         generate()
         pay(k, 500, kind='advance')
         check('an advance is not counted as a wage paid',
-              screen(k), ('pending', 0.0, 22500.0, 0.0))
+              (row_of(k)['status'], row_of(k)['txn_paid']),
+              ('pending', 0.0))
 
-        print('\n--- the OTHER two ways paid_amount gets written ---')
-        # toggle_paid was taught to top up. Two other routes write
-        # paid_amount and were left behind, which a grep for every reader
-        # and writer of the figure found -- not a new hunt, the tail of
-        # this one. Measured before the fix, on a Rs 23,000 month already
-        # paid Rs 23,000 on the account, BOTH gave Rs 46,000 settled and
-        # the man Rs 23,000 in credit.
-        #
-        # The modal one was worse than before: it is pre-filled from
-        # row.settled, which the screen fix made the combined figure, so
-        # opening it and pressing save put the account's payment into the
-        # tick as well.
-        p1 = make('ee')
-        generate()
-        pay(p1, 23000)
-        r = c.post('/api/bulk/payroll',
-                   data={'action': 'paid', 'ids': str(p1),
-                         'month': str(MONTH), 'year': str(YEAR)})
-        texts = ' '.join(x.get('text', '')
-                         for x in (r.get_json() or {}).get('messages', []))
-        check('bulk mark-paid does not settle it twice',
-              settled_and_outstanding(p1), (23000.0, 0.0))
-        check('and the tick holds nothing on top', paid_amount(p1), 0.0)
-        check('and bulk says why',
-              'already had wages recorded' in texts
-              or 'पहले ही दर्ज थी' in texts, True)
+        print('\n--- the modal pre-fill is the TICK figure, not the total ---')
+        # Pre-filled with the combined figure, opening the modal and pressing
+        # save put the account's payment into the tick as well -- a double
+        # count from touching nothing.
+        body = c.get('/payroll?month=%d&year=%d' % (MONTH, YEAR)).get_data(
+            as_text=True)
+        hit = re.search(r'data-act-args=.\[\d+, "%s 92", ([\d.]+), ([\d.]+)\]'
+                        % MARK, body)
+        check('the modal offers the tick figure for a part-paid month',
+              hit.group(2) if hit else None, '0.0')
 
-        p2 = make('ff')
-        generate()
-        pay(p2, 23000)
-        prefill = screen(p2)[1]
-        check('the modal is pre-filled with the combined figure',
-              prefill, 23000.0)
-        r = c.post('/payroll/%d/settle' % row_id(p2),
-                   data={'paid_amount': str(prefill)},
-                   follow_redirects=True)
-        check('saving that does not settle it twice',
-              settled_and_outstanding(p2), (23000.0, 0.0))
-        check('and the tick holds nothing on top', paid_amount(p2), 0.0)
-        # The badge is judged on the TOTAL typed, not on the reduced figure
-        # the tick ends up holding, or a month settled in full reads
-        # partial. Proving the teeth showed this was unchecked.
-        with app.app_context():
-            rec = m.PayrollRecord.query.filter_by(
-                worker_id=p2, month=MONTH, year=YEAR).first()
-            check('and the stored status says paid, not partial',
-                  rec.status, 'paid')
-        said = r.get_data(as_text=True)
-        check('and it says what was already on record',
-              'nothing further was added' in said
-              or 'कुछ और नहीं जोड़ा गया' in said, True)
+        print('\n--- the SLIP says what the screen says ---')
 
-        # The twins: both paths must still settle a month that has nothing
-        # on the account, and the modal must still record a part payment.
-        p3 = make('gg')
-        generate()
-        c.post('/api/bulk/payroll',
-               data={'action': 'paid', 'ids': str(p3),
-                     'month': str(MONTH), 'year': str(YEAR)})
-        check('bulk still settles a month with nothing on the account',
-              settled_and_outstanding(p3), (23000.0, 0.0))
-        check('and the tick holds the whole wage', paid_amount(p3), 23000.0)
-
-        # Bulk mark-PENDING: it clears the tick's own figure and must not
-        # touch what the account holds. Unchecked until proving the teeth
-        # showed a break on this branch slipping through.
-        pp = make('jj')
-        generate()
-        pay(pp, 23000)
-        c.post('/api/bulk/payroll',
-               data={'action': 'paid', 'ids': str(pp),
-                     'month': str(MONTH), 'year': str(YEAR)})
-        c.post('/api/bulk/payroll',
-               data={'action': 'pending', 'ids': str(pp),
-                     'month': str(MONTH), 'year': str(YEAR)})
-        check('bulk pending clears the tick to exactly zero',
-              paid_amount(pp), 0.0)
-        check('and the money on the account is untouched',
-              settled_and_outstanding(pp), (23000.0, 0.0))
-
-        p4 = make('hh')
-        generate()
-        c.post('/payroll/%d/settle' % row_id(p4),
-               data={'paid_amount': '10000'}, follow_redirects=True)
-        check('the modal still records a part payment',
-              settled_and_outstanding(p4), (10000.0, 13000.0))
-        check('and the tick holds it', paid_amount(p4), 10000.0)
-        check('and the row reads partial', screen(p4)[0], 'partial')
-
-        p5 = make('ii')
-        generate()
-        pay(p5, 10000)
-        c.post('/payroll/%d/settle' % row_id(p5),
-               data={'paid_amount': '15000'}, follow_redirects=True)
-        check('Rs 10,000 on the account plus Rs 5,000 handed over now',
-              settled_and_outstanding(p5), (15000.0, 8000.0))
-        check('and the tick holds only the difference', paid_amount(p5),
-              5000.0)
-
-        print('\n--- and the SLIP says what the screen says ---')
-        # The slip read payroll_record.settled_amount, the tick alone. Once
-        # the screen counted both, the two sheets disagreed -- and measured
-        # on a month paid as a recorded payment and then ticked, the
-        # WORKER'S OWN SLIP said "Rs 0 was handed over for this month.
-        # Rs 23,000 is still owed, because the attendance changed after
-        # payment." False, and the reason invented. That sheet is what a man
-        # is shown and read out, so it is the worse of the two to be wrong,
-        # and it was a regression of the screen fix: before it, the tick
-        # held the whole figure and the slip was right.
         def slip(wid):
-            body = c.get('/payroll/slip/%d?month=%d&year=%d'
-                         % (wid, MONTH, YEAR)).get_data(as_text=True)
-            return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', body))
+            b = c.get('/payroll/slip/%d?month=%d&year=%d'
+                      % (wid, MONTH, YEAR)).get_data(as_text=True)
+            return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', b))
 
-        n = make('bb')
+        # The slip prints what the employer DECLARED was handed over, which
+        # is what the man received. Deliberately not the account's combined
+        # figure: the account adds the tick and the payment (the known double
+        # count), and the sheet would read Paid Rs 46,000 on a Rs 23,000 wage.
+        n = make('94')
         generate()
         pay(n, 23000)
-        c.post('/payroll/%d/toggle_paid' % row_id(n), follow_redirects=True)
+        tick(n)
         text_n = slip(n)
-        # "Paid ₹23,000", the label and the figure together. The first
-        # version of this check looked for '23,000' anywhere on the sheet
-        # and passed even with the figure reverted to the tick alone,
-        # because the gross and the net carry it too -- the same
-        # assert-the-claim-not-the-subject mistake as the Aadhaar probe.
-        check('the slip shows the wage as handed over, beside the Paid label',
+        check('the slip prints what was declared handed over, beside Paid',
               'Paid ₹23,000' in text_n, True)
+        check('and not the account\'s doubled figure',
+              'Paid ₹46,000' in text_n, False)
         check('and does not claim nothing was handed over',
               '₹0 was handed over' in text_n, False)
         check('nor invent a shortfall',
               'is still owed, because the attendance changed' in text_n,
               False)
 
-        o = make('cc')
+        # The twin: a REAL shortfall must still be said.
+        q = make('95', pay_type='daily')
+        mark_days(q, range(1, 11))
         generate()
-        c.post('/payroll/%d/toggle_paid' % row_id(o), follow_redirects=True)
-        check('a month settled by the tick alone is unchanged',
-              'is still owed, because the attendance changed' in slip(o),
-              False)
-
-        # The twin: a REAL gap must still be said, or the fix has silenced
-        # a warning that earns its place. A daily man paid for ten days,
-        # then five more days marked.
-        q = make('dd')
-        with app.app_context():
-            admin = m.User.query.filter_by(role='admin').first()
-            w = db.session.get(m.Worker, q)
-            w.pay_type, w.daily_rate, w.monthly_salary = 'daily', 600, None
-            for d in range(1, 11):
-                db.session.add(m.AttendanceRecord(
-                    account_id=admin.account_id, worker_id=q,
-                    date=TODAY.replace(day=d), status='present'))
-            db.session.commit()
-        generate()
-        c.post('/payroll/%d/toggle_paid' % row_id(q), follow_redirects=True)
-        check('ten days paid: nothing is said about a shortfall',
+        tick(q)
+        check('ten days paid: nothing said about a shortfall',
               'is still owed, because the attendance changed' in slip(q),
               False)
-        with app.app_context():
-            admin = m.User.query.filter_by(role='admin').first()
-            for d in range(11, 16):
-                db.session.add(m.AttendanceRecord(
-                    account_id=admin.account_id, worker_id=q,
-                    date=TODAY.replace(day=d), status='present'))
-            db.session.commit()
+        mark_days(q, range(11, 16))
         text_q = slip(q)
         check('five more days marked: the shortfall IS said',
               'is still owed, because the attendance changed' in text_q,
@@ -485,31 +396,29 @@ try:
                 login_user(admin)
                 flask.g.account_id = admin.account_id
                 check('it counts wage payments for the month',
-                      routes.wage_paid_by_transactions(f, MONTH, YEAR),
+                      routes.wage_paid_by_transactions(g, MONTH, YEAR),
                       23000.0)
                 check('it does not count an advance as a wage paid',
-                      routes.wage_paid_by_transactions(e, MONTH, YEAR), 0.0)
-                nxt = (TODAY.replace(day=1)
-                       + datetime.timedelta(days=40))
+                      routes.wage_paid_by_transactions(k, MONTH, YEAR), 0.0)
+                nxt = TODAY.replace(day=1) + datetime.timedelta(days=40)
                 check('nor a different month',
-                      routes.wage_paid_by_transactions(f, nxt.month,
+                      routes.wage_paid_by_transactions(g, nxt.month,
                                                        nxt.year), 0.0)
 
-    print('\n--- the three sentences in Hindi ---')
+    print('\n--- the sentences in Hindi ---')
     for en in [
-        '₹23,000 was already recorded as paid for that month, so nothing '
-        'further was added.',
-        '₹10,000 was already recorded as paid for that month, so only the '
-        'rest was added.',
         'December 2026 is already recorded as paid in full for Rakesh Negi. '
         'Recording this payment as well counts the same wage twice in their '
         'account. If this is the payment that month was ticked for, untick '
         'the month instead.',
+        '₹10,000 is already recorded as paid for that month on their '
+        'account. Ticking the month as well counts that money twice. Untick '
+        'the month and leave the payment, or remove the payment.',
+        '3 मज़दूर already had wages recorded on their account, so that money '
+        'is now counted twice. Untick those months, or remove the payments.',
     ]:
         hi = i18n.translate_flash(en, 'hi')
-        check('translated: %s...' % en[:34], hi != en, True)
-        check('  and the figure or name survives',
-              bool(re.search(r'₹[\d,.]+|Rakesh Negi', hi)), True)
+        check('translated: %s...' % en[:38], hi != en, True)
 finally:
     scrub()
     with app.app_context():

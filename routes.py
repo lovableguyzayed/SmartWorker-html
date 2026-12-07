@@ -4556,11 +4556,22 @@ def payroll_toggle_paid(record_id):
         record.paid_amount = 0.0
         record.status = 'pending'
     else:
-        # Top up to the month's wage, do not add on top of it. Whatever has
-        # already been recorded as a wage payment for this month is money
-        # the statement is counting, so writing the whole net here again
-        # settled the month twice.
-        record.paid_amount = max(0.0, round(due - already, 2))
+        # The whole wage, not the difference. Subtracting here is what I
+        # tried first, and it broke something worse than the bug: paid_amount
+        # is what payment_state, _month_is_settled and the payroll screen's
+        # `frozen` all read, so a month settled WITH an account payment
+        # stopped being frozen -- and a later correction then REWROTE its
+        # stored figure. Measured: a daily man paid Rs 6,000 for ten days,
+        # five more days marked afterwards, and the saved record moved from
+        # Rs 6,000 to Rs 9,000. Freezing exists to stop exactly that.
+        #
+        # So the arithmetic is left alone and the double count is said out
+        # loud instead. Fixing it properly means deciding whether the tick
+        # or the account is the single truth -- in the ledger, as
+        # max(declared, payments) rather than their sum -- and in
+        # 'oldest_first' allocation "the payments for this month" is not
+        # even well defined. That is the owner's decision, not a cleanup.
+        record.paid_amount = max(0.0, due)
         record.status = 'paid'
     # Stamp the moment it became history. Re-opening a record clears the stamp
     # so the next save is free to recalculate it.
@@ -4578,12 +4589,10 @@ def payroll_toggle_paid(record_id):
     # "this much further" are different facts, and a Hindi pattern copies a
     # slot across untouched.
     if not closing and already > 0.005:
-        if already >= due - 0.005:
-            flash(f'{money.money(already)} was already recorded as paid for '
-                  f'that month, so nothing further was added.', 'warning')
-        else:
-            flash(f'{money.money(already)} was already recorded as paid for '
-                  f'that month, so only the rest was added.', 'warning')
+        flash(f'{money.money(already)} is already recorded as paid for that '
+              f'month on their account. Ticking the month as well counts '
+              f'that money twice. Untick the month and leave the payment, '
+              f'or remove the payment.', 'warning')
     return redirect(url_for('payroll', month=record.month, year=record.year))
 
 
@@ -4629,8 +4638,8 @@ def payroll_settle(record_id):
     # month settled in full would badge itself partial.
     already = wage_paid_by_transactions(record.worker_id, record.month,
                                         record.year)
-    record.paid_amount = max(0.0, round(amount - already, 2))
-    record.status = payment_state_for(amount, due)
+    record.paid_amount = amount
+    record.status = record.payment_state
     # Only a month settled in full is history and frozen against
     # recalculation; a part-paid month is still open.
     record.finalized_at = now_ist() if record.status == 'paid' else None
@@ -4652,12 +4661,10 @@ def payroll_settle(record_id):
     # sentences the Paid tick uses, so the Hindi written for them covers
     # this route too.
     if already > 0.005:
-        if already >= amount - 0.005:
-            flash(f'{money.money(already)} was already recorded as paid for '
-                  f'that month, so nothing further was added.', 'warning')
-        else:
-            flash(f'{money.money(already)} was already recorded as paid for '
-                  f'that month, so only the rest was added.', 'warning')
+        flash(f'{money.money(already)} is already recorded as paid for that '
+              f'month on their account. Ticking the month as well counts '
+              f'that money twice. Untick the month and leave the payment, '
+              f'or remove the payment.', 'warning')
     return redirect(target)
 
 
@@ -4696,7 +4703,7 @@ def _worker_slip_context(worker, month, year):
         AttendanceRecord.date <= end_date,
     ).order_by(AttendanceRecord.date).all()
     pay_summary = calculate_pay_summary(worker, records, start_date, end_date)
-    # Looked up once: both payroll_record and settled_for_month need it.
+    # Hoisted out of the dict below so it has a name to be read by.
     payroll = PayrollRecord.query.filter_by(
         worker_id=worker.id, month=month, year=year).first()
     return dict(
@@ -4727,25 +4734,6 @@ def _worker_slip_context(worker, month, year):
                       if t.is_earning),
         txn_settled=sum(t.amount for t in (pay_summary.get('transactions') or [])
                         if t.is_settlement),
-        # Everything handed over for this month, from either record: the
-        # Paid tick AND wage payments entered on the account.
-        #
-        # The slip used payroll_record.settled_amount, which is the tick
-        # alone, and after the payroll screen learned to count both the two
-        # sheets disagreed. Measured on a Rs 23,000 month paid as a
-        # recorded payment and then ticked: the screen said paid and
-        # nothing owed, and the WORKER'S OWN SLIP said "Rs 0 was handed
-        # over for this month. Rs 23,000 is still owed, because the
-        # attendance changed after payment." False, and the reason
-        # invented. That is the sheet a man is shown and read out, so it is
-        # the worse of the two places to be wrong -- and it was a
-        # regression of mine: before the screen fix, the tick held the
-        # whole figure and the slip was right.
-        settled_for_month=round(
-            float(getattr(payroll, 'settled_amount', 0.0) or 0.0)
-            + sum(float(t.amount or 0)
-                  for t in (pay_summary.get('transactions') or [])
-                  if t.is_settlement), 2),
         txn_ack=_ack_describer(),
         timedelta=timedelta, date=ISTDate,
     )

@@ -321,7 +321,13 @@
                 {% if row.record_id %}
                 <div class="flex items-center gap-2 shrink-0">
                     <button type="button" data-act="openSettleModal"
-                            data-act-args='[{{ row.record_id }}, {{ (row.worker.full_name)|tojson }}, {{ row.net_pay }}, {{ row.settled }}]'
+                            {# row.settled MINUS what came from the account: this
+                               box writes paid_amount, which is the tick's own
+                               figure. Pre-filling it with the combined total
+                               made opening the modal and pressing save put the
+                               account's payment into the tick as well -- a
+                               double count from touching nothing. #}
+                            data-act-args='[{{ row.record_id }}, {{ (row.worker.full_name)|tojson }}, {{ row.net_pay }}, {{ (row.settled - row.txn_paid)|round(2) }}]'
                             class="tap-target px-3 py-2 bg-blue-50 text-blue-700 rounded-xl text-sm font-medium"
                             aria-label="{{ _('Record a part payment for') }} {{ row.worker.full_name }}">
                         <i class="fa-solid fa-indian-rupee-sign"></i>
