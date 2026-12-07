@@ -307,6 +307,78 @@ try:
         check('an advance is not counted as a wage paid',
               screen(k), ('pending', 0.0, 22500.0, 0.0))
 
+        print('\n--- and the SLIP says what the screen says ---')
+        # The slip read payroll_record.settled_amount, the tick alone. Once
+        # the screen counted both, the two sheets disagreed -- and measured
+        # on a month paid as a recorded payment and then ticked, the
+        # WORKER'S OWN SLIP said "Rs 0 was handed over for this month.
+        # Rs 23,000 is still owed, because the attendance changed after
+        # payment." False, and the reason invented. That sheet is what a man
+        # is shown and read out, so it is the worse of the two to be wrong,
+        # and it was a regression of the screen fix: before it, the tick
+        # held the whole figure and the slip was right.
+        def slip(wid):
+            body = c.get('/payroll/slip/%d?month=%d&year=%d'
+                         % (wid, MONTH, YEAR)).get_data(as_text=True)
+            return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', body))
+
+        n = make('bb')
+        generate()
+        pay(n, 23000)
+        c.post('/payroll/%d/toggle_paid' % row_id(n), follow_redirects=True)
+        text_n = slip(n)
+        # "Paid ₹23,000", the label and the figure together. The first
+        # version of this check looked for '23,000' anywhere on the sheet
+        # and passed even with the figure reverted to the tick alone,
+        # because the gross and the net carry it too -- the same
+        # assert-the-claim-not-the-subject mistake as the Aadhaar probe.
+        check('the slip shows the wage as handed over, beside the Paid label',
+              'Paid ₹23,000' in text_n, True)
+        check('and does not claim nothing was handed over',
+              '₹0 was handed over' in text_n, False)
+        check('nor invent a shortfall',
+              'is still owed, because the attendance changed' in text_n,
+              False)
+
+        o = make('cc')
+        generate()
+        c.post('/payroll/%d/toggle_paid' % row_id(o), follow_redirects=True)
+        check('a month settled by the tick alone is unchanged',
+              'is still owed, because the attendance changed' in slip(o),
+              False)
+
+        # The twin: a REAL gap must still be said, or the fix has silenced
+        # a warning that earns its place. A daily man paid for ten days,
+        # then five more days marked.
+        q = make('dd')
+        with app.app_context():
+            admin = m.User.query.filter_by(role='admin').first()
+            w = db.session.get(m.Worker, q)
+            w.pay_type, w.daily_rate, w.monthly_salary = 'daily', 600, None
+            for d in range(1, 11):
+                db.session.add(m.AttendanceRecord(
+                    account_id=admin.account_id, worker_id=q,
+                    date=TODAY.replace(day=d), status='present'))
+            db.session.commit()
+        generate()
+        c.post('/payroll/%d/toggle_paid' % row_id(q), follow_redirects=True)
+        check('ten days paid: nothing is said about a shortfall',
+              'is still owed, because the attendance changed' in slip(q),
+              False)
+        with app.app_context():
+            admin = m.User.query.filter_by(role='admin').first()
+            for d in range(11, 16):
+                db.session.add(m.AttendanceRecord(
+                    account_id=admin.account_id, worker_id=q,
+                    date=TODAY.replace(day=d), status='present'))
+            db.session.commit()
+        text_q = slip(q)
+        check('five more days marked: the shortfall IS said',
+              'is still owed, because the attendance changed' in text_q,
+              True)
+        check('and it names what was handed over beside Paid',
+              'Paid ₹6,000' in text_q, True)
+
         print('\n--- the helper on its own ---')
         with app.app_context():
             with app.test_request_context():

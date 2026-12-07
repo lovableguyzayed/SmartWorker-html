@@ -757,9 +757,11 @@
                     <div class="text-right">
                         <i class="fa-solid fa-circle-check text-green-300 text-3xl"></i>
                         <div class="text-xs opacity-90 mt-1">{{ _('Paid') }}</div>
-                        {% if payroll_record.settled_amount is not none %}
-                        <div class="text-[0.65rem] opacity-90">{{ payroll_record.settled_amount|money0 }}</div>
-                        {% endif %}
+                        {# settled_for_month, not payroll_record.settled_amount:
+                           the tick is only one of the two ways a wage is
+                           recorded as handed over, and a month paid on the
+                           account read Rs 0 here. #}
+                        <div class="text-[0.65rem] opacity-90">{{ settled_for_month|money0 }}</div>
                     </div>
                     {% else %}
                     <div class="text-right">
@@ -773,15 +775,15 @@
                    a phone should not have to subtract two figures himself. Two
                    sentences rather than one with the direction in a slot: still
                    owed and paid in excess are opposite facts. #}
-                {% if payroll_record and payroll_record.status == 'paid' and payroll_record.settled_amount is not none %}
-                {% set slip_gap = (pay_summary.estimated_pay - payroll_record.settled_amount)|round(2) %}
+                {% if payroll_record and payroll_record.status == 'paid' %}
+                {% set slip_gap = (pay_summary.estimated_pay - settled_for_month)|round(2) %}
                 {% if slip_gap > 0.005 %}
                 <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2 mt-2" data-pdf-block>
-                    {{ _('%(paid)s was handed over for this month. %(owed)s is still owed, because the attendance changed after payment.') % {'paid': payroll_record.settled_amount|money0, 'owed': slip_gap|money0} }}
+                    {{ _('%(paid)s was handed over for this month. %(owed)s is still owed, because the attendance changed after payment.') % {'paid': settled_for_month|money0, 'owed': slip_gap|money0} }}
                 </p>
                 {% elif slip_gap < -0.005 %}
                 <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2 mt-2" data-pdf-block>
-                    {{ _('%(paid)s was handed over for this month, which is %(extra)s more than it now comes to, because the attendance changed after payment.') % {'paid': payroll_record.settled_amount|money0, 'extra': (-slip_gap)|money0} }}
+                    {{ _('%(paid)s was handed over for this month, which is %(extra)s more than it now comes to, because the attendance changed after payment.') % {'paid': settled_for_month|money0, 'extra': (-slip_gap)|money0} }}
                 </p>
                 {% endif %}
                 {% endif %}

@@ -4671,6 +4671,9 @@ def _worker_slip_context(worker, month, year):
         AttendanceRecord.date <= end_date,
     ).order_by(AttendanceRecord.date).all()
     pay_summary = calculate_pay_summary(worker, records, start_date, end_date)
+    # Looked up once: both payroll_record and settled_for_month need it.
+    payroll = PayrollRecord.query.filter_by(
+        worker_id=worker.id, month=month, year=year).first()
     return dict(
         worker=worker, month=month, year=year,
         month_name=MONTH_NAMES[month - 1],
@@ -4681,8 +4684,7 @@ def _worker_slip_context(worker, month, year):
         salary_basis_label=salary.LABELS['salary_basis'].get(
             (pay_summary.get('salary_breakdown') or {}).get('salary_basis', 'fixed'),
             'Fixed days'),
-        payroll_record=PayrollRecord.query.filter_by(
-            worker_id=worker.id, month=month, year=year).first(),
+        payroll_record=payroll,
         # The money taken and added during the month, itemised. The slip
         # used to show a single "transaction deductions" figure, which
         # answers how much but never what for — and "what was that ₹20,000"
@@ -4700,6 +4702,25 @@ def _worker_slip_context(worker, month, year):
                       if t.is_earning),
         txn_settled=sum(t.amount for t in (pay_summary.get('transactions') or [])
                         if t.is_settlement),
+        # Everything handed over for this month, from either record: the
+        # Paid tick AND wage payments entered on the account.
+        #
+        # The slip used payroll_record.settled_amount, which is the tick
+        # alone, and after the payroll screen learned to count both the two
+        # sheets disagreed. Measured on a Rs 23,000 month paid as a
+        # recorded payment and then ticked: the screen said paid and
+        # nothing owed, and the WORKER'S OWN SLIP said "Rs 0 was handed
+        # over for this month. Rs 23,000 is still owed, because the
+        # attendance changed after payment." False, and the reason
+        # invented. That is the sheet a man is shown and read out, so it is
+        # the worse of the two places to be wrong -- and it was a
+        # regression of mine: before the screen fix, the tick held the
+        # whole figure and the slip was right.
+        settled_for_month=round(
+            float(getattr(payroll, 'settled_amount', 0.0) or 0.0)
+            + sum(float(t.amount or 0)
+                  for t in (pay_summary.get('transactions') or [])
+                  if t.is_settlement), 2),
         txn_ack=_ack_describer(),
         timedelta=timedelta, date=ISTDate,
     )
