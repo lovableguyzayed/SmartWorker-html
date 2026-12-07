@@ -211,6 +211,17 @@ layer they named. An `app.app_context()` nested inside a client block is
 not a request-free context. Assert the precondition (`current_account_id()
 is None`) rather than assuming it.
 
+**Fixing one side of a disagreement is not fixing it.** The account was
+counting one wage twice; stopping that left the payroll screen reading
+"Pending, ₹23,000 still owed" on a month that had been paid and recorded.
+One wrong figure traded for another, and I nearly stopped there and
+reported it done. When two places disagree, the fix is finished when
+**both** say the same true thing — so measure the other side after the
+change, not just the one you set out to fix. Here the other side turned out
+to hold the original cause: the row only ever looked at the Paid tick, so a
+month paid on the account read "pending", which is what made the tick get
+pressed a second time.
+
 **Two ways to record one fact is a bug waiting on a user.** A month's wage
 could be recorded as a `wage_payment` transaction OR as the payroll Paid
 tick, and `ledger._allocate()` added both — the payroll figure for the

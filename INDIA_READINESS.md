@@ -772,8 +772,41 @@ count *impossible* means choosing which of the two records is the single
 truth — and that changes what the app says people are owed on data you
 already have. That is a decision, not a cleanup.
 
-`tests/test_double_settlement.py`, 28 checks. Teeth proved on six breaks,
-including both over-strict directions.
+**And the first fix was only half of it.** Stopping the account from
+counting twice left the screen lying in the other direction: pay ₹23,000,
+record it, tick the month, and the account read ₹0 outstanding — correctly
+— while the payroll screen still read **Pending, ₹23,000 still owed**. One
+disagreement traded for another.
+
+The deeper fault was older than that fix and is why the bug existed at
+all: **the payroll row only ever looked at the Paid tick.** A month paid in
+full on the account read "pending", so ticking it was the obvious next
+press. The row now counts both:
+
+| | badge | paid | still owed |
+| --- | --- | --- | --- |
+| a fresh month | pending | ₹0 | ₹23,000 |
+| paid in full on the account | **paid** | ₹23,000 | **₹0** |
+| part paid on the account | **partial** | ₹10,000 | ₹13,000 |
+| ticked, nothing on the account | paid | ₹23,000 | ₹0 |
+| an **advance** on the account | pending | ₹0 | ₹22,500 |
+
+The badge has one rule now, asked from two places, because a badge with two
+rules is the shape of this whole bug. And **"Mark Pending" no longer
+appears** on a month settled on the account: it could not un-pay it, the
+money really was handed over, and pressing it did nothing — which reads as
+a broken button. The row says "Paid on their account" instead.
+
+**One thing is now knowingly inconsistent, and it is the decision above.**
+The badge counts payments on the account; *generating payroll* still does
+not, so a month paid only on the account can be regenerated even though it
+reads Paid. That is better than before — when the badge was wrong too —
+but it is only resolved by choosing which record is the single truth.
+
+`tests/test_double_settlement.py`, 34 checks. Teeth proved on five breaks.
+One was not caught at first: widening the batch query to count every kind
+of transaction as a wage paid, because no worker with both a payroll row
+and an advance had their screen row checked. Added, and now caught.
 
 ### Also fixed since this document was last brought up to date
 
