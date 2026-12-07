@@ -1047,6 +1047,9 @@ TRANSLATIONS = {
         'No connection — attendance was not saved.':
             'कनेक्शन नहीं है — हाज़िरी सेव नहीं हुई।',
         'Amount must be greater than zero.': 'रक़म शून्य से ज़्यादा होनी चाहिए।',
+        'of this came from a payment on their account':
+            'इसमें से इतना उनके खाते पर दर्ज भुगतान से आया है',
+        'Paid on their account': 'उनके खाते पर चुकाया गया',
         'Could not record the payment. Please try again.':
             'रक़म दर्ज नहीं हो सकी। दोबारा कोशिश करें।',
         'No connection — the payment was not recorded.':

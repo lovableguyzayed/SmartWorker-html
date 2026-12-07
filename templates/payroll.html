@@ -307,6 +307,15 @@
                         {{ row.still_owed|money }} {{ _('still owed') }}
                     </div>
                     {% endif %}
+                    {% if row.txn_paid > 0.005 %}
+                    {# Where the figure came from. Without this an employer
+                       meets a month reading Paid that he never ticked, and
+                       the obvious guess — that the tick is broken — is the
+                       one that made him tick it a second time. #}
+                    <div class="text-xs text-gray-500 mt-0.5">
+                        {{ row.txn_paid|money }} {{ _('of this came from a payment on their account') }}
+                    </div>
+                    {% endif %}
                 </div>
 
                 {% if row.record_id %}
@@ -319,7 +328,18 @@
                     </button>
                     <form method="POST" action="{{ url_for('payroll_toggle_paid', record_id=row.record_id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        {% if row.status == 'paid' %}
+                        {% if row.status == 'paid' and row.settled - row.txn_paid <= 0.005 %}
+                        {# Settled by a payment recorded on the account, not
+                           by this tick. "Mark Pending" cannot un-pay it —
+                           the money really was handed over — and pressing
+                           it did nothing at all, which reads as a broken
+                           button. The payment itself is on the money
+                           screen, so say that instead of offering a
+                           control that lies. #}
+                        <span class="px-3 py-2 text-xs text-gray-500 text-right">
+                            {{ _('Paid on their account') }}
+                        </span>
+                        {% elif row.status == 'paid' %}
                         <button type="submit"
                                 class="tap-target px-4 py-2 bg-gray-200 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-300 transition-colors">
                             <i class="fa-solid fa-rotate-left mr-1"></i>{{ _('Mark Pending') }}

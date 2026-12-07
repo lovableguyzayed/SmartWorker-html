@@ -288,6 +288,37 @@ TRANSACTION_DEDUCTION_TYPES = ('advance', 'loan', 'cash_advance', 'recovery', 'd
 #: wrong word on the payslip.
 TRANSACTION_SETTLEMENT_TYPES = ('wage_payment',)
 
+
+def payment_state_for(settled, due):
+    """'paid', 'partial', 'pending' or 'drawn' for one month's figures.
+
+    One rule with two callers: PayrollRecord.payment_state asks it about
+    the row's own stored settlement, and the payroll screen asks it with
+    wage payments recorded on the account added in. Two rules for one badge
+    is the bug this app has already been bitten by, so there is only one.
+
+    The half-rupee tolerance is there because net_pay is a float: 23000.0
+    settled against 22999.999999 should read Paid.
+    """
+    settled = round(float(settled or 0), 2)
+    due = round(float(due or 0), 2)
+    # Below zero, not merely at it: what the work was worth has already
+    # been drawn as advances. Calling that "pending" told an employer a
+    # wage was still waiting to be handed over, and calling it "paid"
+    # would say money changed hands that never did. What is left over is
+    # a debt, and the running account is where a debt belongs — not on
+    # a wage badge.
+    #
+    # A month of exactly zero is a different thing: nobody worked and
+    # nobody drew anything. It keeps the plain reading it always had.
+    if due < -0.005:
+        return 'drawn'
+    if settled <= 0.005:
+        return 'pending'
+    if settled + 0.005 >= due:
+        return 'paid'
+    return 'partial'
+
 #: How the money was handed over. Empty on every row written before this
 #: existed, so nothing may assume it is set.
 PAYMENT_MODES = ('cash', 'upi', 'bank', 'cheque')
@@ -638,27 +669,11 @@ class PayrollRecord(db.Model):
         """'paid', 'partial' or 'pending', worked out from the money.
 
         Derived rather than stored so the badge cannot disagree with the
-        figures beside it. The half-rupee tolerance is there because net_pay
-        is a float: 23000.0 settled against 22999.999999 should read Paid.
+        figures beside it. This reads the row's OWN settled figure; the
+        payroll screen asks payment_state_for() with wage payments added,
+        for the reason written there.
         """
-        settled = self.settled_amount
-        due = round(float(self.net_pay or 0), 2)
-        # Below zero, not merely at it: what the work was worth has already
-        # been drawn as advances. Calling that "pending" told an employer a
-        # wage was still waiting to be handed over, and calling it "paid"
-        # would say money changed hands that never did. What is left over is
-        # a debt, and the running account is where a debt belongs — not on
-        # a wage badge.
-        #
-        # A month of exactly zero is a different thing: nobody worked and
-        # nobody drew anything. It keeps the plain reading it always had.
-        if due < -0.005:
-            return 'drawn'
-        if settled <= 0.005:
-            return 'pending'
-        if settled + 0.005 >= due:
-            return 'paid'
-        return 'partial'
+        return payment_state_for(self.settled_amount, self.net_pay)
 
 
 class SalaryPolicy(db.Model):

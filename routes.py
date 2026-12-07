@@ -38,7 +38,7 @@ from models import (
     WorkerModification, LeaveAdjustment, WorkerTransaction, Notification,
     SalaryPolicy, SalaryPolicyAudit, StatutoryDeduction, MinimumWage,
     TRANSACTION_EARNING_TYPES, TRANSACTION_DEDUCTION_TYPES,
-    TRANSACTION_SETTLEMENT_TYPES, PAYMENT_MODES,
+    TRANSACTION_SETTLEMENT_TYPES, PAYMENT_MODES, payment_state_for,
 )
 
 # Initialize Flask-Login
@@ -4052,6 +4052,7 @@ def _build_payroll_rows(month, year):
     worker_ids = [w.id for w in workers]
     records_by_worker = {w.id: [] for w in workers}
     saved_by_worker = {}
+    wage_paid_by_worker = {}
     if worker_ids:
         for record in AttendanceRecord.query.filter(
             AttendanceRecord.worker_id.in_(worker_ids),
@@ -4069,6 +4070,19 @@ def _build_payroll_rows(month, year):
         }
         prefetch_period_transactions(worker_ids, start_date, end_date)
         prefetch_leave_ledgers(worker_ids, start_date, end_date)
+        # Wages already recorded as handed over for this month, per worker.
+        # One query for the whole roster, in the same batch as the rest:
+        # asking per row would be a query per worker on a screen that
+        # already paged itself to stop being slow.
+        for txn in WorkerTransaction.query.filter(
+            WorkerTransaction.worker_id.in_(worker_ids),
+            WorkerTransaction.txn_type.in_(TRANSACTION_SETTLEMENT_TYPES),
+            WorkerTransaction.date >= start_date,
+            WorkerTransaction.date <= end_date,
+        ).all():
+            wage_paid_by_worker[txn.worker_id] = round(
+                wage_paid_by_worker.get(txn.worker_id, 0.0)
+                + float(txn.amount or 0), 2)
 
     rows = []
     total_gross = 0.0
@@ -4126,6 +4140,28 @@ def _build_payroll_rows(month, year):
                     pay_summary['salary_breakdown'] = json.loads(existing_record.breakdown_json)
                 except (TypeError, ValueError):
                     pass
+
+        # A wage recorded as handed over on the account counts here too.
+        # Without this the screen told an employer a wage was still owed
+        # that he had already paid: a ₹23,000 month with a ₹23,000 wage
+        # payment against it read "Pending, ₹23,000 still owed", because
+        # this row only ever looked at the Paid tick. That is what made the
+        # tick get pressed as well, and the account then counted the wage
+        # twice.
+        #
+        # Placed after the freeze above, so net_pay is the figure the badge
+        # is judged against — and asked of payment_state_for(), the same
+        # single rule PayrollRecord.payment_state uses, because two rules
+        # for one badge is the shape of the bug being fixed.
+        #
+        # Only where a payroll row exists. A month with a payment but no
+        # saved row stays 'unsaved', which is the honest word for it: no
+        # payroll has been generated, and there is nothing to freeze, badge
+        # or toggle.
+        txn_paid = wage_paid_by_worker.get(worker.id, 0.0)
+        if existing_record is not None and txn_paid > 0.005:
+            record_settled = round(record_settled + txn_paid, 2)
+            record_status = payment_state_for(record_settled, net_pay)
 
         total_gross += gross_pay
         total_deductions += deductions
@@ -4199,6 +4235,11 @@ def _build_payroll_rows(month, year):
             'status': record_status,
             'record_id': record_id,
             'settled': record_settled,
+            # What of that settlement came from a wage payment on the
+            # account rather than from the Paid tick, so the screen can say
+            # where the figure comes from instead of leaving an employer to
+            # wonder why a month he never ticked reads Paid.
+            'txn_paid': txn_paid,
             'still_owed': round(max(net_pay - record_settled, 0.0), 2),
             # Nobody marked this man once, all period, and he is still
             # being paid. That follows from the employer's own setting for

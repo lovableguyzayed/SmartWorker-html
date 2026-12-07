@@ -255,6 +255,58 @@ try:
               (0.0, 23000.0))
         check('and the stored figure is cleared', paid_amount(g), 0.0)
 
+        print('\n--- and the SCREEN says what the account says ---')
+        # Before this, the row only ever looked at the Paid tick: a month
+        # paid in full by a recorded payment read "Pending, Rs 23,000 still
+        # owed". That is what made the tick get pressed as well, and the
+        # account then counted the wage twice. The row now counts both, and
+        # says which part came from where.
+        def screen(wid):
+            with app.app_context():
+                with app.test_request_context():
+                    admin = m.User.query.filter_by(role='admin').first()
+                    login_user(admin)
+                    flask.g.account_id = admin.account_id
+                    rows, _t, _s = routes._build_payroll_rows(MONTH, YEAR)
+                    hit = [x for x in rows if x['worker'].id == wid]
+                    if not hit:
+                        return None
+                    r = hit[0]
+                    return (r['status'], r['settled'], r['still_owed'],
+                            r['txn_paid'])
+
+        h = make('77')
+        generate()
+        check('a fresh month reads pending and owes the wage',
+              screen(h), ('pending', 0.0, 23000.0, 0.0))
+        pay(h, 23000)
+        check('paid in full on the account: the row says paid, nothing owed',
+              screen(h), ('paid', 23000.0, 0.0, 23000.0))
+
+        i = make('88')
+        generate()
+        pay(i, 10000)
+        check('part paid on the account: partial, and the rest still owed',
+              screen(i), ('partial', 10000.0, 13000.0, 10000.0))
+
+        j = make('99')
+        generate()
+        c.post('/payroll/%d/toggle_paid' % row_id(j), follow_redirects=True)
+        check('ticked, with nothing on the account: paid, and txn_paid zero',
+              screen(j), ('paid', 23000.0, 0.0, 0.0))
+
+        # An advance on the account must not read as a wage handed over.
+        # The first teeth run missed this: widening the batch query to every
+        # transaction type was NOT caught, because no worker with a payroll
+        # row and an advance had their screen row checked. Net falls to
+        # Rs 22,500 because an advance is a deduction on the payslip, and
+        # that is the figure still owed.
+        k = make('aa')
+        generate()
+        pay(k, 500, kind='advance')
+        check('an advance is not counted as a wage paid',
+              screen(k), ('pending', 0.0, 22500.0, 0.0))
+
         print('\n--- the helper on its own ---')
         with app.app_context():
             with app.test_request_context():
