@@ -10,7 +10,7 @@ a finding.
 ## The test suite
 
 **The gate is zero failures.** `for f in tests/test_*.py; do python3 "$f";
-done` — 85 files, all passing. Browser tests need
+done` — 86 files, all passing. Browser tests need
 `UX_CHROME=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome`, or they
 look for a path that does not exist here.
 
@@ -111,6 +111,25 @@ to start on the 1st was marked present in the previous month and the
 payroll screen offered ₹4,200 for him, while his own account showed ₹0
 and no months at all. When a guard exists on one route, grep for every
 other route that should have it.
+
+That grep found the next bug straight away, which is why this paragraph
+is worth trusting. The future-date rule on money existed on
+`/transactions/save` and the supervisor route and not on
+`/api/attendance/transaction`, the day panel's money box. The same
+₹5,000 dated 10 February: refused by the browser, saved by the phone with
+a cheerful "Advance Salary of ₹5,000.00 added", and then absent from the
+account, from payroll and from dues, because a statement stops at the end
+of the current month. **Two rounds, two bugs, both money, both found this
+way and neither from a list.** Prefer the method to the list.
+
+**A control can be capped while the control beside it is not.** The
+attendance date picker carries `max="{{ today }}"`. The "next day" arrow
+next to it carried nothing, and the route did not clamp either, so the
+cap was decoration. Two lessons in one: a cap in the markup is a hint
+about intent, not an enforcement — the server has to say it too; and when
+you find one control capped, look at every other way to change the same
+value. The supervisor's team screen had the inverse and was therefore
+sound: its selector was uncapped but its route clamped.
 
 **A rule written inside a helper is not a rule the code obeys.** That
 one lived in `_visible_active_workers`, whose own docstring calls it the

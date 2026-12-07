@@ -8,7 +8,7 @@ measured.
 The list is in the order I would do it, which is by what breaks a real
 person's day — not by what is quickest.
 
-**Where it stands now:** 85 test files, **all 85 passing, no failures**,
+**Where it stands now:** 86 test files, **all 86 passing, no failures**,
 and the shared test database left exactly as it was found. No English left
 on any Hindi screen, including the messages that only ever travel as JSON.
 PF/ESI, a minimum wage floor, Aadhaar masked at rest and a backup you can
@@ -498,6 +498,45 @@ on a worker who has joined, because a filter that excluded everybody would
 have passed every positive check — and when that break was tried, the
 twins were the only checks that caught it.
 
+### 21. The attendance screen walked past today, with the money box
+
+The date picker on the attendance screen stops at today — it is written
+into the markup. The **"next day" arrow beside it was stopped by nothing**,
+and the screen itself did not clamp either, so one tap landed on tomorrow
+and a few more on next February.
+
+Almost nothing works on a future day: attendance is refused there by six
+separate guards. What still worked was the one thing that should not have —
+the day panel's money box, which had no date guard at all, while **both**
+money screens in the browser had one.
+
+The same ₹5,000 advance, dated 10 February, entered from a 7 December
+screen:
+
+| | |
+| --- | --- |
+| the money screen in the browser | refused, nothing written |
+| the day panel on the attendance screen | **saved it**, and replied "Advance Salary of ₹5,000.00 added" |
+
+And then, on that worker: ₹10,000 of advances on his record, ₹5,000 showing
+as drawn on his account, ₹5,000 deducted by this month's payroll — and not
+a trace anywhere of the February one, because an account runs only to the
+end of the current month. Money handed over, written down, and counted by
+nothing. The identical hole to #2, closed there in the browser and still
+open on the phone's side of the same app.
+
+The money box now refuses a future date in the same words the browser uses,
+so the one Hindi sentence already written covers all three places. The
+attendance screen clamps a future date to today. **The arrow is left where
+it is and past dates are untouched** — correcting last week's attendance is
+an ordinary day's work, and a planned shutdown is still entered on the
+closures screen, which takes a future date on purpose.
+
+`tests/test_future_day_panel.py`, 21 checks, each with a past-date twin.
+Teeth proved on four breaks; the two over-strict ones — a clamp that pins
+every date to today, a guard that refuses every date — were caught only by
+those twins.
+
 ### Also fixed since this document was last brought up to date
 
 Written short because each one is small, and the commit carries the detail:
@@ -585,7 +624,7 @@ schedule. More than a month has passed since this was first written down,
 and I cannot see your Render account to tell you how much of the grace
 period is left.
 
-Everything else in this document — twenty fixed bugs, 85 passing tests —
+Everything else in this document — twenty-one fixed bugs, 86 passing tests —
 is worth exactly nothing the day that database is deleted. The roster, the
 attendance, the accounts, the arrears: all of it.
 
