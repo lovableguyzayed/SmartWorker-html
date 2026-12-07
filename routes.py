@@ -3194,6 +3194,17 @@ def attendance():
     # A bad ?date= (stale bookmark, hand-edited URL) must not take the screen
     # down — fall back to today rather than raising.
     selected_date = parse_date_or(request.args.get('date'), today_ist())
+    # And not past today. The date picker on this screen is already capped
+    # at today; the "next day" arrow beside it is not, so one tap landed on
+    # tomorrow and a few more on next February. Nothing on a future day
+    # works — attendance is refused there by six separate guards and the
+    # money endpoint now refuses it too — so the day was a screen where the
+    # only thing that still functioned was the thing that should not have.
+    # Clamped the way the supervisor's team screen already clamps, rather
+    # than by removing the arrow: a planned shutdown is still entered on
+    # the closures screen, which takes a future date on purpose.
+    if selected_date > today_ist():
+        selected_date = today_ist()
     site_filter = parse_int(request.args.get('site'), 0)
     marker_filter = parse_int(request.args.get('marked_by'), 0)
     search = (request.args.get('search') or '').strip().lower()
@@ -6856,6 +6867,26 @@ def api_attendance_transaction():
     if amount <= 0:
         return jsonify({'success': False,
                         'messages': [{'category': 'error', 'text': 'Amount must be greater than zero.'}],
+                        'day': _day_payload(on_date)}), 200
+
+    # The same rule the two browser money routes enforce, in the same
+    # words, so the one Hindi sentence already written covers all three.
+    #
+    # It was missing here and the day panel is reachable on a future day:
+    # the date picker on /attendance is capped at today, the "next day"
+    # arrow beside it is not, and the route did not clamp either. Measured
+    # on the same ₹5,000 advance dated 10 February from a 7 December
+    # screen: /transactions/save refused it, this endpoint saved it and
+    # answered "Advance Salary of ₹5,000.00 added". A statement runs to the
+    # end of the current month, so that ₹5,000 was in no month payroll
+    # could deduct it from and no month the account could show it in —
+    # money handed over, recorded, and reckoned nowhere.
+    if on_date > today_ist():
+        return jsonify({'success': False,
+                        'messages': [{'category': 'error',
+                                      'text': 'That date is in the future. '
+                                              'Record the money on the day '
+                                              'it actually changed hands.'}],
                         'day': _day_payload(on_date)}), 200
 
     txn = WorkerTransaction(
