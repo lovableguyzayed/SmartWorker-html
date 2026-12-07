@@ -2285,6 +2285,29 @@ _FLASH_PATTERNS_SOURCE = {
         # \2 as "07 January 2027"; the English month word inside it is
         # swapped afterwards by _localise_months, which is why the date can
         # travel through a slot at all.
+        # One wage recorded two ways. The tick now tops up instead of
+        # adding, and says what was already on record -- two sentences,
+        # because "nothing further" and "only the rest" are different facts
+        # and a slot cannot carry that difference into Hindi.
+        (r'^(\S+) was already recorded as paid for that month, so nothing '
+         r'further was added\.$',
+         r'उस महीने के लिए \1 पहले ही चुकाया हुआ दर्ज था, तो इसके ऊपर कुछ '
+         r'और नहीं जोड़ा गया।'),
+        (r'^(\S+) was already recorded as paid for that month, so only the '
+         r'rest was added\.$',
+         r'उस महीने के लिए \1 पहले ही चुकाया हुआ दर्ज था, तो सिर्फ़ बाक़ी '
+         r'रक़म जोड़ी गई।'),
+        # And the other order: a wage payment entered against a month that
+        # was already ticked paid. The old sentence said "the amount is
+        # recorded in their account", which was reassuring and wrong.
+        (r'^(.+?) (\d{4}) is already recorded as paid in full for (.+?)\. '
+         r'Recording this payment as well counts the same wage twice in '
+         r'their account\. If this is the payment that month was ticked '
+         r'for, untick the month instead\.$',
+         r'\3 के लिए \1 \2 पहले ही पूरा चुकाया हुआ दर्ज है। यह भुगतान भी '
+         r'दर्ज करने पर उनके खाते में वही मज़दूरी दो बार गिनी जाएगी। अगर यह '
+         r'वही भुगतान है जिसके लिए महीने पर निशान लगाया था, तो महीने का '
+         r'निशान हटा दें।'),
         (r'^(.+?) joins on (.+?)\. Attendance cannot be marked before '
          r'someone starts\.$',
          r'\1 \2 को काम पर आएँगे। जिस दिन वह शुरू ही नहीं हुए, उस दिन की '

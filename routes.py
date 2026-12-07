@@ -4440,6 +4440,47 @@ def payroll_save():
     return redirect(url_for('payroll', month=month, year=year))
 
 
+def wage_paid_by_transactions(worker_id, month, year):
+    """Wages already recorded as handed over for that month, in rupees.
+
+    The app has two ways to say a month's wage was paid, and they did not
+    know about each other: a 'wage_payment' on the transactions screen, and
+    the Paid tick on the payroll screen, which writes paid_amount. The
+    statement adds BOTH into one bucket — ledger._allocate() adds the
+    payroll figure for the month and then lands settlement transactions on
+    top — so one wage, handed over once and recorded both ways, counted
+    twice.
+
+    Measured on a monthly man at ₹23,000, in either order:
+
+        a ₹23,000 wage payment recorded   settled ₹23,000, square
+        then the month ticked Paid        settled ₹46,000, ₹23,000 IN CREDIT
+
+    and worse on a part payment, because that is the case an employer
+    actually meets:
+
+        ₹10,000 of ₹23,000 handed over   settled ₹10,000, ₹13,000 owed
+        the payroll row still read        PENDING, settled ₹0
+        so he ticks the month Paid        settled ₹33,000, ₹10,000 in credit
+
+    The row reading "pending" after ₹10,000 was handed over is what invites
+    the second entry. Nothing warned him: the flash said only "marked as
+    Paid".
+
+    Dated by the transaction's own month, which is how the default
+    allocation places it. Under 'oldest_first' a payment can be carried
+    back to an older debt, so this is the right figure for the month the
+    employer is looking at rather than a claim about the whole account.
+    """
+    rows = WorkerTransaction.query.filter(
+        WorkerTransaction.worker_id == worker_id,
+        WorkerTransaction.txn_type.in_(TRANSACTION_SETTLEMENT_TYPES),
+        db.extract('month', WorkerTransaction.date) == month,
+        db.extract('year', WorkerTransaction.date) == year,
+    ).all()
+    return round(sum(float(r.amount or 0) for r in rows), 2)
+
+
 @app.route('/payroll/<int:record_id>/toggle_paid', methods=['POST'])
 @admin_required
 def payroll_toggle_paid(record_id):
@@ -4468,11 +4509,17 @@ def payroll_toggle_paid(record_id):
                                 year=record.year))
 
     closing = record.payment_state == 'paid'
+    already = 0.0 if closing else wage_paid_by_transactions(
+        record.worker_id, record.month, record.year)
     if closing:
         record.paid_amount = 0.0
         record.status = 'pending'
     else:
-        record.paid_amount = max(0.0, due)
+        # Top up to the month's wage, do not add on top of it. Whatever has
+        # already been recorded as a wage payment for this month is money
+        # the statement is counting, so writing the whole net here again
+        # settled the month twice.
+        record.paid_amount = max(0.0, round(due - already, 2))
         record.status = 'paid'
     # Stamp the moment it became history. Re-opening a record clears the stamp
     # so the next save is free to recalculate it.
@@ -4484,6 +4531,18 @@ def payroll_toggle_paid(record_id):
         f'{MONTH_NAMES[record.month - 1]} {record.year}.',
         'success',
     )
+    # Say what was already on record, because the figure written here is not
+    # the whole month's wage when something has been. Two sentences rather
+    # than one with the amount's meaning in a slot: "nothing further" and
+    # "this much further" are different facts, and a Hindi pattern copies a
+    # slot across untouched.
+    if not closing and already > 0.005:
+        if already >= due - 0.005:
+            flash(f'{money.money(already)} was already recorded as paid for '
+                  f'that month, so nothing further was added.', 'warning')
+        else:
+            flash(f'{money.money(already)} was already recorded as paid for '
+                  f'that month, so only the rest was added.', 'warning')
     return redirect(url_for('payroll', month=record.month, year=record.year))
 
 
@@ -4908,7 +4967,7 @@ def supervisor_transaction():
     ))
     db.session.commit()
     flash(f'{label} of ₹{amount:,.2f} added for {worker.full_name}.', 'success')
-    effect = _payroll_effect_note(worker, on_date)
+    effect = _payroll_effect_note(worker, on_date, txn_type)
     if effect:
         flash(effect, 'warning')
     return redirect(back)
@@ -5931,7 +5990,7 @@ def transactions_save():
     # reads these calls with ast and only follows literals, so a message
     # assembled around an `or` would quietly stop being checked for a Hindi
     # translation — which is the exact bug that test was written for.
-    note = _payroll_effect_note(worker, txn_date)
+    note = _payroll_effect_note(worker, txn_date, txn_type)
     if note:
         flash(f'{label} of ₹{amount:,.2f} saved for {worker.full_name}.', 'success')
         flash(note, 'warning')
@@ -6653,7 +6712,7 @@ def _month_is_settled(record):
     return bool(record) and (record.settled_amount or 0) > 0
 
 
-def _payroll_effect_note(worker, on_date):
+def _payroll_effect_note(worker, on_date, txn_type=None):
     """What recording money or attendance on this date does to the pay.
 
     None when the month's figure follows the change by itself, which is
@@ -6690,6 +6749,23 @@ def _payroll_effect_note(worker, on_date):
     # One sentence for both would have to be wrong about one of them.
     month = f'{MONTH_NAMES[on_date.month - 1]} {on_date.year}'
     if record.payment_state == 'paid':
+        # A WAGE PAYMENT against a month already ticked paid is the one case
+        # where the sentence below is worse than nothing. It says "the
+        # amount is recorded in their account", which is true and
+        # reassuring — and the account then counts the month's wage twice,
+        # once from the tick and once from this payment. Measured: a
+        # ₹23,000 month ticked Paid, then a ₹23,000 wage payment recorded,
+        # came out as ₹46,000 settled and the man ₹23,000 in credit.
+        #
+        # An advance against a paid month is not this: that is money taken,
+        # not the same wage recorded twice, and the sentence below is right
+        # for it.
+        if txn_type in TRANSACTION_SETTLEMENT_TYPES:
+            return (f'{month} is already recorded as paid in full for '
+                    f'{worker.full_name}. Recording this payment as well '
+                    f'counts the same wage twice in their account. If this '
+                    f'is the payment that month was ticked for, untick the '
+                    f'month instead.')
         return (f'{month} has already been paid in full for {worker.full_name}, '
                 f'so that month\'s payroll figure stays as it is. '
                 f'The amount is recorded in their account.')
@@ -7018,7 +7094,7 @@ def api_attendance_transaction():
 
     messages = [{'category': 'success',
                  'text': f'{TRANSACTION_TYPE_LABELS[txn_type]} of ₹{amount:.2f} added for {worker.full_name}.'}]
-    note = _payroll_effect_note(worker, on_date)
+    note = _payroll_effect_note(worker, on_date, txn_type)
     if note:
         messages.append({'category': 'warning', 'text': note})
     return jsonify({'success': True, 'messages': messages, 'day': _day_payload(on_date)})
@@ -7255,7 +7331,7 @@ def api_worker_transaction():
     # At the gate as much as anywhere: if that month has been paid out, the
     # payroll figure will not move and the person holding the phone should
     # hear it now rather than wonder later.
-    effect = _payroll_effect_note(worker, on_date)
+    effect = _payroll_effect_note(worker, on_date, txn_type)
     if effect:
         booked.append({'category': 'warning', 'text': effect})
     return jsonify({
