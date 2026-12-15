@@ -65,6 +65,37 @@ commit `main` का ही हिस्सा है।
 | `render.yaml` | ✅ मौजूद |
 | `SUPABASE_SETUP.md` | ✅ मौजूद |
 
+### फ़ाइल-दर-फ़ाइल जाँच (15 दिसंबर 2026)
+
+इतिहास से नहीं, **ऐप की असली फ़ाइलों से** जाँचा गया।
+
+**दूसरे खाते की 11 चीज़ें — ग्यारहों मिलीं:** मोबाइल-नंबर वाली सुरक्षा · SMS बिना sign-up ·
+Android API 36 · cordova-android 15 · remote-bridge plugin का `package.json` · WhatsApp पर
+payslip · आधे दिन वाला closure · payslip/ID-card PDF · Android में Save as PDF · लंबे नाम का
+wrap · भारतीय तारीख़ का क्रम।
+
+**पुराने खाते की 8 चीज़ें — आठों मिलीं:** `user-select: none` · viewport meta ·
+`render.yaml` · `SUPABASE_SETUP.md` · Supabase Storage में फ़ोटो · RLS अपने-आप ·
+SPA navigation · bottom-nav के पीछे content न छुपना।
+
+**`codex/…` की हर फ़ाइल गिनी गई — कुल 98:**
+
+| | |
+|---|---|
+| `main` में मौजूद | **84** |
+| `main` में नहीं | **14** — चौदहों जान-बूझकर हटाई गईं |
+
+| क्या | कितनी | किस commit ने, क्यों |
+|---|---|---|
+| `cookies.txt`, पुराना `instance/smartworker.db`, `zipFile.zip` | 3 | `1e2941e` — login cookies, पुराना डेटाबेस और demo पासवर्ड सार्वजनिक repo से निकाले गए (`instance/` अब `.gitignore` में) |
+| मज़दूरों की अपलोड तस्वीरें | 6 | `7a500e6` — तस्वीरें repo से हटाई गईं (एक बच्चे की भी) |
+| FontAwesome के `fa-brands` / `fa-regular` (ttf + woff2) | 4 | `1ece84e` — 107 आइकन के लिए 2,400 glyph भेजे जा रहे थे; अब सिर्फ़ `fa-solid-900` (~32 KB) |
+| `templates/edit_daily_worker.html` (445 लाइन) | 1 | `c621173` (19 अग.) — `edit_worker.html` में मिला दी गई |
+
+आख़िरी वाली अलग से जाँची: `edit_worker.html` 780 लाइन की है और **दिहाड़ी, महीना, घंटा —
+तीनों** सँभालती है (pay type लाइन 234–236, दिहाड़ी rate लाइन 246, daily policy लाइन 408)।
+`edit_daily_worker` का कोई reference कहीं नहीं बचा। काम खोया नहीं, एक स्क्रीन में आ गया।
+
 ### `main` की तीन जड़ें
 
 `main` पर तीन root commits हैं, यानी इतिहास बीच में दोबारा जोड़ा गया है:
