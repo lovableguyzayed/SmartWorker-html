@@ -1,0 +1,243 @@
+# SmartWorker — बदलावों का पूरा रिकॉर्ड
+
+यह फ़ाइल इसलिए है कि **ऐप में अब तक जो कुछ बदला, वह सब एक जगह लिखा रहे** — चाहे वह किसी भी
+खाते से, किसी भी branch से आया हो। आगे का काम एक ही खाते से होगा, इसलिए यहीं से जुड़ता रहेगा।
+
+मापा गया: 15 दिसंबर 2026. सारे आँकड़े `git` और GitHub से सीधे लिए गए हैं, अंदाज़े से नहीं।
+
+---
+
+## अभी की हालत
+
+| | |
+|---|---|
+| `main` | `8fc0d6b` |
+| काम वाली branch `claude/worker-management-app-e8mkqg` | `8fc0d6b` — वही जगह |
+| `main` पर कुल commits | **205** |
+| पहला commit | 8 जुलाई 2026 |
+| आख़िरी commit | 7 दिसंबर 2026 |
+| कुल Pull Requests | **25 — पच्चीसों merge हो चुके** |
+| खुले (बिना merge वाले) PR | **शून्य** |
+| टेस्ट | 91 फ़ाइलें, सब पास |
+
+commits किसने किए:
+
+| | commits |
+|---|---|
+| Claude | 191 |
+| lovableguyzayed (आप) | 14 |
+
+---
+
+## किस खाते / किस branch से क्या आया
+
+रिपॉज़िटरी में चार branches हैं। **दोनों पुरानी branches का काम `main` में समा चुका है** —
+कुछ भी बाहर नहीं छूटा।
+
+| branch | आख़िरी commit | हाल |
+|---|---|---|
+| `main` | `8fc0d6b` · 7 दिस. 2026 | सबका संगम |
+| `claude/worker-management-app-e8mkqg` | `8fc0d6b` · 7 दिस. 2026 | **अभी का काम यहीं होता है** |
+| `claude/keen-curie-wr54kr` | `612888e` · 11 नव. 2026 | ✅ `main` में पूरा — `main` से 0 आगे, 46 पीछे |
+| `codex/check-clouded-latest-commit-status` | `ca58145` · 7 जुल. 2026 | ✅ सामग्री `main` में मौजूद (नीचे देखें) |
+
+### `claude/keen-curie-wr54kr` — दूसरे खाते वाला काम
+
+10–11 नवंबर 2026. तीन PR, तीनों merge:
+
+- **#23** (10 नव.) — App audit: sign-in security, Android app fixes, approved redesign, PDF corrections
+- **#24** (11 नव.) — Attendance header fix, half-day closing, and audit round 2 fixes
+- **#25** (11 नव.) — Handover: the app's PDFs and every screen before and after
+
+जाँच: `git merge-base --is-ancestor 612888e origin/main` → **हाँ**, यानी इस branch का आख़िरी
+commit `main` का ही हिस्सा है।
+
+### `codex/check-clouded-latest-commit-status` — पुराना इतिहास
+
+7 जुलाई 2026, आपके अपने नाम से। यह `main` से **अलग जड़** (`10a9f24`) से निकली है, इसलिए git
+इन दोनों के बीच कोई साझा पूर्वज नहीं पाता ("no merge base")। इसका आख़िरी commit
+"Disable accidental text selection" चार फ़ाइलें बदलता था; चारों `main` में जाँची गईं:
+
+| बदलाव | `main` में |
+|---|---|
+| `static/css/custom.css` में `user-select: none` | ✅ लाइन 46–48, 52–54 |
+| `templates/base.html` का viewport meta | ✅ लाइन 9, हूबहू |
+| `render.yaml` | ✅ मौजूद |
+| `SUPABASE_SETUP.md` | ✅ मौजूद |
+
+### `main` की तीन जड़ें
+
+`main` पर तीन root commits हैं, यानी इतिहास बीच में दोबारा जोड़ा गया है:
+
+| commit | तारीख़ | किसने |
+|---|---|---|
+| `4d89f0d` | 8 जुल. 2026 | lovableguyzayed — Fix QR scanner camera permission and broken image handling (#12) |
+| `f1ac7d6` | 11 जुल. 2026 | Claude — Migrate to Supabase Auth and multi-tenant data isolation |
+| `54db831` | 23 अक्तू. 2026 | Claude — Javed's salary is ₹23,000, not ₹22,000 |
+
+इसीलिए जुलाई वाली `codex/…` branch से "no merge base" आता है। कोड के लिहाज़ से कुछ खोया नहीं।
+
+---
+
+## दौर-दर-दौर
+
+महीनेवार commits: जुलाई **7** · अगस्त **15** · अक्तूबर **52** · नवंबर **86** · दिसंबर **45**
+(सितंबर में कोई काम नहीं हुआ।)
+
+### 1. जुलाई 2026 — नींव · PR #1–#13
+
+पूरा worker-management सुइट बना: हाज़िरी, payroll, QR, offline support, Android APK।
+
+- **#1** Add complete worker management suite with offline support
+- **#2** Fix bottom nav, QR center button, assignments UI, PDF layouts, offline polish
+- **#3** Fix content hidden behind the fixed bottom navigation bar
+- **#4** Native Android experience: SPA navigation, compression, preloading, WebView tuning
+- **#5** Add Render deployment config and mobile UX improvements ← `codex/…` branch से
+- **#6** Fix Adjust Time, harden image uploads, add admin profile picture
+- **#7** Fix persistent slow loading: service worker root scope
+- **#8** Add GitHub Actions workflow to build the Android APK
+- **#9** Fix APK build: use cordova-android 12 to avoid appcompat aapt2 bug
+- **#10–#13** QR scanner की camera permission, टूटी तस्वीरें, SPA में झूठा "offline",
+  launcher icon और splash screen
+
+इसी दौर में Supabase Auth और multi-tenant अलगाव आया (`f1ac7d6`, 11 जुलाई)।
+
+### 2. जुलाई मध्य – अगस्त 2026 — स्क्रीनें ठीक करना · PR #14–#22
+
+- **#15** Fix invisible uploaded photos and QR scanner death on repeat visits
+- **#16** IST timezone for all times + polished Today's Attendance ledger
+- **#17** Rebuild the QR scanner screen to match the design
+- **#18** Consolidated entry panel + Close shifts, and fix **cross-tenant ID collision**
+- **#19** Interactive day view on the attendance calendar + consolidate the duplicated calendar
+- **#20** Fix wrong-date writes and duplicated popstate fetch in the day view
+- **#21** Fix design inconsistencies measured across 18 screens
+
+### 3. अक्तूबर 2026 — होस्टिंग, APK और पैसे का हिसाब · 52 commits
+
+इस दौर से PR बनना बंद और सीधे `main` में merge होना शुरू हुआ।
+
+पैसे का हिसाब:
+- `54db831` Javed's salary is ₹23,000, not ₹22,000
+- `4ea44e2` Salary basis is 26 days, not 30
+- `7051cb0` An unpaid month has to still be visible months later
+- `700a286` Wages paid is not an advance, and arrears can clear the oldest month
+- `ec49dce` Set this crusher to clear the oldest unpaid month first
+- `abcfe99` Itemise the money on a payslip, not just total it
+
+होस्टिंग और APK:
+- `9823807` Send the startup migrations in the dialect that receives them
+- `92199b5` Install the Postgres driver the URL actually resolves to
+- `adeed07` Build the APK on its own, instead of when somebody remembers
+- `942f950` Publish the APK at one permanent link instead of inside a zip
+- `20b3962` Make /healthz say which commit is answering
+
+रफ़्तार और स्क्रीन:
+- `3158567` The icon font shipped 2,400 glyphs to draw 107
+- `40e11d2` Serve Inter ourselves and stop waiting on Google
+- `61c9fa3` / `e7c5187` टैबलेट की पूरी स्क्रीन इस्तेमाल करना
+- `15857db` Let the camera stream through the Content-Security-Policy
+
+### 4. 4–5 नवंबर 2026 — भारत के लिए तैयारी, पहला दौर
+
+- `c016997` A mobile number written the way Indians write it (+91)
+- `c102ae4` Send the OTP, count the guesses, and stop publishing passwords
+- `27da5d7` / `ea61ae6` हिंदी स्क्रीनों से अंग्रेज़ी हटाना — पूरी तरह
+- `7a500e6` Take the uploaded photographs out of the repository
+- `dde66fe` Four digits of an Aadhaar, and a backup the owner takes himself
+- `6b295ad` ESI exempts, PF caps: statutory deductions an employer switches on
+- `148b3f8` A minimum wage the employer sets, and the app says rather than refuses
+- `4d4064b` A month is a month: divide a monthly salary by 30
+- `d8b25ab` / `eaf5ba4` Whole rupees — चारों pay structures में
+- `51eba81` A debt does not disappear because the man stopped coming in
+- `60419f6` Say when two workers are being given the same phone number
+- `7729ad4` Drain the offline queue when somebody comes back to the app
+- `438ea97` A peshgi bigger than the month no longer swallows the debt
+- `94bb478` Ask the database 43 questions for the dues screen, not 494
+
+### 5. 10–11 नवंबर 2026 — **दूसरे खाते का दौर** · PR #23–#25
+
+सुरक्षा:
+- `e80909e` Stop anyone signing in as somebody else with only their mobile number
+- `1e2941e` Take login cookies, an old database and demo passwords out of the public repo
+- `c78cb24` Sign out only on a real button press
+
+Android:
+- `68c4bd9` Android shell: native plugins on the site's pages, API 36, fewer prompts
+- `562b895` Build the APK with cordova-android 15 for API 36
+- `6db4c6d` Give the remote-bridge plugin the package.json Cordova 13 requires
+
+PDF:
+- `e6f3888` PDFs: draw text where it is, not a few pixels below
+- `da5563f` Correct the payslip and ID card PDFs
+- `c4427e3` Print works inside the Android app, with Save as PDF
+- `6a7b71d` Share a payslip on WhatsApp (S1)
+
+स्क्रीन और डिज़ाइन:
+- `5c00d17` One sign-in screen, and a sign-up that works without SMS
+- `a5594a5` Five tabs, a shorter attendance header, and dates in Indian order
+- `16fe2f6` Every screen fits at the largest text size (S2)
+- `248f9f3` / `7aa8dd8` Attendance: mark first, calendar after (S5, owner's choice)
+- `9c0e3b2` Closure days can be a half day, with no pay cut for it
+- `90a341a` Let long emails and names wrap instead of widening the screen
+- `ab13bf4` Number pad and SMS autofill for OTP
+
+### 6. 5–7 दिसंबर 2026 — India-readiness जाँच · 45 commits
+
+ऐप को असली आदमी की तरह चलाकर कीड़े ढूँढ़े गए। पैसे से जुड़े:
+
+- `232473c` Money dated in the future fell through every screen that recovers it
+- `ea0ceba` The man who left mid-month vanished from the screen that pays him
+- `5086c16` A man who left draws a full month for days nobody marked
+- `340c454` ESI was charged to a man it does not cover, because he joined late
+- `d1a8621` The account said a man was owed more than his own payslip did
+- `b3c1c14` Overtime was recorded, shown, and paid at nothing, in silence
+- `0361e63` The payslip printed a leave balance it then refused to honour
+- `342baee` The worker's own payslip told him he was paid more than he got
+- `e148c38` A man who starts next month was on the gate list, and got paid
+- `05f5409` The attendance screen walked past today, and took the money box with it
+- `5e2201c` Payroll for a month that had not happened, generated and marked paid
+- `855b506` One wage, handed over once, recorded two ways, counted twice
+
+रिकॉर्ड और सुरक्षा:
+- `01bb95f` Deleting a worker erased money nobody could then prove
+- `a81689a` A settled worker's delete destroys a register the law asks you to keep
+- `96b85bb` Nothing tested whether one customer can read another's wage register
+  (39 हमले के रास्ते जाँचे गए — सब सुरक्षित)
+- `1fde360` The privacy policy Play Store requires, and a guard against it going stale
+- `59a13d8` The dialogs that destroy things were speaking English
+
+एक वापसी, ईमानदारी से दर्ज:
+- `2ca64ab` **Back out my own fix: subtracting from paid_amount rewrote paid history**
+  — मेरी अपनी फ़िक्स चुकी हुई तनख़्वाह का रिकॉर्ड दोबारा लिख रही थी (₹6,000 → ₹9,000),
+  इसलिए पूरी वापस ली गई। सबक़ `docs/working-on-this.md` में लिखे हैं।
+
+---
+
+## आगे का नियम
+
+1. **सारा काम एक ही branch से:** `claude/worker-management-app-e8mkqg`
+2. वहाँ से `main` में merge — Render `main` से ही deploy करता है
+3. हर नया दौर इसी फ़ाइल में नीचे जुड़ेगा, तारीख़ और commit के साथ
+4. दो पुरानी branches (`claude/keen-curie-wr54kr`, `codex/…`) का काम अंदर आ चुका है;
+   वे सिर्फ़ निशान के तौर पर पड़ी हैं। हटाने की ज़रूरत नहीं, नुक़सान भी नहीं।
+
+## यह रिकॉर्ड ख़ुद कैसे जाँचें
+
+```bash
+git fetch --all --prune
+git log --oneline origin/main | wc -l            # 205
+git branch -r -v --sort=-committerdate            # सारी branches एक नज़र में
+git rev-list --count origin/main..origin/<branch> # 0 हो तो उसका काम main में है
+```
+
+## अभी भी आपके फ़ैसले का इंतज़ार
+
+(विस्तार `INDIA_READINESS.md` में)
+
+- **सर्वर और बैकअप** — मुफ़्त Render सोता है; मुफ़्त Postgres का कोई बैकअप नहीं
+- **"मेरा खाता मिटा दो" बटन** — Play Store की बची हुई शर्त
+- **subscription / पैसा लेने का तरीक़ा** — अभी ऐप में एक भी line कोड नहीं है
+- **`/privacy` की तीन ख़ाली जगहें** — `[COMPANY NAME]`, `[CONTACT EMAIL]`, `[ADDRESS]`
+- **रिपॉज़िटरी निजी करना** और पुराने पासवर्ड बदलना — git इतिहास में अब भी मौजूद हैं
+- **"सच कौन"** — टिक या खाता: किस रिकॉर्ड को सही माना जाए, जब तक यह तय नहीं,
+  दोहरी गिनती पूरी तरह ठीक नहीं हो सकती
