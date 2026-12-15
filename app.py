@@ -125,7 +125,12 @@ def in_native_shell():
 def _expose_csp_nonce():
     return {'csp_nonce': getattr(g, 'csp_nonce', ''),
             'native_shell': in_native_shell(),
-            'native_shell_origin': NATIVE_SHELL_ORIGIN}
+            'native_shell_origin': NATIVE_SHELL_ORIGIN,
+            # Which build this document was rendered by. update.js compares it
+            # against what /healthz reports and reloads the app once when they
+            # differ, so a deploy reaches a phone that is already open without
+            # anybody reinstalling the APK.
+            'app_version': GIT_COMMIT}
 
 
 # The policy, assembled once. Every library the app uses is vendored under

@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v43';
+const CACHE_NAME = 'smartworker-v44';
 
 // Only the app shell is pre-cached. Every /static/ URL now carries a ?v=
 // content stamp (see _stamp_static_url in app.py), so the bare paths that used
@@ -79,6 +79,13 @@ self.addEventListener('fetch', (event) => {
   }
 
   const url = new URL(request.url);
+
+  // The liveness probe must never be answered from cache. update.js compares
+  // the build it reports against the build the open document came from, and a
+  // cached answer is a stale build number — the one thing that comparison
+  // cannot survive. Returning without respondWith leaves it to the browser,
+  // which means the network, which is the only honest answer here.
+  if (url.origin === self.location.origin && url.pathname === '/healthz') return;
 
   // Supabase Storage images (worker photos, company logo): cache-first so
   // they render instantly and remain visible offline. Filenames are unique

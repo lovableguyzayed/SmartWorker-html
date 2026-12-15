@@ -17,6 +17,10 @@
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
     <meta name="theme-color" content="#007BFF">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {# The build this document came from. update.js reads it, asks /healthz
+       which build is answering now, and reloads once when they differ — that
+       is how an installed app picks up a deploy without being reinstalled. #}
+    <meta name="app-version" content="{{ app_version }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -383,6 +387,7 @@
     <script src="{{ url_for('static', filename='js/actions.js') }}"></script>
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
     <script src="{{ url_for('static', filename='js/offline-sync.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/update.js') }}"></script>
     {# Delegated from document, so it keeps working after every SPA swap and
        needs no per-screen initialisation. #}
     <script src="{{ url_for('static', filename='js/multiselect.js') }}"></script>
