@@ -58,6 +58,9 @@
             <div class="text-xs text-gray-500">{{ _('Wages paid') }}</div>
         </div>
     </section>
+    {% if summary.total_opening %}
+    <p class="text-xs text-gray-600 px-1">{{ _('Old balance') }}: {{ summary.total_opening|money0 }}</p>
+    {% endif %}
 
     {% if summary.no_details %}
     {# An amount owed with no way to send it. The two facts are only useful
@@ -116,6 +119,9 @@
             </div>
         </div>
 
+        {% if row.opening %}
+        <p class="mt-3 text-xs text-gray-500">{{ _('Old balance') }}: <span class="font-medium text-gray-800">{{ row.opening|money }}</span></p>
+        {% endif %}
         <dl class="mt-3 pt-3 border-t border-gray-100 grid grid-cols-3 gap-2 text-xs">
             <div>
                 <dt class="text-gray-500">{{ _('Earned') }}</dt>

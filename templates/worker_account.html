@@ -28,6 +28,7 @@
         <div class="text-xs uppercase tracking-wide opacity-80">{{ _('Still owed') }}</div>
         <div class="text-3xl font-bold mt-1">{{ statement.outstanding|money }}</div>
         <div class="text-xs opacity-90 mt-2">
+            {% if statement.opening %}{{ _('Old balance') }} {{ statement.opening|money }} · {% endif %}
             {{ _('Earned') }} {{ statement.earned|money }}
             · {{ _('Taken') }} {{ statement.drawn|money }}
             · {{ _('Settled') }} {{ statement.settled|money }}
@@ -85,7 +86,12 @@
         </div>
 
         <dl class="text-sm space-y-2">
-            {% if not loop.first %}
+            {% if loop.first and statement.opening %}
+            <div class="flex items-center justify-between gap-2 text-gray-500">
+                <dt>{{ _('Old balance') }} · {{ worker.pay_start|ldate('%d %b %Y') }}</dt>
+                <dd>{{ row.opening|money }}</dd>
+            </div>
+            {% elif not loop.first %}
             <div class="flex items-center justify-between gap-2 text-gray-500">
                 <dt>{{ _('Brought forward') }}</dt>
                 <dd>{{ row.opening|money }}</dd>
@@ -194,6 +200,12 @@
     </section>
     {% endfor %}
 
+    {% if worker.account_from %}
+    <p class="text-xs text-gray-500 px-1 leading-relaxed">
+        <i class="fa-solid fa-circle-info mr-1"></i>
+        {{ _('Counted from') }} {{ worker.pay_start|ldate('%d %b %Y') }}
+    </p>
+    {% endif %}
     {% if statement.rows %}
     {# Which house rule produced these figures. The same money gives
        different month-by-month answers under the two rules, so a statement

@@ -1001,6 +1001,14 @@ TRANSLATIONS = {
         'Settled': 'चुका दिया',
         'Not paid': 'अभी नहीं दिया',
         'Brought forward': 'पिछला बाक़ी',
+        'Old balance': 'पुराना बाक़ी',
+        'Counted from': 'हिसाब शुरू',
+        'Count money from': 'हिसाब किस दिन से',
+        'Work and advances from before this day are not counted. Empty: from the join date.':
+            'इस दिन से पहले का काम और एडवांस नहीं गिना जाएगा। ख़ाली छोड़ें तो भर्ती की तारीख़ से।',
+        'Old balance up to that day': 'उस दिन तक का पुराना बाक़ी',
+        'To be paid to the worker': 'मज़दूर को देना है',
+        'Already taken by the worker': 'मज़दूर ले चुका है',
         'Carried forward': 'आगे बाक़ी',
         'Taken during the month': 'इस महीने लिया',
         'Wages paid out': 'मज़दूरी दी गई',
@@ -1833,6 +1841,12 @@ _NOTE_PATTERNS_SOURCE = {
          r'\1 ने \2 (\3) की \5 को \6 पर हाज़िरी लगाई: \4'),
         (r'^Joining date (.+?) falls after this period, so no salary is payable\.$',
          r'भर्ती की तारीख़ \1 इस अवधि के बाद है, इसलिए कोई तनख़्वाह नहीं बनती।'),
+        (r'^The account starts on (.+?), after this period, so no salary is payable\.$',
+         r'हिसाब \1 से शुरू है, जो इस अवधि के बाद है, इसलिए कोई तनख़्वाह नहीं बनती।'),
+        (r'^The account starts on (.+?)\. Paid for (\S+) attended day\(s\) from then at (\S+)/day\.$',
+         r'हिसाब \1 से शुरू। तब से \2 दिन की हाज़िरी पर ₹\3 प्रतिदिन के हिसाब से भुगतान।'),
+        (r'^The account starts on (.+?), so (\d+) of (\d+) day\(s\) are counted: (\d+) x (\S+) = (\S+)\.$',
+         r'हिसाब \1 से शुरू, इसलिए \3 में से \2 दिन गिने गए: \4 × ₹\5 = ₹\6।'),
         (r'^Joined (.+?)\. Paid for (\S+) attended day\(s\) from the joining date at (\S+)/day\.$',
          r'\1 को भर्ती। भर्ती की तारीख़ से \2 दिन की हाज़िरी पर ₹\3 प्रतिदिन के हिसाब से भुगतान।'),
         (r'^Joined (.+?), so (\d+) of (\d+) day\(s\) are eligible: (\d+) x (\S+) = (\S+)\.$',
@@ -1975,6 +1989,15 @@ FLASH_MESSAGES = {
         'Please try it once more.':
             'ऐप बहुत देर बंद रहा, इसलिए वो सेव नहीं हुआ। एक बार फिर कोशिश करें।',
         'Please log in to access this page.': 'पहले लॉगिन करें।',
+        'Enter a valid date for when the account starts.':
+            'हिसाब शुरू होने की सही तारीख़ भरें।',
+        'The account cannot start on a day that has not come yet.':
+            'हिसाब आने वाले दिन से शुरू नहीं हो सकता।',
+        'Enter the old balance as a number.': 'पुराना बाक़ी सिर्फ़ अंकों में भरें।',
+        'Enter the day the old balance is up to. Without it the app counts from the joining date and that money is counted twice.':
+            'पुराना बाक़ी किस दिन तक का है, वह तारीख़ भरें। वरना ऐप भर्ती के दिन से गिनेगा और वही पैसा दो बार जुड़ जाएगा।',
+        'This day is before the account starts, so it adds no pay.':
+            'यह दिन हिसाब शुरू होने से पहले का है, इसलिए इसका पैसा नहीं जुड़ेगा।',
         # The answer to a first save was lost and the person pressed again.
         'This was already saved. It was not recorded twice.':
             'यह पहले ही सेव हो चुका है। दो बार दर्ज नहीं हुआ।',
@@ -2435,6 +2458,10 @@ _FLASH_PATTERNS_SOURCE = {
          r'everyone else recalculates on sight\.$',
          r'\2 का भुगतान \1 मज़दूर को हो चुका है। उनके आँकड़े वैसे ही रहेंगे; '
          r'बाक़ी सबका हिसाब अपने आप ताज़ा होता रहता है।'),
+        (r'^The account of (.+?) starts on (.+?)\. Money from before that day '
+         r'belongs in the old balance\.$',
+         r'\1 का हिसाब \2 से शुरू है। उससे पहले का पैसा पुराने बाक़ी में जोड़ें।'),
+        (r'^(.+?): (\S+) owed as of today\.$', r'\1: आज तक बाक़ी \2।'),
         (r'^(.+?) had not joined on this date\.$',
          r'\1 इस तारीख़ को भर्ती नहीं हुए थे।'),
         (r'^Attendance is locked for (.+?) on this closure day\.$',

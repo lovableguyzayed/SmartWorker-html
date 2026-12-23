@@ -39,6 +39,15 @@ Where a payment lands
 Only money handed over is allocated. What a month *earned* is fixed by the
 attendance in it and never moves.
 
+Where the account starts
+------------------------
+From the joining date, owing nothing, unless the employer said otherwise. A
+business that starts using this app already owes its men something, or has lent
+them something, and nobody is going to type in four years of attendance to
+arrive at the figure. So a worker may carry `account_from`, the day counting
+starts, and `opening_balance`, what was owed on that day. Work and payments
+from before it are inside that one figure and are not counted again.
+
 A month whose closing balance reaches zero is settled, and the statement
 says so from the figures rather than from a status column — a badge that
 can disagree with the numbers printed beside it is worse than no badge.
@@ -75,9 +84,10 @@ def months_between(start, end):
             y, mth = y + 1, 1
 
 
-def _empty():
+def _empty(worker=None):
+    owed = round(float(getattr(worker, 'opening_balance', None) or 0), 2)
     return {'rows': [], 'earned': 0.0, 'drawn': 0.0, 'settled': 0.0,
-            'outstanding': 0.0, 'allocation': 'month',
+            'opening': owed, 'outstanding': owed, 'allocation': 'month',
             'oldest_open': None, 'open_months': 0}
 
 
@@ -98,10 +108,12 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     # IST, not the server's clock: a server on UTC is still on yesterday
     # until 5:30 in the morning here.
     upto = upto or today_ist()
-    if worker.join_date > upto:
-        return dict(_empty(), allocation=allocation)
+    starts = worker.pay_start
+    owed_before = round(float(worker.opening_balance or 0), 2)
+    if starts > upto:
+        return dict(_empty(worker), allocation=allocation)
 
-    first, _ = _month_range(worker.join_date.year, worker.join_date.month)
+    first, _ = _month_range(starts.year, starts.month)
     _, span_end = _month_range(upto.year, upto.month)
 
     records = AttendanceRecord.query.filter(
@@ -118,7 +130,10 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     # gross, and counting it here as well would pay it twice.
     txns = WorkerTransaction.query.filter(
         WorkerTransaction.worker_id == worker.id,
-        WorkerTransaction.date >= first,
+        # An advance given before joining counts against the first month, as
+        # it always has. One from before the account starts does not: it is
+        # already inside the opening balance.
+        WorkerTransaction.date >= max(first, worker.account_from or first),
         WorkerTransaction.date <= span_end,
         WorkerTransaction.status != 'cancelled',
     ).order_by(WorkerTransaction.date, WorkerTransaction.id).all()
@@ -131,7 +146,7 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
 
     # Pass one: what each month was worth. Fixed by its attendance, so it is
     # settled before any money is allocated against it.
-    span = list(months_between(worker.join_date, upto))
+    span = list(months_between(starts, upto))
     earned = {}
     for year, month in span:
         # Net of what comes off the wage, not the gross. The deductions were
@@ -158,10 +173,11 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     from_payroll = {k: p.settled_amount for k, p in payroll.items()
                     if k in earned}
 
-    applied = _allocate(span, earned, from_payroll, payments, allocation)
+    applied = _allocate(span, earned, from_payroll, payments, allocation,
+                        owed_before)
 
     rows = []
-    balance = 0.0
+    balance = owed_before
     earned_total = drawn_total = settled_total = 0.0
     for key in span:
         year, month = key
@@ -198,6 +214,7 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     open_rows = [r for r in rows if r['closing'] > EPSILON]
     return {
         'rows': rows,
+        'opening': owed_before,
         'earned': round(earned_total, 2),
         'drawn': round(drawn_total, 2),
         'settled': round(settled_total, 2),
@@ -209,7 +226,7 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     }
 
 
-def _allocate(span, earned, from_payroll, payments, allocation):
+def _allocate(span, earned, from_payroll, payments, allocation, owed_before=0.0):
     """Decide which month each payment lands on.
 
     Returns {month_key: {'drawn': x, 'settled': y, 'draws': [...]}} where a
@@ -265,6 +282,9 @@ def _allocate(span, earned, from_payroll, payments, allocation):
     # to the earliest month that still owes something.
     remaining = {k: round(earned[k] - from_payroll.get(k, 0.0), 2)
                  for k in span}
+    # What was owed before the account started is the oldest debt there is. It
+    # has no month of its own, so it is cleared with the first one.
+    remaining[span[0]] = round(remaining[span[0]] + owed_before, 2)
 
     for t in payments:
         left = float(t.amount or 0)

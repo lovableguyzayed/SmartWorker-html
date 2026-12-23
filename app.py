@@ -412,6 +412,10 @@ SCHEMA_PATCHES = {
         ('upi_id', "VARCHAR(100)"),
         ('aadhaar_number', "VARCHAR(12)"),
         ('pan_number', "VARCHAR(10)"),
+        # Where a worker's account starts, and with how much. Empty on every
+        # worker already here, whose figures therefore do not move.
+        ('account_from', "DATE"),
+        ('opening_balance', "FLOAT"),
     ],
     'attendance_records': [
         ('late_minutes', "INTEGER DEFAULT 0"),

@@ -429,6 +429,15 @@ class Worker(db.Model):
     employee_type = db.Column(db.String(30), nullable=False)  # Daily Wage, Full Time, etc.
     join_date = db.Column(db.Date, nullable=False)
 
+    #: The day this app starts counting his money, and what was already owed
+    #: on that day: more than nothing if the employer owed him, less if he had
+    #: taken more than he had earned. Both empty means "from the joining date,
+    #: owing nothing", which is how every account worked before these existed.
+    #: Without them, a man who joined years before the app did was shown years
+    #: of wages as unpaid on the day he was added.
+    account_from = db.Column(db.Date, nullable=True)
+    opening_balance = db.Column(db.Float, nullable=True)
+
     # Payment settings
     pay_type = db.Column(db.String(20), nullable=False)  # daily, monthly, hourly, project
     daily_rate = db.Column(db.Float, nullable=True)
@@ -509,6 +518,13 @@ class Worker(db.Model):
         'hourly': 'hourly_rate',
         'project': 'project_rate',
     }
+
+    @property
+    def pay_start(self):
+        """The first day whose work this app pays for."""
+        if self.account_from and self.join_date:
+            return max(self.account_from, self.join_date)
+        return self.join_date
 
     @property
     def masked_aadhaar(self):

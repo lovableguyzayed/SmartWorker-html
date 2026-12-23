@@ -343,7 +343,11 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     round_total = policy['rounding_stage'] == 'total'
     calc_rate = exact_rate if round_total else rounded_rate
 
-    join_date = getattr(worker, 'join_date', None)
+    # Where paying starts: the joining date, or the later day the employer
+    # chose to start this worker's account from (models.Worker.pay_start).
+    hired = getattr(worker, 'join_date', None)
+    join_date = getattr(worker, 'pay_start', None) or hired
+    from_account = bool(join_date and hired and join_date > hired)
     win_start, win_end, eligible_days = eligible_window(join_date, period_start, period_end)
     joined_midway = bool(join_date and period_start < join_date <= period_end)
 
@@ -384,7 +388,9 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         gross = Decimal('0')
         deduction_days = Decimal('0')
         explanation.append(
-            'Joining date %s falls after this period, so no salary is payable.'
+            ('The account starts on %s, after this period, so no salary is payable.'
+             if from_account else
+             'Joining date %s falls after this period, so no salary is payable.')
             % (join_date.strftime('%d %b %Y') if join_date else '-')
         )
     elif policy['joining_mode'] == 'attendance' and joined_midway:
@@ -392,8 +398,10 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         payable_days = _dec(counts['payable_present'])
         gross = calc_rate * payable_days
         explanation.append(
-            'Joined %s. Paid for %g attended day(s) from the joining date at '
-            '%s/day.' % (join_date.strftime('%d %b %Y'), float(payable_days),
+            ('The account starts on %s. Paid for %g attended day(s) from then at '
+             '%s/day.' if from_account else
+             'Joined %s. Paid for %g attended day(s) from the joining date at '
+             '%s/day.') % (join_date.strftime('%d %b %Y'), float(payable_days),
                          _rupees(calc_rate))
         )
         # Absences are already excluded by only paying attended days; charging
@@ -403,7 +411,9 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         # Method B: pro-rate the month by eligible calendar days, then deduct.
         gross = calc_rate * Decimal(eligible_days)
         explanation.append(
-            'Joined %s, so %d of %d day(s) are eligible: %d x %s = %s.'
+            ('The account starts on %s, so %d of %d day(s) are counted: %d x %s = %s.'
+             if from_account else
+             'Joined %s, so %d of %d day(s) are eligible: %d x %s = %s.')
             % (join_date.strftime('%d %b %Y'), eligible_days, total_calendar_days,
                eligible_days, _rupees(calc_rate),
                _rupees(calc_rate * Decimal(eligible_days)))

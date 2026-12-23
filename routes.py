@@ -732,13 +732,34 @@ def get_period_transactions(worker, period_start, period_end):
     if has_app_context():
         bucket = getattr(g, '_txn_period_cache', {}).get((period_start, period_end))
         if bucket is not None and worker.id in bucket:
-            return bucket[worker.id]
-    return WorkerTransaction.query.filter(
+            return _since_account_start(worker, bucket[worker.id])
+    return _since_account_start(worker, WorkerTransaction.query.filter(
         WorkerTransaction.worker_id == worker.id,
         WorkerTransaction.status == 'active',
         WorkerTransaction.date >= period_start,
         WorkerTransaction.date <= period_end,
-    ).order_by(WorkerTransaction.date).all()
+    ).order_by(WorkerTransaction.date).all())
+
+
+def _since_account_start(worker, transactions):
+    """Leave out money from before the account starts: the opening balance
+    already contains it, and ledger.build leaves it out too."""
+    if not worker or not worker.account_from:
+        return transactions
+    return [t for t in transactions if t.date >= worker.account_from]
+
+
+def before_account_start(worker, on_date):
+    """Why money dated on this day cannot be recorded, or None.
+
+    It would be on the Transactions screen and in nobody's account, the way a
+    payment dated next year was.
+    """
+    if not worker.account_from or on_date >= worker.account_from:
+        return None
+    return (f'The account of {worker.full_name} starts on '
+            f'{worker.account_from.strftime("%d %B %Y")}. Money from before '
+            f'that day belongs in the old balance.')
 
 def calculate_delay_penalty(worker, period_start, period_end):
     """Per-day project delay penalty for project-based workers. Only overdue
@@ -1822,7 +1843,7 @@ def _prefetch_dues_months(workers, upto):
     """
     if not workers:
         return
-    starts = [w.join_date for w in workers if w.join_date]
+    starts = [w.pay_start for w in workers if w.join_date]
     if not starts:
         return
     worker_ids = [w.id for w in workers]
@@ -1989,6 +2010,7 @@ def _company_dues(upto=None, allocation=None):
             'full_name': worker.full_name,
             'department': worker.department or '',
             'phone': worker.phone or '',
+            'opening': statement['opening'],
             'earned': statement['earned'],
             'drawn': statement['drawn'],
             'settled': statement['settled'],
@@ -2018,6 +2040,7 @@ def _company_dues(upto=None, allocation=None):
         'rows': rows,
         'owed': owed,
         'total_outstanding': round(sum(r['outstanding'] for r in rows), 2),
+        'total_opening': round(sum(r['opening'] for r in rows), 2),
         'total_earned': round(sum(r['earned'] for r in rows), 2),
         'total_drawn': round(sum(r['drawn'] for r in rows), 2),
         'total_settled': round(sum(r['settled'] for r in rows), 2),
@@ -2044,6 +2067,7 @@ DUES_COLUMNS = [
     ('Full Name', 'full_name', None, 26),
     ('Department', 'department', None, 16),
     ('Phone', 'phone', None, 14),
+    ('Old Balance', 'opening', 'money', 14),
     ('Earned', 'earned', 'money', 14),
     ('Advances Taken', 'drawn', 'money', 15),
     ('Wages Paid', 'settled', 'money', 14),
@@ -2067,6 +2091,7 @@ def dues_export_xlsx():
                                                else 'Missing')))
     totals = {
         'full_name': 'TOTAL — %d worker(s)' % summary['worker_count'],
+        'opening': summary['total_opening'],
         'earned': summary['total_earned'],
         'drawn': summary['total_drawn'],
         'settled': summary['total_settled'],
@@ -2323,8 +2348,8 @@ def count_unmarked_days(worker, records, period_start, period_end):
         was possible on it.
     """
     start = period_start
-    if worker.join_date and worker.join_date > start:
-        start = worker.join_date
+    if worker.pay_start and worker.pay_start > start:
+        start = worker.pay_start
     end = min(period_end, today_ist())
     if end < start:
         return 0
@@ -2449,7 +2474,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     # clamping here as well would charge him for it twice.
     if worker is not None and getattr(worker, 'join_date', None):
         attendance_records = [r for r in (attendance_records or [])
-                              if not r.date or r.date >= worker.join_date]
+                              if not r.date or r.date >= worker.pay_start]
 
     # Derive the payroll month when the caller doesn't pass it explicitly.
     if period_start is None or period_end is None:
@@ -2603,7 +2628,9 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         base_pay = (worked_minutes / 60.0) * float(worker.hourly_rate or 0)
         policy_notes.append('Hourly wage is based on check-in/check-out duration.')
     elif worker.pay_type == 'project':
-        base_pay = float(worker.project_rate or 0)
+        # Nothing for a month that was over before the account started.
+        if not worker.account_from or worker.pay_start <= period_end:
+            base_pay = float(worker.project_rate or 0)
         policy_notes.append('Project rate is fixed for the period.')
 
     if worker.late_policy_enabled and worker.late_deduction_per_day is not None:
@@ -2972,6 +2999,10 @@ def add_worker():
             flash('Enter a valid joining date.', 'error')
             return redirect(request.url)
         worker.join_date = join_date
+        account_error = read_account_start(worker, request.form)
+        if account_error:
+            flash(account_error, 'error')
+            return redirect(request.url)
         worker.pay_type = request.form.get('pay_type') or 'daily'
         
         # Reset policy fields before applying selected pay-type policy.
@@ -3091,6 +3122,7 @@ def add_worker():
         db.session.commit()
         
         flash(f'Worker {worker.full_name} added successfully with ID: {worker_id}', 'success')
+        say_account_balance(worker)
         # A worker with no rate is accepted on purpose (the rate may not be
         # agreed yet) but they would earn nothing, so say so rather than
         # letting it pass in silence.
@@ -3101,9 +3133,54 @@ def add_worker():
 
         return redirect(url_for('workers'))
     
-    return render_template('edit_worker.html', worker=None)
+    # Counting from the first of this month suits a business that pays by the
+    # month. Whoever wants another day, or the joining date, changes it.
+    return render_template('edit_worker.html', worker=None,
+                           first_of_month=today_ist().replace(day=1))
+
+def read_account_start(worker, form):
+    """Take the account's starting day and old balance off the form.
+
+    Returns the reason it cannot, or None. A form drawn before these fields
+    existed does not send them, and must not wipe them.
+    """
+    if 'account_from' not in form:
+        return None
+    raw_date = (form.get('account_from') or '').strip()
+    raw_amount = (form.get('opening_amount') or '').strip()
+    starts = parse_date_or(raw_date)
+    if raw_date and not starts:
+        return 'Enter a valid date for when the account starts.'
+    if starts and starts > today_ist():
+        return 'The account cannot start on a day that has not come yet.'
+    try:
+        amount = float(raw_amount or 0)
+    except ValueError:
+        return 'Enter the old balance as a number.'
+    # The comparison is written so that "nan" fails it as well.
+    if not 0 <= amount <= MAX_PAY_RATE:
+        return 'Enter the old balance as a number.'
+    if amount and not starts:
+        return ('Enter the day the old balance is up to. Without it the app '
+                'counts from the joining date and that money is counted twice.')
+    if form.get('opening_side') == 'worker_owes':
+        amount = -amount
+    worker.account_from = starts
+    worker.opening_balance = round(amount, 2) or None
+    return None
+
+
+def say_account_balance(worker):
+    """After the start of an account is set, what it now comes to. The figure
+    is the check: a wrong date shows here as a sum nobody owes."""
+    if worker.account_from or worker.opening_balance:
+        owed = worker_ledger(worker)['outstanding']
+        flash(f'{worker.full_name}: {money.money(owed)} owed as of today.', 'info')
+
 
 WORKER_TRACKED_FIELDS = (
+    ('account_from', 'Account Starts'),
+    ('opening_balance', 'Old Balance'),
     ('position', 'Designation'),
     ('department', 'Department'),
     ('employee_type', 'Worker Category'),
@@ -3169,6 +3246,10 @@ def edit_worker(worker_id):
             flash('Enter a valid joining date.', 'error')
             return redirect(request.url)
         worker.join_date = join_date
+        account_error = read_account_start(worker, request.form)
+        if account_error:
+            flash(account_error, 'error')
+            return redirect(request.url)
         worker.pay_type = request.form.get('pay_type') or 'daily'
         
         # Reset policy fields before applying selected pay-type policy.
@@ -3286,6 +3367,9 @@ def edit_worker(worker_id):
             flash(payment_error, 'error')
         db.session.commit()
         flash(f'Worker {worker.full_name} updated successfully', 'success')
+        if (before_values['account_from'], before_values['opening_balance']) != (
+                worker.account_from, worker.opening_balance):
+            say_account_balance(worker)
         # A worker with no rate is accepted on purpose (the rate may not be
         # agreed yet) but they would earn nothing, so say so rather than
         # letting it pass in silence.
@@ -4079,6 +4163,9 @@ def mark_attendance():
         db.session.commit()
         if feedback_message:
             flash(feedback_message, feedback_category)
+        if worker.account_from and attendance_date < worker.account_from:
+            flash('This day is before the account starts, so it adds no pay.',
+                  'warning')
 
     return redirect(redirect_target)
 
@@ -4119,6 +4206,7 @@ def _build_payroll_rows(month, year):
     # The month's attendance and any saved payroll rows, fetched once for the
     # whole roster instead of twice per worker.
     worker_ids = [w.id for w in workers]
+    by_id = {w.id: w for w in workers}
     records_by_worker = {w.id: [] for w in workers}
     saved_by_worker = {}
     wage_paid_by_worker = {}
@@ -4149,6 +4237,8 @@ def _build_payroll_rows(month, year):
             WorkerTransaction.date >= start_date,
             WorkerTransaction.date <= end_date,
         ).all():
+            if not _since_account_start(by_id.get(txn.worker_id), [txn]):
+                continue
             wage_paid_by_worker[txn.worker_id] = round(
                 wage_paid_by_worker.get(txn.worker_id, 0.0)
                 + float(txn.amount or 0), 2)
@@ -4588,6 +4678,7 @@ def wage_paid_by_transactions(worker_id, month, year):
         db.extract('month', WorkerTransaction.date) == month,
         db.extract('year', WorkerTransaction.date) == year,
     ).all()
+    rows = _since_account_start(Worker.query.filter_by(id=worker_id).first(), rows)
     return round(sum(float(r.amount or 0) for r in rows), 2)
 
 
@@ -5103,6 +5194,10 @@ def supervisor_transaction():
         return redirect(back)
 
     worker = tenant_get_or_404(Worker, worker_id)
+    too_early = before_account_start(worker, on_date)
+    if too_early:
+        flash(too_early, 'error')
+        return redirect(back)
     label = TRANSACTION_TYPE_LABELS[txn_type]
     db.session.add(WorkerTransaction(
         worker_id=worker.id, txn_type=txn_type, amount=amount, date=on_date,
@@ -6104,6 +6199,11 @@ def transactions_save():
               'actually changed hands.', 'error')
         return redirect(redirect_to)
 
+    too_early = before_account_start(worker, txn_date)
+    if too_early:
+        flash(too_early, 'error')
+        return redirect(redirect_to)
+
     mode, reference, mode_errors = _payment_mode_and_reference(request.form)
     for problem in mode_errors:
         flash(problem, 'error')
@@ -6368,6 +6468,10 @@ def worker_modify(worker_id):
         amount = parse_float(request.form.get('amount'), 0.0)
         if amount <= 0:
             flash('Please enter the payment amount.', 'error')
+            return redirect(url_for('worker_profile', worker_id=worker.id))
+        too_early = before_account_start(worker, effective_date)
+        if too_early:
+            flash(too_early, 'error')
             return redirect(url_for('worker_profile', worker_id=worker.id))
         db.session.add(WorkerTransaction(
             worker_id=worker.id, txn_type=mod_type, amount=amount,
@@ -7229,6 +7333,12 @@ def api_attendance_transaction():
                                               'it actually changed hands.'}],
                         'day': _day_payload(on_date)}), 200
 
+    too_early = before_account_start(worker, on_date)
+    if too_early:
+        return jsonify({'success': False,
+                        'messages': [{'category': 'error', 'text': too_early}],
+                        'day': _day_payload(on_date)}), 200
+
     txn = WorkerTransaction(
         worker_id=worker.id, txn_type=txn_type, amount=amount, date=on_date,
         description=request.form.get('description', '').strip() or None,
@@ -7442,6 +7552,9 @@ def api_worker_transaction():
     on_date = parse_date_or(request.form.get('date')) or today_ist()
     if on_date > today_ist():
         messages.append({'category': 'error', 'text': 'That date is in the future.'})
+    too_early = before_account_start(worker, on_date)
+    if too_early:
+        messages.append({'category': 'error', 'text': too_early})
 
     mode, reference, mode_errors = _payment_mode_and_reference(request.form)
     messages.extend({'category': 'error', 'text': p} for p in mode_errors)
@@ -7723,7 +7836,7 @@ def worker_report(worker_id):
         m_start = date(anchor_year, anchor_month, 1)
         _, m_days = _cal.monthrange(anchor_year, anchor_month)
         m_end = date(anchor_year, anchor_month, m_days)
-        if m_end < worker.join_date:
+        if m_end < worker.pay_start:
             continue
         records = AttendanceRecord.query.filter(
             AttendanceRecord.worker_id == worker.id,
