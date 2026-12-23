@@ -703,6 +703,17 @@ with app.app_context():
     # Wire automatic per-account data isolation (SELECT filter + INSERT stamp).
     tenancy.register(db)
 
+    # Numbers of entries already saved (see models.SentOnce). A phone sends
+    # again within hours, days at the outside; after ninety they are only size.
+    try:
+        models.SentOnce.query.filter(
+            models.SentOnce.created_at < now_ist() - timedelta(days=90)
+        ).delete(synchronize_session=False)
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        logging.warning('Could not clear old entry numbers: %s', e)
+
     # Move any images still on the local filesystem into Supabase Storage
     # (no-op unless SUPABASE_URL + SUPABASE_SERVICE_KEY are configured).
     import storage as _storage

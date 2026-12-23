@@ -11,9 +11,11 @@ import secrets
 import calendar as _cal
 from datetime import datetime, date, timedelta
 from functools import wraps
+from urllib.parse import urlparse
 from flask import render_template, request, redirect, url_for, flash, session, jsonify, make_response, g, get_flashed_messages, has_app_context, abort
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, joinedload
 from werkzeug.utils import secure_filename
 from PIL import Image as PILImage, ImageOps as PILImageOps
@@ -39,6 +41,7 @@ from models import (
     SalaryPolicy, SalaryPolicyAudit, StatutoryDeduction, MinimumWage,
     TRANSACTION_EARNING_TYPES, TRANSACTION_DEDUCTION_TYPES,
     TRANSACTION_SETTLEMENT_TYPES, PAYMENT_MODES, payment_state_for,
+    SentOnce,
 )
 
 # Initialize Flask-Login
@@ -1012,6 +1015,53 @@ def _confine_worker_logins():
     if endpoint in SUPERVISOR_ENDPOINTS and current_user.can_mark_attendance:
         return None
     return redirect(url_for('worker_home'))
+
+
+#: The number a phone gives an entry, the same on every attempt to send it.
+#: static/js/offline-sync.js adds it.
+ONCE_HEADER = 'X-Once'
+
+
+@app.before_request
+def _write_only_once():
+    """Refuse to write the same entry a second time.
+
+    The number goes into the session here and is committed by the view, along
+    with whatever the view writes. So a refused or failed request leaves no
+    number behind and can be sent again, and a saved one cannot. Two copies
+    arriving together are settled by the unique constraint: the database makes
+    the second wait for the first and then turns it away.
+    """
+    if request.method != 'POST' or not current_user.is_authenticated:
+        return None
+    ref = request.headers.get(ONCE_HEADER, '')
+    account = current_user.account_id
+    if not account or not re.fullmatch(r'[A-Za-z0-9-]{8,64}', ref):
+        return None
+    if SentOnce.query.filter_by(account_id=account, ref=ref).first() is None:
+        db.session.add(SentOnce(account_id=account, ref=ref,
+                                path=request.path[:200]))
+        try:
+            db.session.flush()
+            return None
+        except IntegrityError:
+            db.session.rollback()
+
+    app.logger.info('Already saved, not written again: %s', request.path)
+    if _wants_json() or 'text/html' not in request.headers.get('Accept', ''):
+        answer = {'success': True, 'duplicate': True, 'messages': [
+            {'category': 'info',
+             'text': 'This was already saved. It was not recorded twice.'}]}
+        on_date = parse_iso_date(request.form.get('date'))
+        if request.endpoint == 'api_attendance_transaction' and on_date \
+                and current_user.is_admin:
+            answer['day'] = _day_payload(on_date)
+        return jsonify(answer)
+    flash('This was already saved. It was not recorded twice.', 'info')
+    back = urlparse(request.referrer or '')
+    return redirect(safe_redirect_target(
+        request.form.get('redirect_to') or back.path, home_for(current_user)),
+        code=303)
 
 
 def worker_login_required(view):
@@ -8192,7 +8242,7 @@ def _translate_json_messages(response):
     wording, and covers any message added later.
 
     Messages a screen raises *itself*, without asking the server — 'No
-    connection — the payment was not recorded.' — cannot come through here;
+    connection — attendance was not saved.' — cannot come through here;
     the template hands those to the script already translated. See
     docs/language.md.
     """

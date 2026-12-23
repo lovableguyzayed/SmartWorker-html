@@ -407,7 +407,7 @@ try:
     page = hi_op.open(B + '/scan').read().decode()
     for s in ['Amount must be greater than zero.',
               'Could not record the payment. Please try again.',
-              'No connection — the payment was not recorded.',
+              'No answer from the server. Press the button again — it will not be recorded twice.',
               'Attendance updated.',
               'Could not update attendance.',
               'No connection — attendance was not saved.',

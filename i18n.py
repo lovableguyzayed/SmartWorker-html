@@ -1052,8 +1052,8 @@ TRANSLATIONS = {
         'Paid on their account': 'उनके खाते पर चुकाया गया',
         'Could not record the payment. Please try again.':
             'रक़म दर्ज नहीं हो सकी। दोबारा कोशिश करें।',
-        'No connection — the payment was not recorded.':
-            'कनेक्शन नहीं है — रक़म दर्ज नहीं हुई।',
+        'No answer from the server. Press the button again — it will not be recorded twice.':
+            'सर्वर से जवाब नहीं आया। बटन दोबारा दबाएँ — रक़म दो बार दर्ज नहीं होगी।',
 
         # --- closure days ---------------------------------------------------
         'Closure Days': 'छुट्टी के दिन',
@@ -1952,6 +1952,9 @@ FLASH_MESSAGES = {
         'The app was asleep too long and that did not save. '
         'Please try it once more.':
             'ऐप बहुत देर बंद रहा, इसलिए वो सेव नहीं हुआ। एक बार फिर कोशिश करें।',
+        # The answer to a first save was lost and the person pressed again.
+        'This was already saved. It was not recorded twice.':
+            'यह पहले ही सेव हो चुका है। दो बार दर्ज नहीं हुआ।',
         'The app was asleep too long. Please try that once more.':
             'ऐप बहुत देर बंद रहा। एक बार फिर कोशिश करें।',
         'That screen does not exist.': 'ऐसा कोई स्क्रीन नहीं है।',

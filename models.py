@@ -376,6 +376,27 @@ class WorkerTransaction(db.Model):
     def is_acknowledged(self):
         return self.acknowledged_at is not None
 
+class SentOnce(db.Model):
+    """The numbers of entries already written, so none is written twice.
+
+    A phone that loses the signal after the server has saved a payment never
+    hears that it was saved, and sends it again. Each entry therefore carries
+    a number the phone made up for it, the same on every attempt. The row here
+    is written in the same transaction as the entry itself: both exist or
+    neither does. See _write_only_once() in routes.py.
+    """
+    __tablename__ = 'sent_once'
+    __table_args__ = (
+        db.UniqueConstraint('account_id', 'ref', name='uq_sent_once_account_ref'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    # Not foreign keys: these rows must never stand in the way of anything.
+    account_id = db.Column(db.Integer, nullable=False)
+    ref = db.Column(db.String(64), nullable=False)
+    path = db.Column(db.String(200), nullable=True)
+    created_at = db.Column(db.DateTime, default=now_ist, index=True)
+
 class Notification(db.Model):
     __tablename__ = 'notifications'
 

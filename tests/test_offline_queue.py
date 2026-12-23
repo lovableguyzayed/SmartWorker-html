@@ -253,6 +253,12 @@ try:
             if count(NOTE_MORNING):
                 break
             pg.wait_for_timeout(250)
+        # The row is written before the phone hears that it was, so wait for
+        # the queue as well. It also means a second copy has had its chance.
+        for _ in range(40):
+            if pg.evaluate(QUEUE_LEN) == 0:
+                break
+            pg.wait_for_timeout(250)
         check('opening the app again sent it', count(NOTE_MORNING), 1)
         check('exactly once', count(NOTE_MORNING), 1)
         check('and the queue is empty', pg.evaluate(QUEUE_LEN), 0)

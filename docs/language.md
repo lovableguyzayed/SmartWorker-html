@@ -103,12 +103,12 @@ with — running each through the same translator, so the English in `routes.py`
 stays the one canonical wording and a message added later is covered without
 touching the endpoint.
 
-**Messages raised in JavaScript.** `'No connection — the payment was not
-recorded.'` never reaches the server at all; it is raised by the browser when
+**Messages raised in JavaScript.** `'No connection — attendance was not
+saved.'` never reaches the server at all; it is raised by the browser when
 the request fails. Those strings are handed to the script already translated:
 
 ```jinja
-toast({{ _('No connection — the payment was not recorded.')|tojson }}, 'error');
+toast({{ _('No answer from the server. Press the button again — it will not be recorded twice.')|tojson }}, 'error');
 ```
 
 `|tojson` and not plain interpolation, because a Hindi sentence containing an

@@ -16,11 +16,29 @@ function openSyncDB() {
   });
 }
 
-async function queueRequest(url, method, body, description) {
+/* A number for every entry, the same on every attempt to send it.
+ *
+ * The server can save a payment and the answer still be lost: the signal goes,
+ * or the app is closed or reopened in that moment. The phone cannot tell that
+ * from "it never arrived", so it sends again — and the payment was recorded
+ * twice, on about one reopening in three when measured. The server keeps the
+ * number next to the entry and turns a second copy away (_write_only_once in
+ * routes.py). */
+const ONCE_HEADER = 'X-Once';
+
+function newRef() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function queueRequest(url, method, body, description, ref) {
   const db = await openSyncDB();
   return new Promise((resolve) => {
     const tx = db.transaction(SW_STORE, 'readwrite');
-    tx.objectStore(SW_STORE).add({ url, method, body, description, timestamp: Date.now() });
+    tx.objectStore(SW_STORE).add({
+      url, method, body, description, timestamp: Date.now(), ref: ref || newRef()
+    });
     tx.oncomplete = resolve;
   });
 }
@@ -129,7 +147,12 @@ async function drainQueue() {
       const body = withCurrentCsrf(item.body);
       const res = await fetch(item.url, {
         method: item.method,
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          // Entries queued before they carried a number get one made of what
+          // was stored with them, so it is still the same on every attempt.
+          [ONCE_HEADER]: item.ref || `old-${item.timestamp}-${item.id}`
+        },
         body: body,
         credentials: 'same-origin'
       });
@@ -243,6 +266,57 @@ async function bodyToString(body) {
   return String(body);
 }
 
+/* Entries sent with a signal whose answer never came.
+ *
+ * The person sees nothing happen and presses Save again. That second press is
+ * the same entry, so it has to carry the same number. An entry stops being
+ * "unanswered" once the whole answer has been read, and a later payment that
+ * happens to look the same is then a new one. Ten minutes at most: after that
+ * the same amount to the same man is more likely meant than repeated. */
+const unanswered = new Map();
+const RETRY_WINDOW_MS = 10 * 60 * 1000;
+
+function entryKey(path, body) {
+  const pairs = body instanceof FormData || body instanceof URLSearchParams
+    ? [...body.entries()] : [...new URLSearchParams(body || '').entries()];
+  return path + '?' + JSON.stringify(pairs
+    .filter(([name]) => name !== 'csrf_token')
+    .map(([name, v]) => [name, v instanceof File ? [v.name, v.size, v.lastModified] : v]));
+}
+
+function refForEntry(key) {
+  const before = unanswered.get(key);
+  if (before && Date.now() - before.at < RETRY_WINDOW_MS) return before.ref;
+  const ref = newRef();
+  unanswered.set(key, { ref, at: Date.now() });
+  return ref;
+}
+
+/* Which writes carry a number while there is a signal: every form the app
+ * sends as a screen change, and the two screens that record money as JSON. */
+const SENDS_MONEY = ['/api/worker_transaction', '/api/attendance/transaction'];
+
+function sendsOnce(path, headers) {
+  return !headers.has(ONCE_HEADER)
+    && (SENDS_MONEY.includes(path) || (headers.get('Accept') || '').includes('text/html'));
+}
+
+async function fetchOnce(nativeFetch, url, path, init, headers) {
+  const key = entryKey(path, init.body);
+  const ref = refForEntry(key);
+  headers.set(ONCE_HEADER, ref);
+  const res = await nativeFetch(url, Object.assign({}, init, { headers }));
+  // A 5xx is often the host answering for a server that did not, which says
+  // nothing about whether the entry was saved.
+  if (res.status < 500) {
+    res.clone().arrayBuffer().then(() => {
+      const now = unanswered.get(key);
+      if (now && now.ref === ref) unanswered.delete(key);
+    }, () => {});
+  }
+  return res;
+}
+
 function interceptOfflineFetch() {
   const nativeFetch = window.fetch.bind(window);
   window.fetch = async function (input, init) {
@@ -250,13 +324,24 @@ function interceptOfflineFetch() {
     const method = (init && init.method) || (input && input.method) || 'GET';
 
     if (navigator.onLine || !isQueueable(url, method)) {
+      if (method.toUpperCase() === 'POST' && typeof input === 'string') {
+        const target = new URL(url, window.location.href);
+        const headers = new Headers(init.headers || {});
+        if (target.origin === window.location.origin
+            && sendsOnce(target.pathname, headers)) {
+          return fetchOnce(nativeFetch, url, target.pathname, init, headers);
+        }
+      }
       return nativeFetch(input, init);
     }
 
     const body = await bodyToString(init && init.body);
     const path = new URL(url, window.location.origin).pathname;
     const saved = queuedDescription(path);
-    await queueRequest(path, 'POST', body, saved);
+    // If it was already tried with a signal, it keeps the number it had then.
+    const key = entryKey(path, init && init.body);
+    await queueRequest(path, 'POST', body, saved, refForEntry(key));
+    unanswered.delete(key);
     await updateOfflineUI();
     showSyncToast('No internet. ' + saved +
                   ' and will upload automatically.', 'warning');

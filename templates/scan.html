@@ -948,7 +948,7 @@ async function recordPayment() {
             }
         }
     } catch (err) {
-        toast({{ _('No connection — the payment was not recorded.')|tojson }}, 'error');
+        toast({{ _('No answer from the server. Press the button again — it will not be recorded twice.')|tojson }}, 'error');
     } finally {
         btn.disabled = false;
     }
