@@ -516,6 +516,9 @@ const NativeShell = {
     // After login, warm every main screen into the SW cache so switching
     // between them is instant — even on first visit and even offline later.
     preloadMainScreens() {
+        // The service worker empties its pages when somebody signs out, so
+        // the next person to sign in needs the screens warmed again.
+        if (location.pathname === '/login') sessionStorage.removeItem('sw-preloaded');
         if (!document.querySelector('nav.app-bottom-nav')) return;
         if (sessionStorage.getItem('sw-preloaded')) return;
         sessionStorage.setItem('sw-preloaded', '1');

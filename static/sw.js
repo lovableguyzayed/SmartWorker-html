@@ -1,17 +1,30 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v44';
+const CACHE_NAME = 'smartworker-v45';
 
-// Only the app shell is pre-cached. Every /static/ URL now carries a ?v=
-// content stamp (see _stamp_static_url in app.py), so the bare paths that used
-// to be listed here are never requested by any page — pre-caching them
-// downloaded a second, unused copy of each asset and, worse, made it look as
-// though the assets were covered. They are cached at runtime instead, on the
-// first page that asks for them.
-const STATIC_ASSETS = [
-  '/login'
-];
+// Only the sign-in screen is pre-cached: it is what every miss falls back to
+// with no signal. Every /static/ URL carries a ?v= content stamp (see
+// _stamp_static_url in app.py), so listing bare paths here would only download
+// a second, unused copy of each asset. They are cached at runtime instead, by
+// the first page that asks for them.
+//
+// It is kept only if it really is the sign-in screen. Somebody already signed
+// in is sent from /login to their home screen, and storing that would put their
+// figures behind the sign-in address, for the next person to open.
+async function storeSignInScreen() {
+  const fresh = await fetch('/login', { credentials: 'same-origin' });
+  if (!fresh.ok || fresh.redirected) return;
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put('/login', fresh);
+}
+
+// ignoreVary, because the page being opened and the copy stored here were asked
+// for with different headers, and /login varies on them. Without it the copy is
+// there and is never found.
+function signInScreen() {
+  return caches.match('/login', { ignoreVary: true });
+}
 
 // After a form submit (attendance, payroll, settings…) the next page loads
 // must come from the network so the user sees their change. Outside that
@@ -20,10 +33,27 @@ const STATIC_ASSETS = [
 const MUTATION_WINDOW_MS = 15000;
 let lastMutationAt = 0;
 
+// Every address that signs somebody in or out. A cached page is keyed by its
+// URL alone: the browser does not show a service worker the Cookie header, so
+// `Vary: Cookie` never separates one person's /payroll from the next one's.
+// On a phone two people share, whoever signed in second was shown the first
+// one's workers and wages. So the pages are dropped whenever the person
+// changes. tests/test_logout_cache.py checks this list against routes.py.
+const SESSION_PATHS = [
+  '/login', '/login/verify-otp', '/register', '/register/details',
+  '/logout', '/__setup'
+];
+
+// Goes up each time the person changes. A page asked for before the change can
+// arrive after it, and must not be written back into the emptied cache.
+let sessionEpoch = 0;
+
+function changesSession(pathname) {
+  return SESSION_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
-  );
+  event.waitUntil(storeSignInScreen().catch(() => {}));
   self.skipWaiting();
 });
 
@@ -43,17 +73,44 @@ self.addEventListener('activate', (event) => {
 // dropping the page entries costs one network load per screen and nothing else
 // (static assets and photos are keyed by content and stay).
 async function purgeCachedPages() {
+  await dropPages();
+  // Offline, the copy in the old language is still there and still works.
+  await storeSignInScreen().catch(() => {});
+}
+
+// Everything that belongs to the person signed in: their pages, and the photos
+// that came with them. The app's own files and the empty sign-in screen stay.
+async function dropPages(photosToo) {
   const cache = await caches.open(CACHE_NAME);
   const keys = await cache.keys();
   await Promise.all(keys.map(async (request) => {
     const url = new URL(request.url);
-    if (url.origin !== self.location.origin) return;
-    if (url.pathname.startsWith('/static/')) return;
+    if (url.origin !== self.location.origin
+        || url.pathname.startsWith('/static/uploads/')) {
+      if (photosToo) await cache.delete(request);
+      return;
+    }
+    if (url.pathname.startsWith('/static/') || url.pathname === '/login') return;
     await cache.delete(request);
   }));
-  // /login is the offline fallback every miss falls back to, so put the shell
-  // back rather than leaving the app with nothing to show while offline.
-  await cache.addAll(STATIC_ASSETS).catch(() => {});
+}
+
+async function forgetPerson() {
+  sessionEpoch += 1;
+  await dropPages(true);
+}
+
+// Emptied before the request, so a sign-out with no signal still leaves
+// nothing behind, and again after it, for whatever the old session asked for
+// while the answer was on its way.
+async function changePerson(request) {
+  await forgetPerson();
+  const response = await fetch(request);
+  await forgetPerson();
+  // The browser follows the redirect to /login without asking this worker, so
+  // the screen to fall back to with no signal has to be fetched here.
+  if (new URL(request.url).pathname === '/logout') storeSignInScreen().catch(() => {});
+  return response;
 }
 
 self.addEventListener('message', (event) => {
@@ -62,23 +119,46 @@ self.addEventListener('message', (event) => {
   }
 });
 
-function cachePage(request, response) {
+// Writes to the cache only if the person has not changed since `epoch`. The
+// second look is for a change that lands while the cache is being written.
+async function keep(request, copy, epoch) {
+  if (epoch !== sessionEpoch) return;
+  const cache = await caches.open(CACHE_NAME);
+  if (epoch !== sessionEpoch) return;
+  await cache.put(request, copy);
+  if (epoch !== sessionEpoch) await cache.delete(request);
+}
+
+function cachePage(request, response, epoch) {
+  // A page that used to open and is now answered by the sign-in screen means
+  // the session ended without a sign-out: it expired, or the login was removed.
+  if (response && response.redirected && epoch === sessionEpoch
+      && new URL(response.url).pathname === '/login'
+      && new URL(request.url).pathname !== '/login') {
+    forgetPerson().catch(() => {});
+    return response;
+  }
   // Never cache auth redirects (e.g. /dashboard answered by /login) or errors
   if (!response || !response.ok || response.redirected) return response;
-  const clone = response.clone();
-  caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+  keep(request, response.clone(), epoch).catch(() => {});
   return response;
 }
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
+  const url = new URL(request.url);
+
   if (request.method !== 'GET') {
     lastMutationAt = Date.now();
+    if (url.origin === self.location.origin && changesSession(url.pathname)) {
+      event.respondWith(changePerson(request));
+    }
     return; // POST/PUT/DELETE go straight to the network (offline-sync.js queues them)
   }
 
-  const url = new URL(request.url);
+  // Whose page this is, decided when it is asked for, not when it arrives.
+  const epoch = sessionEpoch;
 
   // The liveness probe must never be answered from cache. update.js compares
   // the build it reports against the build the open document came from, and a
@@ -99,8 +179,7 @@ self.addEventListener('fetch', (event) => {
             // before Storage is configured), which would otherwise be served
             // as a permanently broken image even after the bucket is fixed.
             if (res && res.ok) {
-              const clone = res.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+              keep(request, res.clone(), epoch).catch(() => {});
             }
             return res;
           })
@@ -158,8 +237,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(request).then((cached) => {
         const network = fetch(request)
-          .then((res) => cachePage(request, res))
-          .catch(() => cached || caches.match('/login'));
+          .then((res) => cachePage(request, res, epoch))
+          .catch(() => cached || signInScreen());
         if (cached) {
           event.waitUntil(network.catch(() => {}));
           return cached;
@@ -173,10 +252,10 @@ self.addEventListener('fetch', (event) => {
   // Fresh-data path: network-first with cache fallback for offline
   event.respondWith(
     fetch(request)
-      .then((res) => cachePage(request, res))
+      .then((res) => cachePage(request, res, epoch))
       .catch(() =>
         caches.match(request).then((cached) =>
-          cached || caches.match('/login')
+          cached || signInScreen()
         )
       )
   );

@@ -1,4 +1,5 @@
 import os
+import time
 import secrets
 import string
 import hashlib
@@ -190,6 +191,12 @@ def _security_headers(response):
         csp = (csp.replace("script-src 'self'", "script-src 'self' " + NATIVE_SHELL_ORIGIN)
                   .replace("connect-src 'self'", "connect-src 'self' " + NATIVE_SHELL_ORIGIN))
     response.headers.setdefault('Content-Security-Policy', csp)
+    # A screen holds one person's figures, so the browser must not keep its own
+    # copy: after a sign-out, Back brought the workers up again from there. The
+    # service worker still keeps pages for speed and for no signal, and it
+    # empties itself when the person changes (see SESSION_PATHS in sw.js).
+    if response.mimetype in ('text/html', 'application/json'):
+        response.headers.setdefault('Cache-Control', 'no-store')
     # The same URL answers differently inside and outside the app.
     response.vary.add('User-Agent')
     # Nothing in the application uses a camera beyond the QR scanner, which is
@@ -322,10 +329,19 @@ _check_database_driver(_db_url)
 # beside it.
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 
+# Renewed once a day, not with every reply. The whole session is in the cookie,
+# so a reply that carries it puts the browser back to where it was when that
+# request was answered. On a slow line a page asked for before a sign-out
+# arrived after it, and signed the person straight back in.
+app.config['SESSION_REFRESH_EACH_REQUEST'] = False
+
 
 @app.before_request
 def _keep_the_session():
-    session.permanent = True
+    today = int(time.time() // 86400)
+    if session.get('_renewed') != today:
+        session.permanent = True
+        session['_renewed'] = today
 
 
 # initialize the app with the extensions
