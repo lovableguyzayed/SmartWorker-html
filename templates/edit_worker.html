@@ -385,6 +385,7 @@
                             <input type="number" name="project_rate" value="{{ (worker.project_rate if worker else '') or '' }}" step="0.01"
                                    class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                         </div>
+                        <p class="text-xs text-gray-600 mt-1">{{ _('For the whole job, counted once. What the worker has already taken of it goes in the old balance above, as already taken.') }}</p>
                         <div class="text-xs text-gray-600 mt-1">{{ _('Fixed amount for the project cycle.') }}</div>
                     </div>
                 </div>

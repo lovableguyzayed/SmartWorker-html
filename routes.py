@@ -786,6 +786,9 @@ def calculate_delay_penalty(worker, period_start, period_end):
         overdue_start = project.deadline + timedelta(days=1)
         overdue_end = project.completion_date or period_end
         charge_start = max(overdue_start, period_start, assignment_start)
+        if worker.account_from:
+            # Days late before the account starts are in the old balance.
+            charge_start = max(charge_start, worker.account_from)
         charge_end = min(overdue_end, period_end, assignment_end)
         if charge_end < charge_start:
             continue
@@ -2628,10 +2631,18 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         base_pay = (worked_minutes / 60.0) * float(worker.hourly_rate or 0)
         policy_notes.append('Hourly wage is based on check-in/check-out duration.')
     elif worker.pay_type == 'project':
-        # Nothing for a month that was over before the account started.
-        if not worker.account_from or worker.pay_start <= period_end:
+        # One price for the whole job, so it is earned once and not once a
+        # month: Rs 50,000 agreed in September used to be Rs 2,00,000 by
+        # December. It is counted in the month the worker's account starts,
+        # from where every instalment comes off it and what is left of it is
+        # his balance. Any other month is worth nothing by itself.
+        begins = getattr(worker, 'pay_start', None) or worker.join_date
+        if not begins or period_start <= begins <= period_end:
             base_pay = float(worker.project_rate or 0)
-        policy_notes.append('Project rate is fixed for the period.')
+            policy_notes.append('The contract is one amount for the whole job, counted once, in this month.')
+        else:
+            policy_notes.append('The contract is one amount for the whole job, counted once, in %s %d.'
+                                % (MONTH_NAMES[begins.month - 1], begins.year))
 
     if worker.late_policy_enabled and worker.late_deduction_per_day is not None:
         late_deduction_type = (worker.late_deduction_type or 'day').lower()

@@ -303,7 +303,7 @@ TRANSLATIONS = {
         'hrs': 'घंटे',
         'Hourly Rate': 'घंटे का रेट',
         '/ hr': '/ घंटा',
-        'Project Rate': 'प्रोजेक्ट रेट',
+        'Project Rate': 'ठेके की रक़म',
         'Base Pay': 'मूल रक़म',
         'Closure Day Bonus': 'छुट्टी के दिन का इनाम',
         'min': 'मिनट',
@@ -1006,6 +1006,8 @@ TRANSLATIONS = {
         'Count money from': 'हिसाब किस दिन से',
         'Work and advances from before this day are not counted. Empty: from the join date.':
             'इस दिन से पहले का काम और एडवांस नहीं गिना जाएगा। ख़ाली छोड़ें तो भर्ती की तारीख़ से।',
+        'For the whole job, counted once. What the worker has already taken of it goes in the old balance above, as already taken.':
+            'पूरे काम की रक़म, एक ही बार जुड़ेगी। इसमें से जो पहले दे चुके हैं, उसे ऊपर पुराने बाक़ी में लिखें और मज़दूर ले चुका है चुनें।',
         'Old balance up to that day': 'उस दिन तक का पुराना बाक़ी',
         'To be paid to the worker': 'मज़दूर को देना है',
         'Already taken by the worker': 'मज़दूर ले चुका है',
@@ -1635,8 +1637,8 @@ TRANSLATIONS = {
             'एक साथ कई चुनने के लिए किसी सूचना को दबाकर रखें।',
         'Privacy Policy': 'निजता नीति',
         'Profiles, roles, and contract details': 'प्रोफ़ाइल, पद और ठेके की जानकारी',
-        'Project Amount': 'प्रोजेक्ट की रक़म',
-        'Project Based': 'प्रोजेक्ट के हिसाब से',
+        'Project Amount': 'ठेके की रक़म',
+        'Project Based': 'ठेका',
         'Project Deadline': 'प्रोजेक्ट की आख़िरी तारीख़',
         'Project name': 'प्रोजेक्ट का नाम',
         'Promote': 'पदोन्नति',
@@ -1886,8 +1888,10 @@ _NOTE_PATTERNS_SOURCE = {
          r'“काम नहीं तो पैसा नहीं” बंद है, इसलिए ग़ैरहाज़िर दिनों का भी पैसा मिला।'),
         (r'^Project delay penalty applied\.$',
          r'प्रोजेक्ट देर से होने की कटौती लगी।'),
-        (r'^Project rate is fixed for the period\.$',
-         r'इस अवधि के लिए प्रोजेक्ट का रेट तय है।'),
+        (r'^The contract is one amount for the whole job, counted once, in this month\.$',
+         r'ठेका पूरे काम की एक रक़म है। यह एक ही बार, इसी महीने में जुड़ी है।'),
+        (r'^The contract is one amount for the whole job, counted once, in (.+? \d{4})\.$',
+         r'ठेका पूरे काम की एक रक़म है। यह \1 में जुड़ चुकी है।'),
     ],
 }
 

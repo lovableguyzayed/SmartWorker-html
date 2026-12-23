@@ -245,7 +245,10 @@ with app.app_context():
             ('daily',   dict(pay_type='daily', daily_rate=512.33), {},
              'full_shift'),
             ('hourly',  dict(pay_type='hourly', hourly_rate=118.75), {}, 'shared'),
-            ('project', dict(pay_type='project', project_rate=40000.50), {}, 'shared'),
+            # A contract is counted once, in the month he starts, so he starts
+            # in this one; in any other the figure is nothing, and whole.
+            ('project', dict(pay_type='project', project_rate=40000.50,
+                             join_date=START), {}, 'shared'),
         ]
         real_resolver = routes.resolve_salary_policy
         for structure, fields, extra, shape in STRUCTURES:
