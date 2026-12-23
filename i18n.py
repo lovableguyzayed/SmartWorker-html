@@ -1056,6 +1056,18 @@ TRANSLATIONS = {
         'Payment saved on this phone': 'रक़म इस फ़ोन में सेव हो गई',
         'It will upload by itself.': 'सिग्नल आते ही अपने आप चली जाएगी।',
         'On this phone, waiting to upload': 'फ़ोन में सेव है, भेजना बाक़ी',
+        'Not saved. Press the bar at the top.': 'नहीं लगी। ऊपर की पट्टी दबाएँ।',
+        'No internet': 'इंटरनेट नहीं है',
+        'Waiting to upload: {n}': 'भेजना बाक़ी: {n}',
+        'Not saved: {n}. Press here.': 'नहीं लगी: {n}। यहाँ दबाकर देखें।',
+        'Waiting for another login: {n}': 'दूसरे लॉगिन की बाक़ी: {n}',
+        'Uploaded: {n}': 'पहुँच गई: {n}',
+        'The server did not accept this.': 'सर्वर ने इसे नहीं माना।',
+        'Send again': 'फिर भेजें',
+        'Remove': 'हटाएँ',
+        'Remove this entry from the phone? It will not be saved.':
+            'यह एंट्री फ़ोन से हटाएँ? यह सेव नहीं होगी।',
+        'Entries on this phone': 'इस फ़ोन की एंट्री',
         'No answer from the server. Press the button again — it will not be recorded twice.':
             'सर्वर से जवाब नहीं आया। बटन दोबारा दबाएँ — रक़म दो बार दर्ज नहीं होगी।',
 
@@ -1956,6 +1968,7 @@ FLASH_MESSAGES = {
         'The app was asleep too long and that did not save. '
         'Please try it once more.':
             'ऐप बहुत देर बंद रहा, इसलिए वो सेव नहीं हुआ। एक बार फिर कोशिश करें।',
+        'Please log in to access this page.': 'पहले लॉगिन करें।',
         # The answer to a first save was lost and the person pressed again.
         'This was already saved. It was not recorded twice.':
             'यह पहले ही सेव हो चुका है। दो बार दर्ज नहीं हुआ।',

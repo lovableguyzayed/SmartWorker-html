@@ -238,21 +238,49 @@
 </head>
 <body class="bg-gray-50 font-sans">
     <!-- Offline Indicator Bar -->
-    {# The data- texts are for offline-sync.js, which says them itself: there
-       is no server answer to translate when there is no signal. #}
-    <div id="offline-indicator"
-         data-saved-mark="{{ _('Attendance saved on this phone') }}"
-         data-saved-pay="{{ _('Payment saved on this phone') }}"
-         data-later="{{ _('It will upload by itself.') }}"
-         data-waiting="{{ _('On this phone, waiting to upload') }}"
-         data-no-answer="{{ _('No answer from the server. Press the button again — it will not be recorded twice.') }}"
+    {# data-texts is for offline-sync.js, which says these itself: there is
+       no server answer to translate when there is no signal. data-user keeps
+       one login's entries from being shown to, or sent by, another. #}
+    <div id="offline-indicator" data-act="showEntries" role="button"
+         data-user="{{ current_user.id if current_user.is_authenticated else '' }}"
+         data-texts='{{ {
+            "savedMark": _("Attendance saved on this phone"),
+            "savedPay": _("Payment saved on this phone"),
+            "later": _("It will upload by itself."),
+            "waitingRow": _("On this phone, waiting to upload"),
+            "refusedRow": _("Not saved. Press the bar at the top."),
+            "noAnswer": _("No answer from the server. Press the button again — it will not be recorded twice."),
+            "offline": _("No internet"),
+            "waiting": _("Waiting to upload: {n}"),
+            "refused": _("Not saved: {n}. Press here."),
+            "others": _("Waiting for another login: {n}"),
+            "arrived": _("Uploaded: {n}"),
+            "noReason": _("The server did not accept this."),
+            "again": _("Send again"),
+            "remove": _("Remove"),
+            "sureRemove": _("Remove this entry from the phone? It will not be saved."),
+            "all": _("All workers"),
+            "present": _("Present"), "absent": _("Absent"), "late": _("Late"),
+            "leave": _("Leave"), "close": _("Close shifts")
+         }|tojson }}'
          class="hidden fixed top-0 left-0 right-0 z-50 bg-red-600 text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2">
         {# fa-wifi-slash is a Pro icon and is not in the free set, so this
            bar has been showing its text beside an empty box. The plain
            plug, which does exist, reads as "not connected" well enough. #}
         <i class="fa-solid fa-plug-circle-xmark text-xs"></i>
         <span id="offline-status-text">{{ _('You are offline') }}</span>
-        <span id="pending-sync-badge" class="hidden bg-white text-red-700 text-xs font-bold rounded-full px-1.5 py-0.5 ml-1"></span>
+    </div>
+
+    <!-- Entries still on this phone (filled in by offline-sync.js) -->
+    <div id="entries-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-3xl p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto">
+                <h2 class="text-xl font-semibold text-gray-800 text-center mb-4">{{ _('Entries on this phone') }}</h2>
+                <div id="entries-list" class="space-y-3"></div>
+                <button type="button" data-act="closeEntries"
+                        class="tap-target w-full p-3 mt-4 border border-lightGray rounded-xl font-medium text-sm">{{ _('Close') }}</button>
+            </div>
+        </div>
     </div>
 
     <!-- Flash Messages -->

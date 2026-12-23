@@ -39,12 +39,42 @@ async function queueRequest(url, method, body, description, ref, tappedAt) {
     const tx = db.transaction(SW_STORE, 'readwrite');
     tx.objectStore(SW_STORE).add({
       url, method, body, description, timestamp: tappedAt || Date.now(),
-      ref: ref || newRef()
+      ref: ref || newRef(), owner: syncUser(), label: entryLabel(url, body)
     });
     tx.oncomplete = resolve;
     // A phone with no room left must not be reported as "saved".
     tx.onerror = tx.onabort = () => reject(tx.error);
   });
+}
+
+async function putQueuedItem(item) {
+  const db = await openSyncDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(SW_STORE, 'readwrite');
+    tx.objectStore(SW_STORE).put(item);
+    tx.oncomplete = resolve;
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
+}
+
+function syncUser() {
+  const bar = document.getElementById('offline-indicator');
+  return (bar && bar.dataset.user) || '';
+}
+
+/* What is on this phone, for whoever is signed in. An entry refused by the
+ * server stays until somebody has seen why; it is not sent again unasked.
+ * Another login's entries are only counted. They hold names and amounts, and
+ * sent from here they would be refused, or written under the wrong name. */
+async function entriesHere() {
+  const all = await getQueuedItems();
+  const me = syncUser();
+  const mine = all.filter((item) => !item.owner || item.owner === me);
+  return {
+    waiting: mine.filter((item) => !item.refused),
+    refused: mine.filter((item) => item.refused),
+    others: all.length - mine.length
+  };
 }
 
 async function getQueuedItems() {
@@ -67,34 +97,30 @@ async function deleteQueuedItem(id) {
 }
 
 async function updateOfflineUI() {
-  const items = await getQueuedItems();
-  const count = items.length;
-  const isOnline = navigator.onLine;
-
   const indicator = document.getElementById('offline-indicator');
   const statusText = document.getElementById('offline-status-text');
-  const pendingBadge = document.getElementById('pending-sync-badge');
-
   if (!indicator) return;
 
-  if (!isOnline) {
-    indicator.className = 'fixed top-0 left-0 right-0 z-50 bg-red-600 text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2';
-    statusText.textContent = count > 0
-      ? `Offline — ${count} item${count > 1 ? 's' : ''} waiting to sync`
-      : 'You are offline — data will sync when connected';
-    indicator.classList.remove('hidden');
-  } else if (count > 0) {
-    indicator.className = 'fixed top-0 left-0 right-0 z-50 bg-yellow-500 text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2';
-    statusText.textContent = `Syncing ${count} pending item${count > 1 ? 's' : ''}...`;
-    indicator.classList.remove('hidden');
-  } else {
-    indicator.classList.add('hidden');
+  const here = await entriesHere();
+  const say = (name, fallback, n) => syncText(name, fallback).replace('{n}', n);
+  const waiting = here.waiting.length
+    ? say('waiting', 'Waiting to upload: {n}', here.waiting.length) : '';
+  let text = '';
+  let colour = 'bg-yellow-500';
+  if (!navigator.onLine) {
+    text = [syncText('offline', 'No internet'), waiting].filter(Boolean).join(' · ');
+    colour = 'bg-red-600';
+  } else if (here.refused.length) {
+    text = say('refused', 'Not saved: {n}. Press here.', here.refused.length);
+    colour = 'bg-red-600';
+  } else if (waiting) {
+    text = waiting;
+  } else if (here.others) {
+    text = say('others', 'Waiting for another login: {n}', here.others);
   }
-
-  if (pendingBadge) {
-    pendingBadge.textContent = count;
-    pendingBadge.classList.toggle('hidden', count === 0);
-  }
+  indicator.className = (text ? '' : 'hidden ') + 'fixed top-0 left-0 right-0 z-50 '
+    + colour + ' text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2';
+  statusText.textContent = text;
 }
 
 function withCurrentCsrf(body) {
@@ -150,7 +176,7 @@ let retryTimer = null;
 
 async function retryLater() {
   clearTimeout(retryTimer);
-  if (!(await getQueuedItems()).length) { retryStep = 0; weakUntil = 0; return; }
+  if (!(await entriesHere()).waiting.length) { retryStep = 0; weakUntil = 0; return; }
   const wait = RETRY_AFTER_S[Math.min(retryStep, RETRY_AFTER_S.length - 1)];
   retryStep += 1;
   retryTimer = setTimeout(syncPendingItems, wait * 1000);
@@ -199,9 +225,28 @@ async function fetchWithin(send, url, init, limit) {
   }
 }
 
+/* What the server said about one entry.
+ *
+ * Any answer at all used to count as "synced", and the entry was deleted: a
+ * mark on a locked day, a payment the server turned down, a login that had
+ * run out. Only a plain yes counts now. */
+async function verdict(res) {
+  const data = await res.json().catch(() => null);
+  if (res.status === 401 || (data && (data.signed_out || data.expired))) return { signIn: true };
+  // Nothing readable: some page in between answered, not the app.
+  if (!data || res.status >= 500) return { later: true };
+  if (res.ok && data.success !== false) return { saved: true, data };
+  const why = (data.messages || []).find((m) =>
+    m.category === 'error' || m.category === 'restricted');
+  return { refused: (why && why.text) || data.message
+    || syncText('noReason', 'The server did not accept this.') };
+}
+
 async function drainQueue() {
-  const items = await getQueuedItems();
+  if (!syncUser()) return;    // nobody is signed in on this screen
+  const items = (await entriesHere()).waiting;
   let synced = 0;
+  const refused = [];
 
   for (const item of items) {
     try {
@@ -212,6 +257,7 @@ async function drainQueue() {
         method: item.method,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
+          'Accept': 'application/json',
           // Entries queued before they carried a number get one made of what
           // was stored with them, so it is still the same on every attempt.
           [ONCE_HEADER]: item.ref || `old-${item.timestamp}-${item.id}`,
@@ -223,11 +269,17 @@ async function drainQueue() {
         body: body,
         credentials: 'same-origin'
       }, SEND_LIMIT_MS);
-      if (res.ok || res.redirected || res.status === 302) {
+      const said = await verdict(res);
+      if (said.signIn) break;
+      if (said.saved) {
         await deleteQueuedItem(item.id);
         synced++;
         retryStep = 0;
-        await showArrived(item, res);
+        await showArrived(item, said.data);
+      } else if (said.refused) {
+        item.refused = said.refused;
+        await putQueuedItem(item);
+        refused.push(item);
       }
     } catch (err) {
       break;
@@ -236,8 +288,17 @@ async function drainQueue() {
 
   await updateOfflineUI();
 
+  await paintWaiting();
+
   if (synced > 0) {
-    showSyncToast(`${synced} item${synced > 1 ? 's' : ''} synced to server successfully!`, 'success');
+    showSyncToast(syncText('arrived', 'Uploaded: {n}').replace('{n}', synced), 'success');
+  }
+  if (refused.length === 1) {
+    const who = refused[0].label && refused[0].label.who;
+    showSyncToast((who ? who + ': ' : '') + refused[0].refused, 'error');
+  } else if (refused.length) {
+    showSyncToast(syncText('refused', 'Not saved: {n}. Press the bar at the top.')
+      .replace('{n}', refused.length), 'error');
   }
 }
 
@@ -245,7 +306,8 @@ function showSyncToast(message, type = 'info') {
   const colors = { success: 'bg-green-600', warning: 'bg-yellow-600', info: 'bg-blue-600', error: 'bg-red-600' };
   const toast = document.createElement('div');
   toast.className = `fixed bottom-6 left-1/2 transform -translate-x-1/2 ${colors[type] || colors.info} text-white text-sm px-5 py-3 rounded-xl shadow-lg z-50 flex items-center gap-2 transition-all`;
-  toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i> ${message}`;
+  toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i>`;
+  toast.append(document.createTextNode(' ' + message));   // may hold a name
   document.body.appendChild(toast);
   setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 400); }, 4000);
 }
@@ -317,7 +379,41 @@ function queuedDescription(path) {
 /* The page carries these in the language it was drawn in (base.html). */
 function syncText(name, fallback) {
   const bar = document.getElementById('offline-indicator');
-  return (bar && bar.dataset[name]) || fallback;
+  if (!bar || !bar.dataset.texts) return fallback;
+  return JSON.parse(bar.dataset.texts)[name] || fallback;
+}
+
+/* Who and what an entry is, read off the screen it was made on. Later, all
+ * that is left of it is a number. */
+function entryLabel(url, body) {
+  const said = new URLSearchParams(body || '');
+  const path = new URL(url, window.location.href).pathname;
+  const id = said.get('worker_id');
+  let who = '';
+  if (id) {
+    const row = document.querySelector(`.ep-row[data-worker="${Number(id)}"] .ep-name`);
+    const option = document.querySelector(`select[name=worker_id] option[value="${Number(id)}"]`);
+    const card = [...document.querySelectorAll('input[name=worker_id]')]
+      .filter((input) => input.value === id)
+      .map((input) => input.closest('[data-worker-name]')).find(Boolean);
+    const scanned = window.currentWorker;
+    who = (row && row.textContent)
+      || (scanned && String(scanned.id) === id && document.getElementById('result-card') && scanned.name)
+      || (option && option.textContent) || (card && card.dataset.workerName) || '';
+  } else if (said.has('bulk_action') || path === '/api/attendance/bulk') {
+    who = syncText('all', 'All workers');
+  }
+  let what = '';
+  if (MARKS.includes(path)) {
+    const status = said.get('status') || said.get('action') || '';
+    what = syncText(status, status);
+  } else if (said.has('amount')) {
+    const type = said.get('txn_type');
+    const named = [...document.querySelectorAll('select[name=txn_type] option, #pay-type option')]
+      .find((option) => option.value === type);
+    what = '₹' + said.get('amount') + (named ? ' · ' + named.textContent.trim() : '');
+  }
+  return { who: who.trim(), what };
 }
 
 /* Puts an entry on the phone and says so. */
@@ -326,7 +422,7 @@ async function keepOnPhone(path, body, ref, tappedAt) {
   const text = await bodyToString(body);
   // Pressing "present" again because the row has not changed yet is the same
   // mark. Sent twice, the second would sign the man out.
-  const again = MARKS.includes(path) && (await getQueuedItems()).some((item) =>
+  const again = MARKS.includes(path) && (await entriesHere()).waiting.some((item) =>
     entryKey(item.url, item.body) === entryKey(path, text)
     && tappedAt - item.timestamp < RETRY_WINDOW_MS);
   if (!again) await queueRequest(path, 'POST', text, said, ref, tappedAt);
@@ -341,7 +437,7 @@ async function keepOnPhone(path, body, ref, tappedAt) {
  * one man must arrive in the order they were made, or the older one wins. */
 async function mustWait(path, body) {
   let items;
-  try { items = await getQueuedItems(); } catch (_) { return false; }
+  try { items = (await entriesHere()).waiting; } catch (_) { return false; }
   if (!items.length) return false;
   if (Date.now() < weakUntil) return true;
   if (!MARKS.includes(path)) return false;
@@ -376,23 +472,105 @@ async function keepUnsentForm(href, body, form) {
 /* On the attendance list, a man whose mark is still on the phone says so. */
 async function paintWaiting() {
   if (!document.querySelector('.ep-row')) return;
-  let items;
-  try { items = await getQueuedItems(); } catch (_) { return; }
-  items.forEach((item) => {
+  let here;
+  try { here = await entriesHere(); } catch (_) { return; }
+  here.refused.concat(here.waiting).forEach((item) => {
     const said = new URLSearchParams(item.body);
     if (!MARKS.includes(item.url) || said.get('date') !== window.EP_DATE) return;
     const meta = document.querySelector(
       `.ep-row[data-worker="${Number(said.get('worker_id'))}"] [data-role="meta"]`);
-    if (meta) meta.textContent = syncText('waiting', 'On this phone, waiting to upload');
+    if (meta) {
+      meta.textContent = item.refused
+        ? syncText('refusedRow', 'Not saved. Press the bar at the top.')
+        : syncText('waitingRow', 'On this phone, waiting to upload');
+    }
   });
 }
 
+/* The list behind the bar: each entry, whether it is waiting or was refused,
+ * and why. */
+async function showEntries() {
+  const modal = document.getElementById('entries-modal');
+  const list = document.getElementById('entries-list');
+  const here = await entriesHere();
+  const mine = here.refused.concat(here.waiting);
+  if (!modal || !list || (!mine.length && !here.others)) {
+    if (modal) modal.classList.add('hidden');
+    return;
+  }
+  const line = (text, cls) => {
+    const el = document.createElement('div');
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  };
+  const button = (text, act, id, cls) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'tap-target flex-1 p-3 rounded-xl text-sm font-medium ' + cls;
+    el.textContent = text;
+    el.dataset.act = act;
+    el.dataset.actArgs = JSON.stringify([id]);
+    return el;
+  };
+  const lang = document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN';
+  list.replaceChildren(...mine.map((item) => {
+    const label = item.label || {};
+    const day = new URLSearchParams(item.body).get('date');
+    const when = day ? new Date(day + 'T00:00') : new Date(item.timestamp);
+    const box = document.createElement('div');
+    box.className = 'border border-lightGray rounded-xl p-3';
+    box.append(
+      line(label.who || label.what || item.description, 'font-semibold text-gray-800'),
+      line([label.who && label.what,
+        when.toLocaleDateString(lang, { day: 'numeric', month: 'short' })]
+        .filter(Boolean).join(' · '), 'text-sm text-gray-600'),
+      line(item.refused || syncText('waitingRow', 'On this phone, waiting to upload'),
+        'text-sm mt-1 ' + (item.refused ? 'text-red-700' : 'text-gray-600')));
+    const row = document.createElement('div');
+    row.className = 'flex gap-2 mt-3';
+    if (item.refused) {
+      row.append(button(syncText('again', 'Send again'), 'sendEntryAgain', item.id,
+        'bg-accent text-white'));
+    }
+    row.append(button(syncText('remove', 'Remove'), 'removeEntry', item.id,
+      'border border-lightGray text-red-700'));
+    box.append(row);
+    return box;
+  }));
+  if (here.others) {
+    list.append(line(syncText('others', 'Waiting for another login: {n}')
+      .replace('{n}', here.others), 'text-sm text-gray-600'));
+  }
+  modal.classList.remove('hidden');
+}
+
+function closeEntries() {
+  document.getElementById('entries-modal').classList.add('hidden');
+}
+
+async function sendEntryAgain(id) {
+  const item = (await getQueuedItems()).find((one) => one.id === id);
+  if (!item) return;
+  delete item.refused;
+  await putQueuedItem(item);
+  await updateOfflineUI();
+  await syncPendingItems();
+  await showEntries();
+}
+
+async function removeEntry(id) {
+  if (!confirm(syncText('sureRemove', 'Remove this entry from the phone? It will not be saved.'))) return;
+  await deleteQueuedItem(id);
+  await updateOfflineUI();
+  await showEntries();
+}
+
 /* And when it has arrived, the list shows what the server made of it. */
-async function showArrived(item, res) {
+async function showArrived(item, data) {
   if (!MARKS.includes(item.url) || !document.querySelector('.ep-row')) return;
   if (new URLSearchParams(item.body).get('date') !== window.EP_DATE) return;
-  const data = await res.json().catch(() => null);
-  if (data && (data.row || data.rows)) {
+  if (data.row || data.rows) {
     window.epApplyStats(data.stats);
     window.epApplyRows(data.rows || [data.row]);
     window.dvFollow(data);

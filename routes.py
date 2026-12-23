@@ -1014,6 +1014,7 @@ def _confine_worker_logins():
         return None
     if endpoint in SUPERVISOR_ENDPOINTS and current_user.can_mark_attendance:
         return None
+    g.turned_away = True
     return redirect(url_for('worker_home'))
 
 
@@ -4938,6 +4939,7 @@ def supervisor_required(view):
     def wrapped(*args, **kwargs):
         if not (current_user.is_worker and current_user.can_mark_attendance
                 and current_user.worker_id):
+            g.turned_away = True
             return redirect(url_for('worker_home'))
         return view(*args, **kwargs)
     return wrapped
@@ -8294,6 +8296,36 @@ def _translate_json_messages(response):
     if changed:
         response.set_data(json.dumps(payload))
     return response
+
+
+@app.after_request
+def _tell_the_phone(response):
+    """A plain yes or no for an entry sent later from the phone.
+
+    A form answers with a redirect whether it saved or refused; which it was
+    is in the message waiting on the next screen. offline-sync.js has no next
+    screen. It took the redirect for a yes, said "synced", and deleted entries
+    the server had turned down. X-Waited is on those requests and no others.
+
+    Registered below _translate_json_messages so as to run before it.
+    """
+    if request.method != 'POST' or 'X-Waited' not in request.headers:
+        return response
+    if response.is_json or response.status_code >= 400:
+        return response
+    if not current_user.is_authenticated:
+        answer = jsonify({'success': False, 'signed_out': True,
+                          'message': 'Please log in to access this page.'})
+        answer.status_code = 401
+        return answer
+    messages = [{'category': category, 'text': text}
+                for category, text in get_flashed_messages(with_categories=True)]
+    refused = [m for m in messages if m['category'] in ('error', 'restricted')]
+    if g.get('turned_away') and not refused:
+        refused = [{'category': 'restricted',
+                    'text': 'Please contact the Administrator to make changes.'}]
+        messages += refused
+    return jsonify({'success': not refused, 'messages': messages})
 
 
 @app.template_filter('lflash')
