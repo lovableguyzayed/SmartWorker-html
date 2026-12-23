@@ -57,6 +57,7 @@ class FakeWorker:
     def __init__(self, join_date=date(2026, 8, 7)):
         self.monthly_salary = 23000.0
         self.join_date = join_date
+        self.pay_start = join_date      # as models.Worker, with no later start set
         self.start_time = time(8, 0)
         self.end_time = time(20, 0)
 

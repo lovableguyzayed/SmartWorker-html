@@ -48,7 +48,7 @@ Nothing is processed "on device only".
 
 | Google's data type | Tick | Why |
 |---|---|---|
-| **Other financial info** | ✅ | `Worker.bank_account_name`, `bank_account_number`, `bank_ifsc`, `upi_id` — entered so wages can be paid. Also wage figures: rates, salary, advances, deductions, monthly payroll |
+| **Other financial info** | ✅ | `Worker.bank_account_name`, `bank_account_number`, `bank_ifsc`, `upi_id` — entered so wages can be paid. Also wage figures: rates, salary, advances, old balance (`Worker.opening_balance`), deductions, monthly payroll |
 | Payment info (card etc.) | ❌ | the app takes no payments and stores no card |
 | Purchase history | ❌ | none |
 | Credit score | ❌ | none |

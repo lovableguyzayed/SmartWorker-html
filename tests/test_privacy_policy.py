@@ -68,6 +68,7 @@ DECLARED = {
     'position':            ('position', 'पद'),
     'department':          ('department', 'विभाग'),
     'join_date':           ('joining date', 'जुड़ने की तारीख़'),
+    'opening_balance':     ('old balance', 'पुराना बाक़ी'),
     'profile_image':       ('photograph', 'तस्वीर'),
     'qr_code':             ('QR code', 'QR कोड'),
     'bank_account_name':   ('account holder name', 'खाताधारक का नाम'),
@@ -85,6 +86,7 @@ DECLARED = {
 NOT_PERSONAL = {
     'id', 'account_id', 'created_at', 'updated_at', 'status', 'created_by',
     'employee_type', 'pay_type', 'daily_rate', 'monthly_salary',
+    'account_from',
     'hourly_rate', 'project_rate', 'start_time', 'end_time',
     'break_duration', 'overtime_enabled', 'overtime_rate', 'overtime_type',
     'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type',
