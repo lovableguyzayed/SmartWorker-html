@@ -755,7 +755,8 @@ body.kb-open nav.app-bottom-nav { display: none; }
 /* Picker dialogs must sit above the action bar. Declared here rather than
    with an arbitrary z-[70] utility, which is not in the purged Tailwind
    build and silently does nothing. */
-.ms-prompt { z-index: 70; }
+/* It sits in a spaced list, whose gap would push it 12px down the screen. */
+.ms-prompt { z-index: 70; margin-top: 0 !important; }
 
 /* Selection-mode hint shown once per screen, above the bar.
    gray-500 on the page's off-white measured 4.43:1 — under the 4.5 floor on
