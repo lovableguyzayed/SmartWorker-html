@@ -141,9 +141,10 @@ try:
         for height in (740, 560):
             pg.set_viewport_size({'width': 360, 'height': height})
             for path in ('/dashboard', '/assignments', '/attendance', '/payroll',
-                         '/profile', '/transactions', '/worker/101', '/worker/101/attendance',
-                         '/worker/101/id_card', '/settings'):
-                pg.goto(B + path)
+                         '/profile', '/transactions', '/worker/101', '/worker_attendance/101',
+                         '/id_card/101', '/settings'):
+                # A wrong address has no popups to fail on, and passes.
+                check('%s opens' % path, pg.goto(B + path).status, 200)
                 pg.wait_for_timeout(350)      # past the entrance animation
                 ids = pg.evaluate("""() => [...document.querySelectorAll('.fixed.inset-0[id]')]
                     .filter((m) => m.querySelector('button')).map((m) => m.id)""")
