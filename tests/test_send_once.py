@@ -196,17 +196,15 @@ try:
         check('eight copies at the same moment are one row', rows('d'), 1)
         check('and none of them fails', set(said), {200})
 
-        print('\n== with a signal, the answer is lost, Save is pressed again ==')
+        print('\n== with a signal, and the answer is lost ==')
         lose_the_answer(pg, '/api/worker_transaction')
-        check('the first press gets no answer', pg.evaluate(PAY, ['e', '500', None]),
-              ['no answer'])
-        check('though the server saved it', rows('e'), 1)
-        check('the second press is told so', pg.evaluate(PAY, ['e', '500', None]),
-              [200, True, True])
-        check('one row', rows('e'), 1)
-        pg.wait_for_timeout(300)
+        check('the payment is kept on the phone', pg.evaluate(PAY, ['e', '500', None])[0],
+              202)
+        check('and sent again by itself', until(pg, EMPTY), True)
+        check('the server had it already: one row', rows('e'), 1)
         pg.evaluate(PAY, ['e', '500', None])
-        check('a third, meant payment is a new row', rows('e'), 2)
+        until(pg, EMPTY)
+        check('a second, meant payment is a new row', rows('e'), 2)
         pg.unroute('**/api/worker_transaction')
 
         print('\n== the Transactions form ==')
@@ -223,19 +221,39 @@ try:
         fill()
         save = '#txn-modal form button[type=submit]'
         pg.click(save)
-        pg.wait_for_timeout(1000)
-        check('saved, and the form is still open', (rows('f'), pg.is_visible(save)),
-              (1, True))
-        pg.click(save)
-        check('the second press says it was already saved',
-              until(pg, "() => document.body.innerText.includes('already saved')"),
-              True)
-        check('one row', rows('f'), 1)
-        pg.wait_for_timeout(300)
+        pg.wait_for_timeout(1500)
+        check('saved, sent again, one row', (rows('f'), pg.evaluate(QUEUE)), (1, 0))
+        check('the form is closed, so it is not pressed again', pg.is_visible(save),
+              False)
         fill()
         pg.click(save)
         pg.wait_for_timeout(1500)
         check('the same advance given again is a new row', rows('f'), 2)
+
+        print('\n== a form that is not kept: the person presses again ==')
+        pg.goto(B + '/settings')
+        lose_the_answer(pg, '/settings/site/save')
+        press = """() => {
+            const fd = new FormData();
+            fd.set('csrf_token', document.querySelector('meta[name=csrf-token]').content);
+            fd.set('name', 'Zz site');
+            return NativeShell.visit('/settings/site/save', {method: 'POST', body: fd});
+        }"""
+
+        def sites():
+            con = sqlite3.connect(DB)
+            n = con.execute("select count(*) from sites where name='Zz site'").fetchone()[0]
+            con.close()
+            return n
+        pg.evaluate(press)
+        check('they are told there was no answer',
+              'No answer from the server' in pg.inner_text('body'), True)
+        check('though it was saved', sites(), 1)
+        pg.evaluate(press)
+        check('the second press says it was already saved',
+              until(pg, "() => document.body.innerText.includes('already saved')"),
+              True)
+        check('one row', sites(), 1)
 
         pg.evaluate("""() => fetch('/language/hi', {method: 'POST',
             body: new URLSearchParams({csrf_token: document.querySelector(

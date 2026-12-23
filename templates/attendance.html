@@ -772,9 +772,8 @@ async function markWorker(workerId, status, btn) {
         });
         var data = await res.json();
         if (data.queued) {
-            // No signal: offline-sync.js has stored it and will upload it.
-            // Say so rather than showing a tick the server never agreed to.
-            epToast(data.message || 'Saved on this phone. Will upload when internet returns.', 'warning');
+            // No signal: offline-sync.js has kept it, has said so, and has
+            // written it on the row. No tick: the server has not agreed yet.
             return;
         }
         if (!res.ok) { epToast('Could not save (' + res.status + ').', 'error'); return; }
@@ -831,8 +830,9 @@ async function markWorkerById(workerId, status) {
     var res = await fetch('/api/mark_attendance', {
         method: 'POST', body: body, credentials: 'same-origin'
     });
-    if (!res.ok) { epToast('Could not save (' + res.status + ').', 'error'); return; }
     var data = await res.json();
+    if (data.queued) return;   // offline-sync.js has kept it and said so
+    if (!res.ok) { epToast('Could not save (' + res.status + ').', 'error'); return; }
     epApplyStats(data.stats);
     epApplyRow(data.row);
     dvFollow(data);
@@ -857,10 +857,7 @@ async function bulkAction(action, btn) {
             method: 'POST', body: body, credentials: 'same-origin'
         });
         var data = await res.json();
-        if (data.queued) {
-            epToast(data.message || 'Saved on this phone. Will upload when internet returns.', 'warning');
-            return;
-        }
+        if (data.queued) return;
         if (!res.ok) { epToast('Could not apply (' + res.status + ').', 'error'); return; }
         epApplyStats(data.stats);
         epApplyRows(data.rows);

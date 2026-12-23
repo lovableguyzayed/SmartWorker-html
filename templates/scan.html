@@ -933,7 +933,7 @@ async function recordPayment() {
             return;
         }
         (data.messages || []).forEach(function (m) { toast(m.text, m.category); });
-        if (data.success) {
+        if (data.success || data.queued) {
             // Cleared so a second press cannot book the same money twice,
             // and the type is left alone because the next one is usually
             // the same kind.
@@ -966,6 +966,7 @@ async function markAttendance(status) {
     fd.append('status', status);
     fd.append('marked_via', currentVia);
 
+    var kept = false;
     try {
         var res = await fetch('/api/mark_attendance', {
             method: 'POST', body: fd, credentials: 'same-origin'
@@ -976,6 +977,15 @@ async function markAttendance(status) {
             return;
         }
         var data = await res.json();
+        if (data.queued) {
+            // Kept on the phone, and offline-sync.js has said so. There is no
+            // new state to draw until it arrives.
+            kept = true;
+            document.getElementById('result-today').textContent =
+                {{ _('On this phone, waiting to upload')|tojson }};
+            lastScan = { code: null, at: 0 };
+            return;
+        }
         applyStats(data.stats);
         applyAttendance(data.attendance);
         if (data.messages && data.messages.length) {
@@ -992,7 +1002,7 @@ async function markAttendance(status) {
     } finally {
         setActionsDisabled(false);
         // Re-apply real state (setActionsDisabled(false) enables everything).
-        if (currentWorker) {
+        if (currentWorker && !kept) {
             try {
                 var r = await fetch('/api/worker_lookup?code=' +
                     encodeURIComponent(currentWorker.worker_id), { credentials: 'same-origin' });

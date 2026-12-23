@@ -25,6 +25,7 @@ function openSyncDB() {
  * number next to the entry and turns a second copy away (_write_only_once in
  * routes.py). */
 const ONCE_HEADER = 'X-Once';
+const WAITED_HEADER = 'X-Waited';
 
 function newRef() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -32,14 +33,17 @@ function newRef() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function queueRequest(url, method, body, description, ref) {
+async function queueRequest(url, method, body, description, ref, tappedAt) {
   const db = await openSyncDB();
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const tx = db.transaction(SW_STORE, 'readwrite');
     tx.objectStore(SW_STORE).add({
-      url, method, body, description, timestamp: Date.now(), ref: ref || newRef()
+      url, method, body, description, timestamp: tappedAt || Date.now(),
+      ref: ref || newRef()
     });
     tx.oncomplete = resolve;
+    // A phone with no room left must not be reported as "saved".
+    tx.onerror = tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -134,6 +138,65 @@ async function syncPendingItems() {
     draining = false;
     drainAgain = false;
   }
+  await retryLater();
+}
+
+/* Weak signal raises no event when it gets better: the phone has said
+ * "online" all along. So while anything is waiting, ask again, less and less
+ * often. Any success, or the app being opened, starts over. */
+const RETRY_AFTER_S = [15, 30, 60, 120, 300];
+let retryStep = 0;
+let retryTimer = null;
+
+async function retryLater() {
+  clearTimeout(retryTimer);
+  if (!(await getQueuedItems()).length) { retryStep = 0; weakUntil = 0; return; }
+  const wait = RETRY_AFTER_S[Math.min(retryStep, RETRY_AFTER_S.length - 1)];
+  retryStep += 1;
+  retryTimer = setTimeout(syncPendingItems, wait * 1000);
+}
+
+/* Longer than the host takes to wake a sleeping server, which is most of a
+ * minute. Without an end to it, one request that is never answered would hold
+ * up everything behind it until the app was closed. */
+const SEND_LIMIT_MS = 90 * 1000;
+
+/* How long a person is kept waiting before the entry goes into the phone
+ * instead. The slowest answer from a server that is awake was well under a
+ * second. */
+const TAP_LIMIT_MS = 10 * 1000;
+
+/* The host answering that it could not reach the app. Nobody has looked at
+ * the entry, or nobody can say so. */
+const NO_ANSWER = [502, 503, 504];
+
+/* Set when a request gets no answer. Until then, and only while something is
+ * waiting, the next man at the gate is not made to stand there ten seconds to
+ * find out the same thing again. */
+let weakUntil = 0;
+const WEAK_FOR_MS = 60 * 1000;
+
+async function fetchWithin(send, url, init, limit) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), limit);
+  try {
+    const res = await send(url, Object.assign({}, init, { signal: ctl.signal }));
+    if (NO_ANSWER.includes(res.status)) throw new TypeError('no answer from the app');
+    // Read here, so that an answer that stops halfway counts as none.
+    const body = await res.arrayBuffer();
+    const copy = new Response(res.status === 204 ? null : body,
+      { status: res.status, statusText: res.statusText, headers: res.headers });
+    // A Response made by hand forgets where it came from, and a screen change
+    // needs the address it ended at.
+    Object.defineProperty(copy, 'url', { value: res.url });
+    Object.defineProperty(copy, 'redirected', { value: res.redirected });
+    return copy;
+  } catch (err) {
+    weakUntil = Date.now() + WEAK_FOR_MS;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function drainQueue() {
@@ -145,20 +208,26 @@ async function drainQueue() {
       // The token captured when the request was queued may be hours old by
       // the time the signal returns; swap in the one this page holds.
       const body = withCurrentCsrf(item.body);
-      const res = await fetch(item.url, {
+      const res = await fetchWithin(fetch, item.url, {
         method: item.method,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           // Entries queued before they carried a number get one made of what
           // was stored with them, so it is still the same on every attempt.
-          [ONCE_HEADER]: item.ref || `old-${item.timestamp}-${item.id}`
+          [ONCE_HEADER]: item.ref || `old-${item.timestamp}-${item.id}`,
+          // How long ago the button was pressed. A man marked at eight whose
+          // entry arrives at two came at eight. Sent as a length of time and
+          // not as a clock reading, because phones are often set wrong.
+          [WAITED_HEADER]: String(Math.max(0, Math.round((Date.now() - item.timestamp) / 1000)))
         },
         body: body,
         credentials: 'same-origin'
-      });
+      }, SEND_LIMIT_MS);
       if (res.ok || res.redirected || res.status === 302) {
         await deleteQueuedItem(item.id);
         synced++;
+        retryStep = 0;
+        await showArrived(item, res);
       }
     } catch (err) {
       break;
@@ -219,17 +288,117 @@ const OFFLINE_QUEUEABLE = [
   // saved and the confirmation is taken the next time both people are in
   // front of the phone with a signal.
   '/api/worker_transaction',
+  '/api/attendance/transaction',
 ];
+
+/* The same two things done from an ordinary form: the Transactions screen,
+ * and a mukadam's list. */
+const WAITING_FORMS = ['/transactions/save', '/me/team/mark', '/me/team/transaction'];
+
+const MARKS = ['/api/mark_attendance', '/mark_attendance', '/api/attendance/bulk',
+               '/api/attendance/times', '/me/team/mark'];
+
+function canWait(path, body) {
+  if (!WAITING_FORMS.includes(path)) return false;
+  // Changing an old entry is not adding one. It is decided against what the
+  // screen shows now, so it is not sent later.
+  return !new URLSearchParams(body).get('id');
+}
 
 /* What to tell the person, per endpoint. "Attendance saved on this phone"
  * on a payment would be a small lie at exactly the moment they are
  * watching to see their money recorded. */
-const QUEUED_AS = {
-  '/api/worker_transaction': 'Payment saved on this phone',
-};
-
 function queuedDescription(path) {
-  return QUEUED_AS[path] || 'Attendance saved on this phone';
+  return MARKS.includes(path)
+    ? syncText('savedMark', 'Attendance saved on this phone')
+    : syncText('savedPay', 'Payment saved on this phone');
+}
+
+/* The page carries these in the language it was drawn in (base.html). */
+function syncText(name, fallback) {
+  const bar = document.getElementById('offline-indicator');
+  return (bar && bar.dataset[name]) || fallback;
+}
+
+/* Puts an entry on the phone and says so. */
+async function keepOnPhone(path, body, ref, tappedAt) {
+  const said = queuedDescription(path);
+  const text = await bodyToString(body);
+  // Pressing "present" again because the row has not changed yet is the same
+  // mark. Sent twice, the second would sign the man out.
+  const again = MARKS.includes(path) && (await getQueuedItems()).some((item) =>
+    entryKey(item.url, item.body) === entryKey(path, text)
+    && tappedAt - item.timestamp < RETRY_WINDOW_MS);
+  if (!again) await queueRequest(path, 'POST', text, said, ref, tappedAt);
+  await updateOfflineUI();
+  await paintWaiting();
+  showSyncToast(said + '. ' + syncText('later', 'It will upload by itself.'), 'warning');
+  if (navigator.onLine) syncPendingItems();
+  return said;
+}
+
+/* Whether this entry has to go behind what is already waiting. Two marks for
+ * one man must arrive in the order they were made, or the older one wins. */
+async function mustWait(path, body) {
+  let items;
+  try { items = await getQueuedItems(); } catch (_) { return false; }
+  if (!items.length) return false;
+  if (Date.now() < weakUntil) return true;
+  if (!MARKS.includes(path)) return false;
+  const who = new URLSearchParams(body).get('worker_id');
+  return items.some((item) => {
+    if (!MARKS.includes(item.url)) return false;
+    const other = new URLSearchParams(item.body).get('worker_id');
+    return !who || !other || who === other;
+  });
+}
+
+/* A form whose answer never came (called by NativeShell.visit). */
+async function keepUnsentForm(href, body, form) {
+  const path = new URL(href, window.location.href).pathname;
+  if (!canWait(path, body)) {
+    showSyncToast(syncText('noAnswer', 'No answer from the server. Press the button '
+      + 'again — it will not be recorded twice.'), 'error');
+    return;
+  }
+  const key = entryKey(path, body);
+  const ref = refForEntry(key);
+  await keepOnPhone(path, body, ref, unanswered.get(key).at);
+  unanswered.delete(key);
+  // Left filled in and open, the form asks to be sent again.
+  if (form) {
+    form.reset();
+    const modal = form.closest('[id$="-modal"]');
+    if (modal) modal.classList.add('hidden');
+  }
+}
+
+/* On the attendance list, a man whose mark is still on the phone says so. */
+async function paintWaiting() {
+  if (!document.querySelector('.ep-row')) return;
+  let items;
+  try { items = await getQueuedItems(); } catch (_) { return; }
+  items.forEach((item) => {
+    const said = new URLSearchParams(item.body);
+    if (!MARKS.includes(item.url) || said.get('date') !== window.EP_DATE) return;
+    const meta = document.querySelector(
+      `.ep-row[data-worker="${Number(said.get('worker_id'))}"] [data-role="meta"]`);
+    if (meta) meta.textContent = syncText('waiting', 'On this phone, waiting to upload');
+  });
+}
+
+/* And when it has arrived, the list shows what the server made of it. */
+async function showArrived(item, res) {
+  if (!MARKS.includes(item.url) || !document.querySelector('.ep-row')) return;
+  if (new URLSearchParams(item.body).get('date') !== window.EP_DATE) return;
+  const data = await res.json().catch(() => null);
+  if (data && (data.row || data.rows)) {
+    window.epApplyStats(data.stats);
+    window.epApplyRows(data.rows || [data.row]);
+    window.dvFollow(data);
+  } else if (window.NativeShell && !document.querySelector('input:focus')) {
+    window.NativeShell.visit(window.location.href, { push: false });
+  }
 }
 
 function isQueueable(url, method) {
@@ -292,19 +461,24 @@ function refForEntry(key) {
   return ref;
 }
 
-/* Which writes carry a number while there is a signal: every form the app
- * sends as a screen change, and the two screens that record money as JSON. */
-const SENDS_MONEY = ['/api/worker_transaction', '/api/attendance/transaction'];
-
-function sendsOnce(path, headers) {
+/* Which other writes carry a number while there is a signal: every form the
+ * app sends as a screen change. */
+function sendsOnce(headers) {
   return !headers.has(ONCE_HEADER)
-    && (SENDS_MONEY.includes(path) || (headers.get('Accept') || '').includes('text/html'));
+    && (headers.get('Accept') || '').includes('text/html');
 }
 
 async function fetchOnce(nativeFetch, url, path, init, headers) {
   const key = entryKey(path, init.body);
   const ref = refForEntry(key);
   headers.set(ONCE_HEADER, ref);
+  if (canWait(path, init.body)) {
+    if (await mustWait(path, init.body)) throw new TypeError('others are waiting');
+    const answer = await fetchWithin(nativeFetch, url,
+      Object.assign({}, init, { headers }), TAP_LIMIT_MS);
+    if (answer.status < 500) unanswered.delete(key);
+    return answer;
+  }
   const res = await nativeFetch(url, Object.assign({}, init, { headers }));
   // A 5xx is often the host answering for a server that did not, which says
   // nothing about whether the entry was saved.
@@ -322,29 +496,43 @@ function interceptOfflineFetch() {
   window.fetch = async function (input, init) {
     const url = (typeof input === 'string') ? input : (input && input.url);
     const method = (init && init.method) || (input && input.method) || 'GET';
-
-    if (navigator.onLine || !isQueueable(url, method)) {
-      if (method.toUpperCase() === 'POST' && typeof input === 'string') {
-        const target = new URL(url, window.location.href);
-        const headers = new Headers(init.headers || {});
-        if (target.origin === window.location.origin
-            && sendsOnce(target.pathname, headers)) {
-          return fetchOnce(nativeFetch, url, target.pathname, init, headers);
-        }
-      }
+    if (method.toUpperCase() !== 'POST' || typeof input !== 'string') {
       return nativeFetch(input, init);
     }
 
-    const body = await bodyToString(init && init.body);
-    const path = new URL(url, window.location.origin).pathname;
-    const saved = queuedDescription(path);
-    // If it was already tried with a signal, it keeps the number it had then.
-    const key = entryKey(path, init && init.body);
-    await queueRequest(path, 'POST', body, saved, refForEntry(key));
+    const target = new URL(url, window.location.href);
+    const path = target.pathname;
+    const headers = new Headers(init.headers || {});
+    if (target.origin !== window.location.origin || headers.has(ONCE_HEADER)) {
+      return nativeFetch(input, init);
+    }
+    const isForm = (headers.get('Accept') || '').includes('text/html');
+    if (isForm || !isQueueable(url, method)) {
+      return sendsOnce(headers)
+        ? fetchOnce(nativeFetch, url, path, init, headers)
+        : nativeFetch(input, init);
+    }
+
+    // Attendance and money. Sent if it can be, kept on the phone if not.
+    //
+    // It used to be kept only when the phone itself said it was offline. One
+    // bar that carries nothing, or a server still waking up, is "online", and
+    // there the mark was simply lost. The entry keeps the number it was first
+    // tried with, so if that attempt did arrive it is not written twice.
+    const tappedAt = Date.now();
+    const key = entryKey(path, init.body);
+    const ref = refForEntry(key);
+    if (navigator.onLine && !(await mustWait(path, init.body))) {
+      headers.set(ONCE_HEADER, ref);
+      try {
+        const res = await fetchWithin(nativeFetch, url,
+          Object.assign({}, init, { headers }), TAP_LIMIT_MS);
+        if (res.status < 500) unanswered.delete(key);
+        return res;
+      } catch (_) { /* no answer: it goes on the phone */ }
+    }
+    const saved = await keepOnPhone(path, init.body, ref, tappedAt);
     unanswered.delete(key);
-    await updateOfflineUI();
-    showSyncToast('No internet. ' + saved +
-                  ' and will upload automatically.', 'warning');
     return queuedResponse(saved);
   };
 }
@@ -363,6 +551,10 @@ function interceptOfflineForms() {
     e.preventDefault();
 
     const formData = new FormData(form);
+    if (canWait(new URL(action, window.location.href).pathname, formData)) {
+      await keepUnsentForm(action, formData, form);
+      return;
+    }
     const body = new URLSearchParams(formData).toString();
     const desc = form.dataset.offlineDesc || `Action: ${action}`;
 
@@ -411,10 +603,14 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) syncOnReturn();
 });
 
+// Changing screens redraws the bar at the top as well, hidden.
+document.addEventListener('page:load', () => { updateOfflineUI(); paintWaiting(); });
+
 document.addEventListener('DOMContentLoaded', async () => {
   interceptOfflineFetch();
   interceptOfflineForms();
   await updateOfflineUI();
+  await paintWaiting();
 
   if (navigator.onLine) {
     await syncPendingItems();

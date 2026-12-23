@@ -3796,10 +3796,24 @@ def profile_remove_avatar():
 
 VALID_ATTENDANCE_STATUSES = ('present', 'absent', 'late', 'leave')
 
+def _waited_on_phone():
+    """How long ago the button was pressed, for an entry kept on the phone.
+
+    offline-sync.js sends it in seconds. Without it a man marked at eight whose
+    entry arrived at two was written down as having come at two: late, and on
+    half a day's pay. Anything that is not a sensible number counts as none.
+    """
+    raw = request.headers.get('X-Waited', '')
+    if not re.fullmatch(r'[0-9]{1,7}', raw) or int(raw) > 60 * 86400:
+        return timedelta(0)
+    return timedelta(seconds=int(raw))
+
+
 def _attendance_timestamp(attendance_date):
     """Wall-clock time anchored to the selected attendance date, so backdated
     entries never mix today's date into check-in/out timestamps."""
-    return datetime.combine(attendance_date, now_ist().time())
+    return datetime.combine(attendance_date,
+                            (now_ist() - _waited_on_phone()).time())
 
 @app.route('/mark_attendance', methods=['POST'])
 @login_required

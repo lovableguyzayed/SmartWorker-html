@@ -1052,6 +1052,10 @@ TRANSLATIONS = {
         'Paid on their account': 'उनके खाते पर चुकाया गया',
         'Could not record the payment. Please try again.':
             'रक़म दर्ज नहीं हो सकी। दोबारा कोशिश करें।',
+        'Attendance saved on this phone': 'हाज़िरी इस फ़ोन में सेव हो गई',
+        'Payment saved on this phone': 'रक़म इस फ़ोन में सेव हो गई',
+        'It will upload by itself.': 'सिग्नल आते ही अपने आप चली जाएगी।',
+        'On this phone, waiting to upload': 'फ़ोन में सेव है, भेजना बाक़ी',
         'No answer from the server. Press the button again — it will not be recorded twice.':
             'सर्वर से जवाब नहीं आया। बटन दोबारा दबाएँ — रक़म दो बार दर्ज नहीं होगी।',
 

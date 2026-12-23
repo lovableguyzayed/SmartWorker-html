@@ -238,7 +238,15 @@
 </head>
 <body class="bg-gray-50 font-sans">
     <!-- Offline Indicator Bar -->
-    <div id="offline-indicator" class="hidden fixed top-0 left-0 right-0 z-50 bg-red-600 text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2">
+    {# The data- texts are for offline-sync.js, which says them itself: there
+       is no server answer to translate when there is no signal. #}
+    <div id="offline-indicator"
+         data-saved-mark="{{ _('Attendance saved on this phone') }}"
+         data-saved-pay="{{ _('Payment saved on this phone') }}"
+         data-later="{{ _('It will upload by itself.') }}"
+         data-waiting="{{ _('On this phone, waiting to upload') }}"
+         data-no-answer="{{ _('No answer from the server. Press the button again — it will not be recorded twice.') }}"
+         class="hidden fixed top-0 left-0 right-0 z-50 bg-red-600 text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2">
         {# fa-wifi-slash is a Pro icon and is not in the free set, so this
            bar has been showing its text beside an empty box. The plain
            plug, which does exist, reads as "not connected" well enough. #}

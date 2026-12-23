@@ -571,7 +571,7 @@ const NativeShell = {
             action.search = new URLSearchParams(fd).toString();
             this.visit(action.href);
         } else {
-            this.visit(action.href, { method, body: fd });
+            this.visit(action.href, { method, body: fd, form });
         }
     },
 
@@ -612,6 +612,7 @@ const NativeShell = {
             // No network and no cache — do a real navigation as last resort
             this.navigating = false;
             if ((opts.method || 'GET') === 'GET') location.href = href;
+            else if (window.keepUnsentForm) await window.keepUnsentForm(href, opts.body, opts.form);
             return;
         }
         this.navigating = false;
