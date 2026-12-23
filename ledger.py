@@ -170,7 +170,9 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     # Marking a payroll month paid is a statement about that month, so it is
     # never re-aimed at another one. Read from the saved row rather than
     # recomputed, so a later policy change cannot rewrite a closed month.
-    from_payroll = {k: p.settled_amount for k, p in payroll.items()
+    # Only what is not on the account already: a wage recorded as a payment and
+    # then marked paid was handed over once.
+    from_payroll = {k: p.own_settled for k, p in payroll.items()
                     if k in earned}
 
     applied = _allocate(span, earned, from_payroll, payments, allocation,

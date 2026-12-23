@@ -665,6 +665,15 @@ class PayrollRecord(db.Model):
     #: settled_amount, never directly.
     paid_amount = db.Column(db.Float, nullable=True)
 
+    #: How much of paid_amount was already on the worker's account as wage
+    #: payments when the month was marked paid. paid_amount stays the whole
+    #: sum the man received, because that is what freezes the month and what
+    #: his payslip prints; this says which part of it the account must not
+    #: count a second time. NULL on a month marked before this column existed:
+    #: nobody was asked then, and its figures stay as they were until the
+    #: owner has looked at it (/payroll/twice).
+    paid_on_account = db.Column(db.Float, nullable=True)
+
     #: Frozen copy of the salary breakdown and the policy that produced it,
     #: written when the row is finalised. Payroll used to be recomputed live
     #: from current settings every time it was displayed, so changing a rule
@@ -700,6 +709,12 @@ class PayrollRecord(db.Model):
         if self.status == 'paid':
             return max(0.0, round(float(self.net_pay or 0), 2))
         return 0.0
+
+    @property
+    def own_settled(self):
+        """The part of settled_amount that is written nowhere else, which is
+        the part the running account adds."""
+        return max(0.0, round(self.settled_amount - float(self.paid_on_account or 0), 2))
 
     @property
     def payment_state(self):

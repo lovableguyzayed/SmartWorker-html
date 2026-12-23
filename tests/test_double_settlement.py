@@ -1,61 +1,21 @@
-"""One wage, handed over once, recorded two ways, counted twice.
+"""One wage, handed over once and recorded two ways, counts once.
 
-This file records a bug that is NOT fixed, the warnings that now stand in
-front of it, and the regression I caused by trying to fix it. Read the whole
-docstring before changing any expectation here.
+There are two ways to say a month's wage was paid: a `wage_payment` on the
+transactions screen, and the Paid tick on the payroll screen. The running
+account used to add both. On a Rs 23,000 month: Rs 46,000 settled, the man
+Rs 23,000 in credit, and an employer holding that back from his next wage.
 
-THE BUG. There are two ways to say a month's wage was paid:
+This file once recorded that as a known, warned-about fault, because the first
+attempt to mend it broke something worse: storing only the difference in
+`paid_amount` unfroze the month, and a later correction rewrote what had been
+paid. `paid_amount` is therefore still the whole sum, and `paid_on_account`
+beside it says how much of it the account already had. The freezing checks
+below are the ones that caught the first attempt.
 
-  * a `wage_payment` on the transactions screen
-  * the Paid tick on the payroll screen, which writes `paid_amount`
-
-`ledger._allocate()` adds BOTH -- the payroll figure for the month, then
-settlement transactions on top. Measured on a Rs 23,000 month, in either
-order: Rs 46,000 settled, the man Rs 23,000 in credit. On a part payment
-(Rs 10,000 handed over, then the month ticked) Rs 33,000 and Rs 10,000 of
-phantom credit -- money an employer would hold back from next month's wage.
-
-WHY THE ARITHMETIC IS LEFT ALONE. I first made the tick, the part-payment
-modal and bulk mark-paid each subtract what was already on the account. That
-broke something worse. `paid_amount` is what `payment_state`,
-`_month_is_settled` and the payroll screen's `frozen` all read, so a month
-settled WITH an account payment stopped being frozen -- and a later
-correction then REWROTE its stored figure. Measured: a daily man paid
-Rs 6,000 for ten days, five more days marked afterwards, and the saved
-record moved from Rs 6,000 to Rs 9,000. Freezing exists to stop exactly
-that, and rewriting a paid month's history is worse than a wrong total.
-
-Fixing it properly means deciding whether the tick or the account is the
-single truth. The shape is known -- in the ledger, as max(declared,
-payments) per month rather than their sum, because the tick is a claim
-about a TOTAL and the payments are evidence of part of it -- but under
-'oldest_first' allocation "the payments for this month" is not even well
-defined, since a payment can be carried back to an older debt. That is a
-decision about the meaning of somebody's data, and it changes what the app
-says people are owed on records that already exist. It is the owner's.
-
-WHAT IS FIXED, and what this file guards:
-
-  * every path that can cause the double count says so and names the
-    remedy: the tick, the part-payment modal, bulk mark-paid, and recording
-    a wage payment against a month already ticked;
-  * the payroll screen counts wage payments on the account, so it no longer
-    reads "Pending, Rs 23,000 still owed" on a month that was paid -- which
-    is what made the tick get pressed a second time;
-  * the payslip counts them too, after the screen fix left it telling a
-    worker "Rs 0 was handed over for this month. Rs 23,000 is still owed,
-    because the attendance changed after payment" -- false, with an invented
-    reason, on the sheet he is read out;
-  * the part-payment modal is pre-filled with the TICK's own figure, not the
-    combined one, so opening it and pressing save changes nothing. Pre-filled
-    with the combined figure it caused a double count from touching nothing;
-  * freezing holds whether the month was settled by the tick or with an
-    account payment beside it. That is the regression guard.
-
-The double-count figures below are asserted deliberately. They are the
-current, warned-about state. If somebody fixes the underlying semantics
-these checks will fail -- which is the moment to come back and read this,
-not a reason to delete them.
+What may never happen again is guarded in both orders and on every path: the
+tick, the part-payment box, bulk mark-paid, and a payment entered against a
+month already ticked. Months ticked before this, and reviewed by the owner,
+are in tests/test_one_wage_once.py.
 
 Run from the project root:  python3 tests/test_double_settlement.py
 """
@@ -208,31 +168,29 @@ try:
             return c.post('/payroll/%d/toggle_paid' % record_of(wid).id,
                           follow_redirects=True)
 
-        print('\n--- the double count, and the warning in front of it ---')
+        print('\n--- the payment first, then the tick ---')
         a = make('11')
         generate()
         pay(a, 23000)
         check('the payment alone settles the month', account(a),
               (23000.0, 0.0))
         said = tick(a).get_data(as_text=True)
-        check('ticking it as well still counts the wage twice',
-              account(a), (46000.0, -23000.0))
-        check('but it says so, and names the remedy',
-              ('counts that money twice' in said
-               and 'Untick the month' in said)
-              or 'दो बार गिना' in said, True)
+        check('ticking it as well changes nothing', account(a), (23000.0, 0.0))
+        check('and it says so',
+              'nothing was added twice' in said
+              or 'दोबारा कुछ नहीं जोड़ा' in said, True)
 
-        print('\n--- the other order warns too ---')
+        print('\n--- the tick first, then the payment ---')
         b = make('22')
         generate()
         tick(b)
         said = pay(b, 23000).get_data(as_text=True)
-        check('the same twice', account(b), (46000.0, -23000.0))
-        check('and the note says the wage counts twice',
-              'counts the same wage twice' in said
-              or 'वही मज़दूरी दो बार गिनी जाएगी' in said, True)
+        check('it is stopped', account(b), (23000.0, 0.0))
+        check('and asked about',
+              'If this is that same money' in said
+              or 'अगर यह वही पैसा है' in said, True)
 
-        print('\n--- the part-payment modal warns ---')
+        print('\n--- the part-payment box ---')
         d = make('33')
         generate()
         pay(d, 10000)
@@ -240,11 +198,13 @@ try:
                    data={'paid_amount': '23000'}, follow_redirects=True)
         said = r.get_data(as_text=True)
         check('it stores what was typed', record_of(d).paid_amount, 23000.0)
-        check('and says that money is now counted twice',
-              'counts that money twice' in said
-              or 'दो बार गिना' in said, True)
+        check('and adds only what the account did not have', account(d),
+              (23000.0, 0.0))
+        check('and says how much that was',
+              'only ₹13,000 was added' in said
+              or 'सिर्फ़ ₹13,000 जोड़ा' in said, True)
 
-        print('\n--- bulk mark-paid warns ---')
+        print('\n--- bulk mark-paid ---')
         e = make('44')
         generate()
         pay(e, 23000)
@@ -253,10 +213,9 @@ try:
                          'month': str(MONTH), 'year': str(YEAR)})
         texts = ' '.join(x.get('text', '')
                          for x in (r.get_json() or {}).get('messages', []))
-        check('bulk counts it twice as well', account(e),
-              (46000.0, -23000.0))
+        check('bulk counts it once', account(e), (23000.0, 0.0))
         check('and bulk says so',
-              'counted twice' in texts or 'दो बार' in texts, True)
+              'Only the rest was added' in texts or 'सिर्फ़ बाक़ी रक़म' in texts, True)
 
         print('\n--- an ADVANCE on a paid month is a different thing ---')
         f = make('55')
@@ -336,16 +295,18 @@ try:
               (row_of(k)['status'], row_of(k)['txn_paid']),
               ('pending', 0.0))
 
-        print('\n--- the modal pre-fill is the TICK figure, not the total ---')
-        # Pre-filled with the combined figure, opening the modal and pressing
-        # save put the account's payment into the tick as well -- a double
-        # count from touching nothing.
+        print('\n--- the box is filled in with the month\'s total ---')
+        # Opening it and pressing save must change nothing.
         body = c.get('/payroll?month=%d&year=%d' % (MONTH, YEAR)).get_data(
             as_text=True)
         hit = re.search(r'data-act-args=.\[\d+, "%s 92", ([\d.]+), ([\d.]+)\]'
                         % MARK, body)
-        check('the modal offers the tick figure for a part-paid month',
-              hit.group(2) if hit else None, '0.0')
+        check('it offers what has been paid so far',
+              hit.group(2) if hit else None, '10000.0')
+        before = account(j)
+        c.post('/payroll/%d/settle' % record_of(j).id,
+               data={'paid_amount': hit.group(2)}, follow_redirects=True)
+        check('and saving that changes nothing', account(j), before)
 
         print('\n--- the SLIP says what the screen says ---')
 
@@ -355,9 +316,7 @@ try:
             return re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', b))
 
         # The slip prints what the employer DECLARED was handed over, which
-        # is what the man received. Deliberately not the account's combined
-        # figure: the account adds the tick and the payment (the known double
-        # count), and the sheet would read Paid Rs 46,000 on a Rs 23,000 wage.
+        # is what the man received, with the account's payment inside it.
         n = make('94')
         generate()
         pay(n, 23000)
@@ -411,11 +370,14 @@ try:
         'Recording this payment as well counts the same wage twice in their '
         'account. If this is the payment that month was ticked for, untick '
         'the month instead.',
-        '₹10,000 is already recorded as paid for that month on their '
-        'account. Ticking the month as well counts that money twice. Untick '
-        'the month and leave the payment, or remove the payment.',
-        '3 मज़दूर already had wages recorded on their account, so that money '
-        'is now counted twice. Untick those months, or remove the payments.',
+        '₹10,000 of it was already on their account, so only ₹13,000 was added.',
+        '₹10,000 is already on their account for this month. To make it less, '
+        'cancel that payment.',
+        'December 2026 is already marked paid for Rakesh Negi, who is owed ₹0 '
+        'now. If this is that same money, it is already counted. If it is '
+        'extra, record it as an advance.',
+        '3 मज़दूर already had wages recorded on their account. Only the rest '
+        'was added.',
     ]:
         hi = i18n.translate_flash(en, 'hi')
         check('translated: %s...' % en[:38], hi != en, True)

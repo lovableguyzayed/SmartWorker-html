@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Counted twice?') }}{% endblock %}
+
+{# Months marked paid before the app checked, beside a wage payment on the
+   account. Only the owner knows whether money went out once or twice. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('payroll') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold">{{ _('Counted twice?') }}</h1>
+            <div class="text-sm opacity-90">{{ _('Was this money handed over once, or two separate times?') }}</div>
+        </div>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    {% if not found %}
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 text-center">
+        <p class="text-sm text-gray-600">{{ _('Nothing here. No payment is counted twice.') }}</p>
+    </section>
+    {% endif %}
+
+    {% for f in found %}
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800 name-wrap">{{ f.worker.full_name }}</h2>
+        <div class="text-xs text-gray-500">{{ f.worker.worker_id }} · {{ _(month_names[f.record.month - 1]) }} {{ f.record.year }}</div>
+        <dl class="text-sm space-y-2 mt-3">
+            <div class="flex items-center justify-between gap-2">
+                <dt class="text-gray-600">{{ _('The month was worth') }}</dt>
+                <dd class="font-medium text-gray-800">{{ f.record.net_pay|money }}</dd>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+                <dt class="text-gray-600">{{ _('Marked paid on payroll') }}</dt>
+                <dd class="font-medium text-gray-800">{{ f.record.settled_amount|money }}</dd>
+            </div>
+            {% for t in f.entries %}
+            <div class="flex items-center justify-between gap-2">
+                <dt class="text-gray-600">{{ _('On the account') }} · {{ t.date|ldate('%d %b') }}{% if t.payment_mode %} · {{ _(mode_labels.get(t.payment_mode, '')) }}{% endif %}</dt>
+                <dd class="font-medium text-gray-800">{{ t.amount|money }}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+        <div class="space-y-2 mt-4">
+            {% for answer, label, tone in [('same', _('Same money: count it once'), 'bg-accent text-white'),
+                                           ('two', _('Two payments: leave it as it is'), 'border border-lightGray text-gray-700')] %}
+            <form method="POST" action="{{ url_for('payroll_twice_answer', record_id=f.record.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="answer" value="{{ answer }}">
+                <button type="submit" class="tap-target w-full p-3 rounded-xl text-sm font-medium {{ tone }}">{{ label }}</button>
+            </form>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+</main>
+{% endblock %}

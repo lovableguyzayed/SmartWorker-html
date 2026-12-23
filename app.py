@@ -440,6 +440,8 @@ SCHEMA_PATCHES = {
         # here together with status='paid' as "the whole net was paid", so
         # months settled before the upgrade do not reopen as unpaid.
         ('paid_amount', "FLOAT"),
+        # Empty on every month already marked, whose figures do not move.
+        ('paid_on_account', "FLOAT"),
     ],
     'worker_transactions': [
         ('payment_mode', "VARCHAR(20)"),

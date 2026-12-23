@@ -449,29 +449,15 @@ def _bulk_payroll(action):
             # other leaves a row whose badge says Pending above a figure
             # saying ₹11,500 was paid, and the running account believes the
             # figure.
-            # Top up, do not add on top. Writing the whole net here put
-            # the month's wage into the tick a second time when it had
-            # already been recorded as a wage payment on the account, and
-            # the running account adds both. Measured on a Rs 23,000 month
-            # already paid Rs 23,000 on the account: bulk said "Marked 1
-            # record paid" and the account read Rs 46,000 settled, the man
-            # Rs 23,000 in credit. Same bug as the single Paid tick had,
-            # left behind on the path that settles a whole roster at once.
-            #
-            # 'pending' still writes zero: that clears only the tick's own
-            # figure, and the account keeps whatever was really handed
-            # over, so nothing is double counted in that direction.
+            # What is already on the account is left out of what the account
+            # adds; see routes.declare_paid. 'pending' clears only the mark,
+            # and the account keeps whatever was really handed over.
             if action == 'paid':
-                # The whole net, not the difference. Subtracting here broke
-                # freezing: paid_amount is what payment_state and the
-                # payroll screen's `frozen` read, and a month settled with
-                # an account payment then stopped being frozen and had its
-                # stored figure rewritten by a later correction. Said out
-                # loud instead; see routes.payroll_toggle_paid.
-                if R.wage_paid_by_transactions(row.worker_id, month,
-                                               year) > 0.005:
+                if R.declare_paid(row, due) > 0.005:
                     topped_up += 1
-            row.paid_amount = (max(0.0, due) if action == 'paid' else 0.0)
+            else:
+                row.paid_amount = 0.0
+                row.paid_on_account = 0.0
             row.status = action
             row.finalized_at = now_ist() if action == 'paid' else None
         db.session.commit()
@@ -482,9 +468,8 @@ def _bulk_payroll(action):
         if topped_up:
             messages.append(_msg(
                 f'{topped_up} {_plural(topped_up, "record")} already had '
-                f'wages recorded on their account, so that money is now '
-                f'counted twice. Untick those months, or remove the '
-                f'payments.', 'warning'))
+                f'wages recorded on their account. Only the rest was added.',
+                'info'))
         if drawn:
             messages.append(_msg(
                 f'{drawn} {_plural(drawn, "worker")} had already drawn more '

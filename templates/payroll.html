@@ -154,6 +154,15 @@
     </section>
     {% endif %}
 
+    {% if twice_count %}
+    <a href="{{ url_for('payroll_twice') }}" class="block bg-red-50 border border-red-200 rounded-3xl p-4">
+        <p class="text-sm text-red-800 font-semibold">
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ _('%(count)s month(s) may have one payment counted twice.') % {'count': twice_count} }}
+        </p>
+        <p class="text-xs text-red-700 mt-1">{{ _('Marked paid, and the payment entered on the account as well. Press to look at each one.') }}</p>
+    </a>
+    {% endif %}
+
     <!-- Generate / Refresh -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <div>
@@ -321,20 +330,17 @@
                 {% if row.record_id %}
                 <div class="flex items-center gap-2 shrink-0">
                     <button type="button" data-act="openSettleModal"
-                            {# row.settled MINUS what came from the account: this
-                               box writes paid_amount, which is the tick's own
-                               figure. Pre-filling it with the combined total
-                               made opening the modal and pressing save put the
-                               account's payment into the tick as well -- a
-                               double count from touching nothing. #}
-                            data-act-args='[{{ row.record_id }}, {{ (row.worker.full_name)|tojson }}, {{ row.net_pay }}, {{ (row.settled - row.txn_paid)|round(2) }}]'
+                            {# The month's total, account payments included. The
+                               server leaves those out of what it adds, so
+                               opening this and pressing save changes nothing. #}
+                            data-act-args='[{{ row.record_id }}, {{ (row.worker.full_name)|tojson }}, {{ row.net_pay }}, {{ [row.settled, row.net_pay]|min|round(2) }}]'
                             class="tap-target px-3 py-2 bg-blue-50 text-blue-700 rounded-xl text-sm font-medium"
                             aria-label="{{ _('Record a part payment for') }} {{ row.worker.full_name }}">
                         <i class="fa-solid fa-indian-rupee-sign"></i>
                     </button>
                     <form method="POST" action="{{ url_for('payroll_toggle_paid', record_id=row.record_id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        {% if row.status == 'paid' and row.settled - row.txn_paid <= 0.005 %}
+                        {% if row.status == 'paid' and not row.marked %}
                         {# Settled by a payment recorded on the account, not
                            by this tick. "Mark Pending" cannot un-pay it —
                            the money really was handed over — and pressing

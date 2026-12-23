@@ -1002,6 +1002,20 @@ TRANSLATIONS = {
         'Not paid': 'अभी नहीं दिया',
         'Brought forward': 'पिछला बाक़ी',
         'Old balance': 'पुराना बाक़ी',
+        '%(count)s month(s) may have one payment counted twice.':
+            '%(count)s महीने में एक ही भुगतान शायद दो बार गिना गया है।',
+        'Marked paid, and the payment entered on the account as well. Press to look at each one.':
+            'महीना चुकाया हुआ भी दर्ज है और भुगतान खाते में भी। एक-एक देखने के लिए दबाएँ।',
+        'Counted twice?': 'दो बार गिना?',
+        'Was this money handed over once, or two separate times?':
+            'यह पैसा एक बार दिया था, या दो अलग बार?',
+        'Nothing here. No payment is counted twice.':
+            'यहाँ कुछ नहीं है। कोई भुगतान दो बार नहीं गिना गया।',
+        'The month was worth': 'महीने की मज़दूरी',
+        'Marked paid on payroll': 'वेतन वाली स्क्रीन पर चुकाया',
+        'On the account': 'खाते में',
+        'Same money: count it once': 'एक ही पैसा है: एक बार गिनो',
+        'Two payments: leave it as it is': 'दो अलग भुगतान हैं: ऐसे ही रहने दो',
         'Counted from': 'हिसाब शुरू',
         'Count money from': 'हिसाब किस दिन से',
         'Work and advances from before this day are not counted. Empty: from the join date.':
@@ -1999,6 +2013,9 @@ FLASH_MESSAGES = {
         'Please try it once more.':
             'ऐप बहुत देर बंद रहा, इसलिए वो सेव नहीं हुआ। एक बार फिर कोशिश करें।',
         'Please log in to access this page.': 'पहले लॉगिन करें।',
+        'It was already on their account, so nothing was added twice.':
+            'यह पैसा उनके खाते में पहले से था, इसलिए दोबारा कुछ नहीं जोड़ा गया।',
+        'That month has already been looked at.': 'यह महीना पहले ही देखा जा चुका है।',
         'Enter a valid date for when the account starts.':
             'हिसाब शुरू होने की सही तारीख़ भरें।',
         'The account cannot start on a day that has not come yet.':
@@ -2353,19 +2370,19 @@ _FLASH_PATTERNS_SOURCE = {
         # and a slot cannot carry that difference into Hindi.
         # The same fact in bulk: a count and a Hindi noun from
         # bulk._plural() in the slots, the verb last.
-        (r'^(\S+) (.+) already had wages recorded on their account, so that '
-         r'money is now counted twice\. Untick those months, or remove the '
-         r'payments\.$',
-         r'\1 \2 के खाते पर मज़दूरी पहले ही दर्ज थी, तो वह पैसा अब दो बार '
-         r'गिना जा रहा है। उन महीनों का निशान हटा दें, या भुगतान हटा दें।'),
-        # The arithmetic is deliberately not changed -- subtracting broke
-        # freezing -- so the sentence warns instead of reporting a top-up.
-        (r'^(\S+) is already recorded as paid for that month on their '
-         r'account\. Ticking the month as well counts that money twice\. '
-         r'Untick the month and leave the payment, or remove the payment\.$',
-         r'उस महीने के लिए \1 उनके खाते पर पहले ही चुकाया हुआ दर्ज है। महीने '
-         r'पर निशान भी लगाने से वह पैसा दो बार गिना जाता है। महीने का निशान '
-         r'हटा दें और भुगतान रहने दें, या भुगतान हटा दें।'),
+        (r'^(\S+) (.+) already had wages recorded on their account\. Only '
+         r'the rest was added\.$',
+         r'\1 \2 के खाते पर कुछ मज़दूरी पहले से दर्ज थी। सिर्फ़ बाक़ी रक़म जोड़ी गई।'),
+        (r'^(\S+) of it was already on their account, so only (\S+) was added\.$',
+         r'इसमें से \1 उनके खाते में पहले से था, इसलिए सिर्फ़ \2 जोड़ा गया।'),
+        (r'^(\S+) is already on their account for this month\. To make it less, '
+         r'cancel that payment\.$',
+         r'इस महीने के \1 उनके खाते में पहले से दर्ज हैं। कम करना हो तो वह भुगतान रद्द करें।'),
+        (r'^(.+?) (\d{4}) is already marked paid for (.+?), who is owed (\S+) now\. '
+         r'If this is that same money, it is already counted\. If it is extra, '
+         r'record it as an advance\.$',
+         r'\3 का \1 \2 पहले ही चुकाया हुआ दर्ज है, अब बाक़ी \4 है। अगर यह वही पैसा है '
+         r'तो वह पहले से गिना हुआ है। अलग से दिया है तो एडवांस में लिखें।'),
         # And the other order: a wage payment entered against a month that
         # was already ticked paid. The old sentence said "the amount is
         # recorded in their account", which was reassuring and wrong.

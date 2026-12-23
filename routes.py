@@ -4245,6 +4245,7 @@ def _build_payroll_rows(month, year):
         for txn in WorkerTransaction.query.filter(
             WorkerTransaction.worker_id.in_(worker_ids),
             WorkerTransaction.txn_type.in_(TRANSACTION_SETTLEMENT_TYPES),
+            WorkerTransaction.status != 'cancelled',
             WorkerTransaction.date >= start_date,
             WorkerTransaction.date <= end_date,
         ).all():
@@ -4284,7 +4285,8 @@ def _build_payroll_rows(month, year):
             # a figure saying ₹10,000 was paid.
             record_status = existing_record.payment_state
             record_id = existing_record.id
-            record_settled = existing_record.settled_amount
+            # What only the tick knows of; the account's part joins below.
+            record_settled = existing_record.own_settled
         else:
             record_status = 'unsaved'
             record_id = None
@@ -4329,7 +4331,8 @@ def _build_payroll_rows(month, year):
         # payroll has been generated, and there is nothing to freeze, badge
         # or toggle.
         txn_paid = wage_paid_by_worker.get(worker.id, 0.0)
-        if existing_record is not None and txn_paid > 0.005:
+        if existing_record is not None and (
+                txn_paid > 0.005 or existing_record.paid_on_account):
             record_settled = round(record_settled + txn_paid, 2)
             record_status = payment_state_for(record_settled, net_pay)
 
@@ -4410,6 +4413,9 @@ def _build_payroll_rows(month, year):
             # where the figure comes from instead of leaving an employer to
             # wonder why a month he never ticked reads Paid.
             'txn_paid': txn_paid,
+            # Marked here, whatever part of it the account already held. The
+            # screen offers to take the mark off, and only then.
+            'marked': bool(existing_record and existing_record.settled_amount > 0),
             'still_owed': round(max(net_pay - record_settled, 0.0), 2),
             # Nobody marked this man once, all period, and he is still
             # being paid. That follows from the employer's own setting for
@@ -4564,6 +4570,7 @@ def payroll():
         total_rows=total_rows,
         stale_count=stale,
         locked_count=locked,
+        twice_count=len(months_counted_twice()),
     )
 
 
@@ -4654,29 +4661,11 @@ def payroll_save():
 def wage_paid_by_transactions(worker_id, month, year):
     """Wages already recorded as handed over for that month, in rupees.
 
-    The app has two ways to say a month's wage was paid, and they did not
-    know about each other: a 'wage_payment' on the transactions screen, and
-    the Paid tick on the payroll screen, which writes paid_amount. The
-    statement adds BOTH into one bucket — ledger._allocate() adds the
-    payroll figure for the month and then lands settlement transactions on
-    top — so one wage, handed over once and recorded both ways, counted
-    twice.
-
-    Measured on a monthly man at ₹23,000, in either order:
-
-        a ₹23,000 wage payment recorded   settled ₹23,000, square
-        then the month ticked Paid        settled ₹46,000, ₹23,000 IN CREDIT
-
-    and worse on a part payment, because that is the case an employer
-    actually meets:
-
-        ₹10,000 of ₹23,000 handed over   settled ₹10,000, ₹13,000 owed
-        the payroll row still read        PENDING, settled ₹0
-        so he ticks the month Paid        settled ₹33,000, ₹10,000 in credit
-
-    The row reading "pending" after ₹10,000 was handed over is what invites
-    the second entry. Nothing warned him: the flash said only "marked as
-    Paid".
+    The app has two ways to say a month's wage was paid: a 'wage_payment' on
+    the transactions screen, and the Paid tick on the payroll screen. One wage,
+    handed over once and recorded both ways, used to count twice: a Rs 23,000
+    month came out as Rs 46,000 settled. The tick now asks here how much is
+    already on the account and leaves that part out (declare_paid).
 
     Dated by the transaction's own month, which is how the default
     allocation places it. Under 'oldest_first' a payment can be carried
@@ -4686,11 +4675,112 @@ def wage_paid_by_transactions(worker_id, month, year):
     rows = WorkerTransaction.query.filter(
         WorkerTransaction.worker_id == worker_id,
         WorkerTransaction.txn_type.in_(TRANSACTION_SETTLEMENT_TYPES),
+        WorkerTransaction.status != 'cancelled',
         db.extract('month', WorkerTransaction.date) == month,
         db.extract('year', WorkerTransaction.date) == year,
     ).all()
     rows = _since_account_start(Worker.query.filter_by(id=worker_id).first(), rows)
     return round(sum(float(r.amount or 0) for r in rows), 2)
+
+
+def declare_paid(record, amount):
+    """Mark `amount` as what the man has received for this month, in all.
+
+    Returns how much of it was on his account already. The whole sum is still
+    stored: paid_amount is what freezes the month, and storing the difference
+    there let a later correction rewrite a month that had been paid.
+    """
+    already = min(max(0.0, amount), wage_paid_by_transactions(
+        record.worker_id, record.month, record.year))
+    record.paid_amount = max(0.0, amount)
+    record.paid_on_account = already
+    return already
+
+
+def already_paid_by_tick(worker, on_date, amount, txn_type):
+    """Why this wage payment cannot be the first word on this money, or None.
+
+    The other order of the same mistake: the month is marked paid, and then
+    the payment is entered. Paying off an older month from here is ordinary
+    and passes; more than he is owed altogether can only be the same money
+    again, or money ahead of the work, which is an advance.
+    """
+    if txn_type not in TRANSACTION_SETTLEMENT_TYPES:
+        return None
+    record = PayrollRecord.query.filter_by(
+        worker_id=worker.id, month=on_date.month, year=on_date.year).first()
+    if not record or record.payment_state != 'paid' or record.settled_amount <= 0:
+        return None
+    owed = max(0.0, worker_ledger(worker)['outstanding'])
+    if amount <= owed + 0.5:
+        return None
+    return (f'{MONTH_NAMES[on_date.month - 1]} {on_date.year} is already marked '
+            f'paid for {worker.full_name}, who is owed {money.money(owed)} now. '
+            f'If this is that same money, it is already counted. If it is '
+            f'extra, record it as an advance.')
+
+
+def months_counted_twice():
+    """Months marked paid before the app asked, beside a wage payment.
+
+    Only where the two together come to more than the month was worth: a part
+    marked here and the rest paid there is ordinary. Nothing is changed by
+    finding them. Whether it was one payment or two only the owner knows.
+    """
+    records = [r for r in PayrollRecord.query.filter(
+        PayrollRecord.paid_on_account.is_(None)).all() if r.settled_amount > 0]
+    if not records:
+        return []
+    paid = {}
+    for t in WorkerTransaction.query.filter(
+            WorkerTransaction.worker_id.in_({r.worker_id for r in records}),
+            WorkerTransaction.txn_type.in_(TRANSACTION_SETTLEMENT_TYPES),
+            WorkerTransaction.status != 'cancelled').all():
+        paid.setdefault((t.worker_id, t.date.year, t.date.month), []).append(t)
+    found = []
+    for r in records:
+        worker = r.worker
+        entries = _since_account_start(worker, paid.get((r.worker_id, r.year, r.month), []))
+        if not worker or not entries:
+            continue
+        start = worker.pay_start
+        if start and (r.year, r.month) < (start.year, start.month):
+            continue
+        on_account = round(sum(float(t.amount or 0) for t in entries), 2)
+        if r.settled_amount + on_account <= float(r.net_pay or 0) + 0.5:
+            continue
+        found.append({'record': r, 'worker': worker, 'on_account': on_account,
+                      'entries': sorted(entries, key=lambda t: t.date),
+                      'twice': min(on_account, r.settled_amount)})
+    found.sort(key=lambda f: (f['worker'].full_name or '', f['record'].year,
+                              f['record'].month))
+    return found
+
+
+@app.route('/payroll/twice')
+@admin_required
+def payroll_twice():
+    """Each such month, with both figures, for the owner to decide."""
+    return render_template('payroll_twice.html', found=months_counted_twice(),
+                           month_names=MONTH_NAMES, mode_labels=PAYMENT_MODE_LABELS)
+
+
+@app.route('/payroll/<int:record_id>/twice', methods=['POST'])
+@admin_required
+def payroll_twice_answer(record_id):
+    record = tenant_get_or_404(PayrollRecord, record_id)
+    # Read afresh, so that an answer given on yesterday's screen, or pressed
+    # twice, cannot be applied to figures it was not about.
+    hit = next((f for f in months_counted_twice() if f['record'].id == record.id), None)
+    if hit is None:
+        flash('That month has already been looked at.', 'info')
+        return redirect(url_for('payroll_twice'))
+    same = request.form.get('answer') == 'same'
+    record.paid_on_account = hit['twice'] if same else 0.0
+    db.session.commit()
+    owed = worker_ledger(record.worker)['outstanding']
+    flash(f'{record.worker.full_name}: {money.money(owed)} owed as of today.', 'success')
+    return redirect(url_for('payroll_twice'))
 
 
 @app.route('/payroll/<int:record_id>/toggle_paid', methods=['POST'])
@@ -4721,28 +4811,13 @@ def payroll_toggle_paid(record_id):
                                 year=record.year))
 
     closing = record.payment_state == 'paid'
-    already = 0.0 if closing else wage_paid_by_transactions(
-        record.worker_id, record.month, record.year)
+    already = 0.0
     if closing:
         record.paid_amount = 0.0
+        record.paid_on_account = 0.0
         record.status = 'pending'
     else:
-        # The whole wage, not the difference. Subtracting here is what I
-        # tried first, and it broke something worse than the bug: paid_amount
-        # is what payment_state, _month_is_settled and the payroll screen's
-        # `frozen` all read, so a month settled WITH an account payment
-        # stopped being frozen -- and a later correction then REWROTE its
-        # stored figure. Measured: a daily man paid Rs 6,000 for ten days,
-        # five more days marked afterwards, and the saved record moved from
-        # Rs 6,000 to Rs 9,000. Freezing exists to stop exactly that.
-        #
-        # So the arithmetic is left alone and the double count is said out
-        # loud instead. Fixing it properly means deciding whether the tick
-        # or the account is the single truth -- in the ledger, as
-        # max(declared, payments) rather than their sum -- and in
-        # 'oldest_first' allocation "the payments for this month" is not
-        # even well defined. That is the owner's decision, not a cleanup.
-        record.paid_amount = max(0.0, due)
+        already = declare_paid(record, due)
         record.status = 'paid'
     # Stamp the moment it became history. Re-opening a record clears the stamp
     # so the next save is free to recalculate it.
@@ -4754,16 +4829,14 @@ def payroll_toggle_paid(record_id):
         f'{MONTH_NAMES[record.month - 1]} {record.year}.',
         'success',
     )
-    # Say what was already on record, because the figure written here is not
-    # the whole month's wage when something has been. Two sentences rather
-    # than one with the amount's meaning in a slot: "nothing further" and
-    # "this much further" are different facts, and a Hindi pattern copies a
-    # slot across untouched.
-    if not closing and already > 0.005:
-        flash(f'{money.money(already)} is already recorded as paid for that '
-              f'month on their account. Ticking the month as well counts '
-              f'that money twice. Untick the month and leave the payment, '
-              f'or remove the payment.', 'warning')
+    # Two sentences rather than one with the meaning in a slot: "nothing
+    # further" and "this much further" are different facts, and a Hindi pattern
+    # copies a slot across untouched.
+    if already > 0.005 and due - already > 0.005:
+        flash(f'{money.money(already)} of it was already on their account, so '
+              f'only {money.money(due - already)} was added.', 'info')
+    elif already > 0.005:
+        flash('It was already on their account, so nothing was added twice.', 'info')
     return redirect(url_for('payroll', month=record.month, year=record.year))
 
 
@@ -4794,22 +4867,17 @@ def payroll_settle(record_id):
               f'Record the extra as an advance instead.', 'error')
         return redirect(target)
 
-    # The typed figure is the month's cumulative total, and the screen it
-    # is read off now shows wage payments on the account as part of that
-    # total -- the modal is even pre-filled from it. So the tick must hold
-    # only the difference, or the account counts the payment twice.
-    #
-    # Measured before this: a Rs 23,000 month already paid Rs 23,000 on the
-    # account pre-filled the modal with Rs 23,000, and pressing save made
-    # the account read Rs 46,000 settled and the man Rs 23,000 in credit.
-    # My own screen fix is what put the account's payment into the
-    # pre-fill, so this one I made worse before I made it better.
-    #
-    # The STATUS is judged on the total, not on the reduced figure, or a
-    # month settled in full would badge itself partial.
+    # The typed figure is the month's total, with what is already on the
+    # account inside it; the box is filled in with that total. Less than the
+    # account already holds would say that some of those payments did not
+    # happen, and that is said on the payment itself. Nought reopens the month.
     already = wage_paid_by_transactions(record.worker_id, record.month,
                                         record.year)
-    record.paid_amount = amount
+    if 0 < amount < min(already, due) - 0.005:
+        flash(f'{money.money(already)} is already on their account for this '
+              f'month. To make it less, cancel that payment.', 'error')
+        return redirect(target)
+    already = declare_paid(record, amount)
     record.status = record.payment_state
     # Only a month settled in full is history and frozen against
     # recalculation; a part-paid month is still open.
@@ -4828,14 +4896,11 @@ def payroll_settle(record_id):
               f'{money.money(round(due - amount, 2))} still owed.', 'success')
     else:
         flash(f'{who}: reopened, nothing recorded as paid.', 'success')
-    # Say what of the total was already on record, in the same two
-    # sentences the Paid tick uses, so the Hindi written for them covers
-    # this route too.
-    if already > 0.005:
-        flash(f'{money.money(already)} is already recorded as paid for that '
-              f'month on their account. Ticking the month as well counts '
-              f'that money twice. Untick the month and leave the payment, '
-              f'or remove the payment.', 'warning')
+    if already > 0.005 and amount - already > 0.005:
+        flash(f'{money.money(already)} of it was already on their account, so '
+              f'only {money.money(amount - already)} was added.', 'info')
+    elif already > 0.005:
+        flash('It was already on their account, so nothing was added twice.', 'info')
     return redirect(target)
 
 
@@ -4888,6 +4953,13 @@ def _worker_slip_context(worker, month, year):
             (pay_summary.get('salary_breakdown') or {}).get('salary_basis', 'fixed'),
             'Fixed days'),
         payroll_record=payroll,
+        # What he has been given for the month. The marked total, unless a
+        # payment inside that total has since been cancelled.
+        slip_paid=(None if payroll is None else payroll.settled_amount
+                   if payroll.paid_on_account is None else round(
+                       payroll.own_settled + min(
+                           payroll.paid_on_account,
+                           wage_paid_by_transactions(worker.id, month, year)), 2)),
         # The money taken and added during the month, itemised. The slip
         # used to show a single "transaction deductions" figure, which
         # answers how much but never what for — and "what was that ₹20,000"
@@ -5205,7 +5277,8 @@ def supervisor_transaction():
         return redirect(back)
 
     worker = tenant_get_or_404(Worker, worker_id)
-    too_early = before_account_start(worker, on_date)
+    too_early = (before_account_start(worker, on_date)
+                 or already_paid_by_tick(worker, on_date, amount, txn_type))
     if too_early:
         flash(too_early, 'error')
         return redirect(back)
@@ -6210,7 +6283,10 @@ def transactions_save():
               'actually changed hands.', 'error')
         return redirect(redirect_to)
 
-    too_early = before_account_start(worker, txn_date)
+    too_early = (before_account_start(worker, txn_date)
+                 # Not on a correction: that money is on the account already.
+                 or (None if txn_id else already_paid_by_tick(
+                     worker, txn_date, amount, txn_type)))
     if too_early:
         flash(too_early, 'error')
         return redirect(redirect_to)
@@ -7344,7 +7420,8 @@ def api_attendance_transaction():
                                               'it actually changed hands.'}],
                         'day': _day_payload(on_date)}), 200
 
-    too_early = before_account_start(worker, on_date)
+    too_early = (before_account_start(worker, on_date)
+                 or already_paid_by_tick(worker, on_date, amount, txn_type))
     if too_early:
         return jsonify({'success': False,
                         'messages': [{'category': 'error', 'text': too_early}],
@@ -7563,7 +7640,8 @@ def api_worker_transaction():
     on_date = parse_date_or(request.form.get('date')) or today_ist()
     if on_date > today_ist():
         messages.append({'category': 'error', 'text': 'That date is in the future.'})
-    too_early = before_account_start(worker, on_date)
+    too_early = (before_account_start(worker, on_date)
+                 or already_paid_by_tick(worker, on_date, amount, txn_type))
     if too_early:
         messages.append({'category': 'error', 'text': too_early})
 
