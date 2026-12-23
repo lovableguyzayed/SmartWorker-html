@@ -17,20 +17,31 @@
     to   { opacity: 1; transform: translateX(0); }
 }
 
+/* `backwards`, never `both` or `forwards`. Holding the last frame leaves a
+   transform on this element for good, and inside a transformed element
+   `position: fixed` means "fixed to the element", which is as tall as the whole
+   list. Every popup on a scrolled or a long screen opened out of sight: the
+   Assign form was 700px below the bottom of the phone.
+   tests/test_popups_on_screen.py opens every one of them. */
 #mobile-app {
-    animation: pageSlideIn 0.18s ease-out both;
+    animation: pageSlideIn 0.18s ease-out backwards;
 }
-#mobile-app.screen-push { animation: screenPush 0.19s cubic-bezier(.22,.61,.36,1) both; }
-#mobile-app.screen-pop  { animation: screenPop  0.19s cubic-bezier(.22,.61,.36,1) both; }
+#mobile-app.screen-push { animation: screenPush 0.19s cubic-bezier(.22,.61,.36,1) backwards; }
+#mobile-app.screen-pop  { animation: screenPop  0.19s cubic-bezier(.22,.61,.36,1) backwards; }
 
 /* Someone who has asked for less movement gets the screen, not the
-   journey. `both` above holds the opening frame, so the animation has to
+   journey. `backwards` above holds the opening frame, so the animation has to
    be removed rather than merely shortened or the screen stays invisible. */
 @media (prefers-reduced-motion: reduce) {
     #mobile-app,
     #mobile-app.screen-push,
     #mobile-app.screen-pop { animation: none; }
 }
+
+/* A popup goes over the tab bar. Both were z-50 and the bar comes later in the
+   page, so on a short phone it lay across the popup's own buttons: a press on
+   Save opened Workers. */
+.fixed.inset-0.z-50 { z-index: 60; }
 
 /* ── Native touch & scroll feel ── */
 html {
