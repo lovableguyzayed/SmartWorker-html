@@ -18,6 +18,7 @@ listed in the audit as a decision because it is a schema change.
 import hashlib
 import hmac
 import re
+import secrets
 import threading
 import time
 
@@ -34,6 +35,8 @@ LIMITS = {
     'otp_fail_ip': (20, 60 * 60),        # wrong codes from one address
     'pw_fail_id': (8, 15 * 60),          # wrong passwords for one login
     'pw_fail_ip': (30, 15 * 60),         # wrong passwords from one address
+    'rc_fail_id': (5, 60 * 60),          # wrong recovery codes for one login
+    'rc_fail_ip': (15, 60 * 60),         # wrong recovery codes from one address
 }
 
 _lock = threading.Lock()
@@ -133,6 +136,24 @@ def was_used(nonce):
     with _lock:
         exp = _used.get(nonce)
         return bool(exp and exp >= _now())
+
+
+# ---- the recovery code -----------------------------------------------------
+
+#: Read off paper, often by somebody else, so nothing that looks like another
+#: character: no 0 or O, no 1, I or L.
+_CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+
+
+def new_recovery_code():
+    """Sixteen characters in fours. 79 bits: not to be guessed at any speed."""
+    return '-'.join(''.join(secrets.choice(_CODE_LETTERS) for _ in range(4))
+                    for _ in range(4))
+
+
+def plain_code(value):
+    """The code however it was typed: small letters, spaces, no dashes."""
+    return ''.join(ch for ch in (value or '').upper() if ch.isalnum())
 
 
 # ---- Indian mobile numbers -------------------------------------------------

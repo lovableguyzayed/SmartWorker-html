@@ -30,6 +30,12 @@ class User(UserMixin, db.Model):
     # Supabase Auth is the identity provider. Passwords live in Supabase, so the
     # local hash is now optional (kept for any legacy/local-only accounts).
     password_hash = db.Column(db.String(256), nullable=True)
+    #: An owner's way back in when the password is forgotten: a hash of a code
+    #: the app showed once, for writing down on paper. Many owners here have
+    #: no email, and without this a forgotten password was the end of it.
+    #: Used once and gone. See recover_with_code() in routes.py.
+    recovery_hash = db.Column(db.String(256), nullable=True)
+    recovery_made_at = db.Column(db.DateTime, nullable=True)
     # Links this app user to its Supabase Auth user (UUID). Unique when set.
     supabase_uid = db.Column(db.String(64), unique=True, nullable=True, index=True)
     # Workspace this user belongs to. Null only for legacy rows pre-migration.

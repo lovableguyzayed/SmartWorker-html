@@ -17,6 +17,7 @@ from flask_login import LoginManager, login_user, logout_user, login_required, c
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, joinedload
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 from PIL import Image as PILImage, ImageOps as PILImageOps
 from flask_wtf.csrf import CSRFError, generate_csrf
@@ -1329,6 +1330,19 @@ def tenant_get(model, entity_id):
     return model.query.filter_by(id=entity_id, account_id=account_id).first()
 
 # Authentication Routes
+def logins_named(identifier):
+    """The logins somebody could mean by this: a username, email or mobile.
+
+    The phone is only compared when the identifier is one: a username
+    normalises to '', and '' must not match a row with an empty phone.
+    """
+    normalized_phone = normalize_mobile_number(identifier)
+    clauses = [User.username == identifier, User.email == identifier.lower()]
+    if normalized_phone:
+        clauses.append(User.phone.in_(authguard.stored_forms(normalized_phone)))
+    return User.query.filter(db.or_(*clauses))
+
+
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -1347,13 +1361,7 @@ def login():
             return render_template('login.html'), 429
 
         # Resolve any local user matching the identifier (username/email/phone).
-        # The phone is only compared when the identifier is one: a username
-        # normalises to '', and '' must not match a row with an empty phone.
-        normalized_phone = normalize_mobile_number(identifier)
-        clauses = [User.username == identifier, User.email == identifier.lower()]
-        if normalized_phone:
-            clauses.append(User.phone.in_(authguard.stored_forms(normalized_phone)))
-        local = User.query.filter(db.or_(*clauses)).first()
+        local = logins_named(identifier).first()
 
         # Supabase is the identity provider for owner/admin accounts (anyone
         # with a Supabase uid) and for logging in by email. Local-only staff
@@ -1575,14 +1583,92 @@ def register():
 @app.route('/forgot-password', methods=['GET', 'POST'])
 def forgot_password():
     if request.method == 'POST':
+        if 'code' in request.form:
+            return recover_with_code()
         email = request.form.get('email', '').strip().lower()
-        if supabase_auth.enabled() and email:
+        if not supabase_auth.enabled():
+            # It used to say a link had been sent. Nothing sends any.
+            flash('Password reset by email is not switched on in this app.', 'error')
+            return redirect(url_for('forgot_password'))
+        if email:
             redirect_to = url_for('reset_password', _external=True)
             supabase_auth.send_recovery(email, redirect_to)
         # Always report success so we never reveal which emails are registered.
         flash('If an account exists for that email, a password reset link has been sent.', 'success')
         return redirect(url_for('login'))
-    return render_template('forgot_password.html')
+    return render_template('forgot_password.html',
+                           email_reset=supabase_auth.enabled())
+
+
+def owned_by_supabase(user):
+    return bool(user.supabase_uid and supabase_auth.enabled())
+
+
+def may_have_recovery_code(user):
+    """An owner or manager whose password this server is able to change.
+
+    Not staff: a munshi's or a mukadam's password is set by the owner, and a
+    second way in for them would be one the owner does not know of.
+    """
+    return bool(user.is_authenticated and user.is_admin and (
+        not owned_by_supabase(user) or supabase_auth.can_set_password()))
+
+
+#: Compared against when nobody matches, so that a wrong number takes as long
+#: as a wrong code and the time says nothing.
+_NO_CODE = generate_password_hash(secrets.token_urlsafe(24))
+
+
+def recover_with_code():
+    """A new password for whoever holds the code written down on paper."""
+    def again(message):
+        flash(message, 'error')
+        return render_template('forgot_password.html',
+                               email_reset=supabase_auth.enabled())
+
+    identifier = (request.form.get('username') or '').strip()
+    code = authguard.plain_code(request.form.get('code'))
+    password = request.form.get('new_password') or ''
+    ip, id_key = authguard.client_ip(), identifier.lower()
+    wait = max(authguard.blocked_for('rc_fail_id', id_key),
+               authguard.blocked_for('rc_fail_ip', ip))
+    if wait:
+        return again('Too many attempts. Please try again in %d minutes.'
+                     % authguard.minutes(wait)), 429
+    # Said before the code is looked at, so that a slip in the new password
+    # does not cost the one use of the code.
+    if len(password) < 8:
+        return again('Password must be at least 8 characters long')
+    if password != request.form.get('confirm_password'):
+        return again('New passwords do not match')
+
+    user = next((u for u in logins_named(identifier).all()
+                 if u.is_admin and u.recovery_hash and u.status != 'disabled'), None) \
+        if identifier else None
+    right = check_password_hash(user.recovery_hash if user else _NO_CODE, code)
+    if not user or not right:
+        authguard.record('rc_fail_id', id_key)
+        authguard.record('rc_fail_ip', ip)
+        return again('That number and recovery code do not match.')
+
+    if owned_by_supabase(user):
+        result = supabase_auth.admin_set_password(user.supabase_uid, password)
+        if not result['ok']:
+            return again('Could not change password. Please try again.')
+    else:
+        user.set_password(password)
+    user.recovery_hash = None
+    user.recovery_made_at = None
+    # Seen by whoever runs the business, should it not have been them.
+    db.session.add(Notification(
+        account_id=user.account_id, category='system',
+        title='Password changed with the recovery code', body=user.full_name))
+    db.session.commit()
+    for bucket in ('rc_fail_id', 'pw_fail_id'):
+        authguard.clear(bucket, id_key)
+    flash('Password changed. Sign in with it, then make a new recovery code '
+          'in Profile: the old one is used up.', 'success')
+    return redirect(url_for('login'), code=303)
 
 
 @app.route('/reset-password', methods=['GET'])
@@ -1673,6 +1759,8 @@ def dashboard():
     ).order_by(ClosureDay.date).limit(5).all()
     
     return render_template('dashboard.html',
+                         needs_recovery_code=(may_have_recovery_code(current_user)
+                                              and not current_user.recovery_hash),
                          total_workers=total_workers,
                          present_today=present_today,
                          attendance_percentage=round((present_today/total_workers*100) if total_workers > 0 else 0, 1),
@@ -3843,10 +3931,34 @@ def profile():
                 flash('Password changed successfully', 'success')
             else:
                 flash('Current password is incorrect', 'error')
-        
+
+        elif action == 'make_recovery_code' and may_have_recovery_code(current_user):
+            # The password again, because a phone left lying signed in must not
+            # be enough to make a key to the business.
+            given = request.form.get('current_password') or ''
+            right = (supabase_auth.sign_in(current_user.email, given)['ok']
+                     if owned_by_supabase(current_user)
+                     else current_user.check_password(given))
+            if not right:
+                flash('Current password is incorrect', 'error')
+                return redirect(url_for('profile'))
+            code = authguard.new_recovery_code()
+            current_user.recovery_hash = generate_password_hash(authguard.plain_code(code))
+            current_user.recovery_made_at = now_ist()
+            db.session.commit()
+            # Drawn on this answer and nowhere else. A flash would have put it
+            # in the session cookie, which anybody holding it can read.
+            return profile_screen(recovery_code=code)
+
         return redirect(url_for('profile'))
 
-    return render_template('profile.html', Worker=Worker, AttendanceRecord=AttendanceRecord, date=ISTDate)
+    return profile_screen()
+
+
+def profile_screen(**more):
+    return render_template('profile.html', Worker=Worker, AttendanceRecord=AttendanceRecord,
+                           date=ISTDate, can_recover=may_have_recovery_code(current_user),
+                           **more)
 
 USER_AVATAR_UPLOAD_DIR = os.path.join(app.static_folder, 'uploads', 'avatars')
 

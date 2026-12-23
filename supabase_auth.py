@@ -132,3 +132,16 @@ def admin_create_user(email, password, full_name=None, email_confirm=True):
     if not ok:
         return {'ok': False, 'error': res.get('error')}
     return {'ok': True, 'user': res}
+
+
+def can_set_password():
+    """Whether a password can be set for somebody who cannot sign in."""
+    return bool(enabled() and SUPABASE_SERVICE_KEY)
+
+
+def admin_set_password(uid, new_password):
+    """Set a user's password with the service key, for a recovery code that
+    routes.recover_with_code() has already checked. Server side only."""
+    ok, res = _call('PUT', '/admin/users/%s' % uid, {'password': new_password},
+                    bearer=SUPABASE_SERVICE_KEY, apikey=SUPABASE_SERVICE_KEY)
+    return {'ok': ok, 'error': None if ok else res.get('error')}

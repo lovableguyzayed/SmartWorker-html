@@ -373,6 +373,8 @@ SCHEMA_PATCHES = {
         ('assigned_worker_ids', "TEXT"),
         ('can_mark_attendance', "BOOLEAN NOT NULL DEFAULT 0"),
         ('can_record_transactions', "BOOLEAN NOT NULL DEFAULT 0"),
+        ('recovery_hash', "VARCHAR(256)"),
+        ('recovery_made_at', "DATETIME"),
     ],
     'salary_policies': [
         # What a day with no attendance row is worth. 'paid' is what the

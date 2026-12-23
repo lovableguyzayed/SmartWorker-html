@@ -33,7 +33,8 @@ import zipfile
 
 #: Columns never written to a backup, by table. Secrets and bulk.
 OMITTED = {
-    'users': ('password_hash', 'supabase_uid', 'profile_image'),
+    'users': ('password_hash', 'recovery_hash', 'recovery_made_at',
+              'supabase_uid', 'profile_image'),
     'workers': ('profile_image', 'qr_code'),
     'accounts': ('owner_uid',),
 }
@@ -56,8 +57,8 @@ WHAT THIS IS
     database behind the application goes away.
 
 WHAT IS NOT IN IT
-    - Passwords. These are never put in a file. If this data is ever
-      loaded back, every login's password has to be set again.
+    - Passwords and recovery codes. These are never put in a file. If this
+      data is ever loaded back, every login's password has to be set again.
     - Photographs and QR images, because they would make this file
       enormous. The workers and their details are all here; only the
       pictures are missing.

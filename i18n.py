@@ -792,6 +792,31 @@ TRANSLATIONS = {
         'Username or Email': 'यूज़रनेम या ईमेल',
         'Remember me': 'मुझे याद रखें',
         'Forgot Password?': 'पासवर्ड भूल गए?',
+        'With the recovery code you wrote down': 'काग़ज़ पर लिखे रिकवरी कोड से',
+        'Recovery code': 'रिकवरी कोड',
+        'Set new password': 'नया पासवर्ड रखें',
+        'Or get a link by email': 'या ईमेल पर लिंक मँगाएँ',
+        'Send link': 'लिंक भेजें',
+        'Staff and workers: ask the owner, who can give you a new password from the app.':
+            'मुंशी, मुकादम और मज़दूर: मालिक से कहें, वे ऐप से नया पासवर्ड दे सकते हैं।',
+        'Back to sign in': 'लॉगिन पर वापस',
+        'Your recovery code': 'आपका रिकवरी कोड',
+        'Write it on paper and keep it at home. It is shown only once. If you forget your password, this code lets you set a new one.':
+            'इसे काग़ज़ पर लिखकर घर में रखें। यह सिर्फ़ एक बार दिखता है। पासवर्ड भूलने पर इसी कोड से नया पासवर्ड रख सकेंगे।',
+        'Do not give it to anybody. Whoever has it can open your business.':
+            'यह किसी को न दें। जिसके पास यह कोड है, वह आपका पूरा हिसाब खोल सकता है।',
+        'Make a recovery code': 'रिकवरी कोड बनाएँ',
+        'Last made': 'पिछली बार बनाया',
+        'Not made yet. Without it a forgotten password locks you out.':
+            'अभी नहीं बनाया। इसके बिना पासवर्ड भूलने पर आप बाहर रह जाएँगे।',
+        'Keep paper and pen ready: the code is shown only once. An older code stops working.':
+            'काग़ज़ और पेन तैयार रखें: कोड सिर्फ़ एक बार दिखेगा। पुराना कोड बंद हो जाएगा।',
+        'Show the code': 'कोड दिखाएँ',
+        'If you forget your password, there is no way back in yet.':
+            'पासवर्ड भूल गए तो अभी वापस आने का कोई रास्ता नहीं है।',
+        'Press here, make a recovery code and write it on paper.':
+            'यहाँ दबाएँ, रिकवरी कोड बनाएँ और काग़ज़ पर लिख लें।',
+        'Password changed with the recovery code': 'रिकवरी कोड से पासवर्ड बदला गया',
         'Sign In to Dashboard': 'डैशबोर्ड में लॉगिन करें',
         'OR': 'या',
         'Mobile Number for OTP Login': 'OTP से लॉगिन के लिए मोबाइल नंबर',
@@ -2015,6 +2040,12 @@ FLASH_MESSAGES = {
         'Please log in to access this page.': 'पहले लॉगिन करें।',
         'It was already on their account, so nothing was added twice.':
             'यह पैसा उनके खाते में पहले से था, इसलिए दोबारा कुछ नहीं जोड़ा गया।',
+        'That number and recovery code do not match.':
+            'यह नंबर और रिकवरी कोड आपस में नहीं मिलते।',
+        'Password changed. Sign in with it, then make a new recovery code in Profile: the old one is used up.':
+            'पासवर्ड बदल गया। इसी से लॉगिन करें, फिर प्रोफ़ाइल में नया रिकवरी कोड बनाएँ: पुराना अब ख़त्म है।',
+        'Password reset by email is not switched on in this app.':
+            'इस ऐप में ईमेल से पासवर्ड बदलना चालू नहीं है।',
         'That month has already been looked at.': 'यह महीना पहले ही देखा जा चुका है।',
         'Enter a valid date for when the account starts.':
             'हिसाब शुरू होने की सही तारीख़ भरें।',

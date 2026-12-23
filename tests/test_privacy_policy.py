@@ -79,6 +79,7 @@ DECLARED = {
     'pan_number':          ('PAN', 'PAN'),
     'username':            ('name', 'नाम'),
     'password_hash':       ('password', 'पासवर्ड'),
+    'recovery_hash':       ('password', 'पासवर्ड'),
     'role':                ('staff', 'स्टाफ़'),
 }
 
@@ -87,6 +88,7 @@ NOT_PERSONAL = {
     'id', 'account_id', 'created_at', 'updated_at', 'status', 'created_by',
     'employee_type', 'pay_type', 'daily_rate', 'monthly_salary',
     'account_from',
+    'recovery_made_at',
     'hourly_rate', 'project_rate', 'start_time', 'end_time',
     'break_duration', 'overtime_enabled', 'overtime_rate', 'overtime_type',
     'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type',

@@ -31,6 +31,7 @@ cannot walk out with the whole wage book.
 
 Run from the project root:  python3 tests/test_backup.py
 """
+import csv
 import io
 import os
 import sys
@@ -154,13 +155,13 @@ try:
               2)
         logins = archive.read('logins.csv').decode()
         check('and every login in it belongs to this account',
-              all(line.split(',')[4] == str(account)
-                  for line in logins.strip().splitlines()[1:]), True)
+              {row['account_id'] for row in csv.DictReader(io.StringIO(logins))},
+              {str(account)})
 
         print('\n--- no secrets, no bulk ---')
         check('no password hash anywhere',
               sum(1 for h in password_hashes if h and h in whole), 0)
-        for column in ('password_hash', 'supabase_uid', 'profile_image',
+        for column in ('password_hash', 'recovery_hash', 'supabase_uid', 'profile_image',
                        'qr_code'):
             check('%-16s is not even a column' % column,
                   column in whole, False)

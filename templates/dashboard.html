@@ -123,6 +123,12 @@
 </header>
 
 <main class="p-4 pb-8 space-y-6">
+    {% if needs_recovery_code %}
+    <a href="{{ url_for('profile') }}" class="block bg-amber-50 border border-amber-200 rounded-3xl p-4">
+        <p class="text-sm text-amber-900 font-semibold"><i class="fa-solid fa-key mr-2"></i>{{ _('If you forget your password, there is no way back in yet.') }}</p>
+        <p class="text-xs text-amber-800 mt-1">{{ _('Press here, make a recovery code and write it on paper.') }}</p>
+    </a>
+    {% endif %}
     <!-- Quick Stats -->
     <section class="grid grid-cols-2 gap-4">
         <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-2xl shadow-lg">
