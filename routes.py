@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload, joinedload
 from werkzeug.utils import secure_filename
 from PIL import Image as PILImage, ImageOps as PILImageOps
-from flask_wtf.csrf import CSRFError
+from flask_wtf.csrf import CSRFError, generate_csrf
 
 from app import app, db, csrf
 from timeutil import IST, now_ist, today_ist, ISTDate
@@ -974,6 +974,7 @@ WORKER_ENDPOINTS = frozenset({
     'worker_logout_note',   # the "what can I do here" page
     'logout',
     'set_language',
+    'session_state',        # who is signed in, for entries kept on the phone
     'static',
 })
 
@@ -1021,6 +1022,9 @@ def _confine_worker_logins():
 #: The number a phone gives an entry, the same on every attempt to send it.
 #: static/js/offline-sync.js adds it.
 ONCE_HEADER = 'X-Once'
+
+#: On a first attempt at an entry the phone can keep and send again.
+CAN_WAIT_HEADER = 'X-Can-Wait'
 
 
 @app.before_request
@@ -8298,6 +8302,19 @@ def _translate_json_messages(response):
     return response
 
 
+@app.route('/api/session')
+def session_state():
+    """Who is signed in on this phone, and a form token that works now.
+
+    offline-sync.js asks before it sends what it has kept. The screen it runs
+    on may be a day old: its token belongs to a session that is gone, or
+    somebody else has signed in since. Sending on the strength of that screen
+    got every entry turned away, for good, with nothing said.
+    """
+    user = str(current_user.id) if current_user.is_authenticated else ''
+    return jsonify({'success': True, 'user': user, 'csrf_token': generate_csrf()})
+
+
 @app.after_request
 def _tell_the_phone(response):
     """A plain yes or no for an entry sent later from the phone.
@@ -8309,15 +8326,19 @@ def _tell_the_phone(response):
 
     Registered below _translate_json_messages so as to run before it.
     """
-    if request.method != 'POST' or 'X-Waited' not in request.headers:
+    kept_later = 'X-Waited' in request.headers
+    if request.method != 'POST' or not (kept_later or CAN_WAIT_HEADER in request.headers):
         return response
     if response.is_json or response.status_code >= 400:
         return response
+    # Said to a first attempt too, so that it goes on the phone and is not lost.
     if not current_user.is_authenticated:
         answer = jsonify({'success': False, 'signed_out': True,
                           'message': 'Please log in to access this page.'})
         answer.status_code = 401
         return answer
+    if not kept_later:
+        return response
     messages = [{'category': category, 'text': text}
                 for category, text in get_flashed_messages(with_categories=True)]
     refused = [m for m in messages if m['category'] in ('error', 'restricted')]
@@ -8518,7 +8539,7 @@ def _csrf_expired(error):
     honest answer is "try that again", not "you are not allowed".
     """
     app.logger.info('CSRF rejected on %s: %s', request.path, error.description)
-    if _wants_json():
+    if _wants_json() or CAN_WAIT_HEADER in request.headers:
         return jsonify({
             'success': False,
             'expired': True,

@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v45';
+const CACHE_NAME = 'smartworker-v46';
 
 // Only the sign-in screen is pre-cached: it is what every miss falls back to
 // with no signal. Every /static/ URL carries a ?v= content stamp (see
@@ -166,6 +166,8 @@ self.addEventListener('fetch', (event) => {
   // cannot survive. Returning without respondWith leaves it to the browser,
   // which means the network, which is the only honest answer here.
   if (url.origin === self.location.origin && url.pathname === '/healthz') return;
+  // Nor may "who is signed in, and with what token".
+  if (url.origin === self.location.origin && url.pathname === '/api/session') return;
 
   // Supabase Storage images (worker photos, company logo): cache-first so
   // they render instantly and remain visible offline. Filenames are unique
@@ -232,7 +234,10 @@ self.addEventListener('fetch', (event) => {
     || (request.headers.get('accept') || '').includes('text/html');
   const recentlyMutated = Date.now() - lastMutationAt < MUTATION_WINDOW_MS;
 
-  if (isPageRequest && !recentlyMutated) {
+  // The sign-in screen carries a token for one session. A kept copy, opened
+  // after that session is gone, refuses the first right password. It is kept
+  // only for when there is no signal.
+  if (isPageRequest && !recentlyMutated && url.pathname !== '/login') {
     // Instant open: serve cached page immediately, refresh cache in background
     event.respondWith(
       caches.match(request).then((cached) => {

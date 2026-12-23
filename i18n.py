@@ -1060,6 +1060,12 @@ TRANSLATIONS = {
         'No internet': 'इंटरनेट नहीं है',
         'Waiting to upload: {n}': 'भेजना बाक़ी: {n}',
         'Not saved: {n}. Press here.': 'नहीं लगी: {n}। यहाँ दबाकर देखें।',
+        'Log in again to upload: {n}. Press here.':
+            'भेजना बाक़ी: {n}। दोबारा लॉगिन करें, यहाँ दबाएँ।',
+        'Not uploaded yet: {n}. They will go only after you log in again on this phone. Sign out?':
+            'अभी भेजनी बाक़ी: {n}। ये तभी जाएँगी जब आप इसी फ़ोन पर दोबारा लॉगिन करेंगे। लॉग आउट करें?',
+        'Not uploaded yet: {n}. They will go after you log in.':
+            'अभी भेजनी बाक़ी: {n}। लॉगिन करते ही चली जाएँगी।',
         'Waiting for another login: {n}': 'दूसरे लॉगिन की बाक़ी: {n}',
         'Uploaded: {n}': 'पहुँच गई: {n}',
         'The server did not accept this.': 'सर्वर ने इसे नहीं माना।',

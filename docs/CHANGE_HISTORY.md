@@ -292,6 +292,18 @@ logout के बाद भी पुराने मज़दूर और प�
 - `templates/base.html`, `supervisor_team.html`, `i18n.py` — सूची और पट्टी हिंदी में
 - `tests/test_refused_entries.py` — पुराने कोड पर fail होता है
 
+## 23 दिसंबर 2026 — क़दम 5: login ख़त्म हो तो एंट्री अटकती नहीं
+
+login या session ख़त्म होने पर फ़ोन में रखी एंट्री हर बार लौटा दी जाती थी, और कोई नहीं
+बताता था कि बस दोबारा login करना है।
+
+- `routes.py` — `/api/session`: अभी कौन login है, और चालू form token
+- `static/js/offline-sync.js` — भेजने से पहले यही पूछता है; पुरानी स्क्रीन ख़ुद ठीक हो जाती है;
+  login सच में ख़त्म हो तो पट्टी पर "दोबारा लॉगिन करें", और login करते ही एंट्री चली जाती है
+- sign out से पहले बताता है कि कितनी एंट्री बाक़ी हैं
+- `static/sw.js` — login स्क्रीन हमेशा ताज़ी; पुरानी कॉपी सही password को भी लौटा देती थी
+- `tests/test_signed_out_entries.py` — पुराने कोड पर fail होता है
+
 ## आगे का नियम
 
 1. **सारा काम एक ही branch से:** `claude/worker-management-app-e8mkqg`

@@ -26,6 +26,7 @@ function openSyncDB() {
  * routes.py). */
 const ONCE_HEADER = 'X-Once';
 const WAITED_HEADER = 'X-Waited';
+const CAN_WAIT_HEADER = 'X-Can-Wait';
 
 function newRef() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -96,6 +97,25 @@ async function deleteQueuedItem(id) {
   });
 }
 
+let keptHere = 0;
+
+/* Before signing out: what is still here goes only when this login comes
+ * back. (confirmLogout in profile.html, and the worker's own screen.) */
+function signOutQuestion(usual) {
+  return keptHere
+    ? syncText('leaving', 'Not uploaded yet: {n}. They will go only after you log in '
+      + 'again on this phone. Sign out?').replace('{n}', keptHere)
+    : usual;
+}
+
+document.addEventListener('submit', (event) => {
+  if (!keptHere || !/\/logout$/.test(event.target.getAttribute('action') || '')) return;
+  if (!confirm(signOutQuestion(''))) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
+
 async function updateOfflineUI() {
   const indicator = document.getElementById('offline-indicator');
   const statusText = document.getElementById('offline-status-text');
@@ -103,6 +123,7 @@ async function updateOfflineUI() {
 
   const here = await entriesHere();
   const say = (name, fallback, n) => syncText(name, fallback).replace('{n}', n);
+  keptHere = here.waiting.length + here.refused.length;
   const waiting = here.waiting.length
     ? say('waiting', 'Waiting to upload: {n}', here.waiting.length) : '';
   let text = '';
@@ -110,11 +131,16 @@ async function updateOfflineUI() {
   if (!navigator.onLine) {
     text = [syncText('offline', 'No internet'), waiting].filter(Boolean).join(' · ');
     colour = 'bg-red-600';
+  } else if (needsSignIn && waiting) {
+    text = say('signIn', 'Log in again to upload: {n}. Press here.', here.waiting.length);
+    colour = 'bg-red-600';
   } else if (here.refused.length) {
     text = say('refused', 'Not saved: {n}. Press here.', here.refused.length);
     colour = 'bg-red-600';
   } else if (waiting) {
     text = waiting;
+  } else if (here.others && !syncUser()) {
+    text = say('atSignIn', 'Not uploaded yet: {n}. They will go after you log in.', here.others);
   } else if (here.others) {
     text = say('others', 'Waiting for another login: {n}', here.others);
   }
@@ -123,12 +149,32 @@ async function updateOfflineUI() {
   statusText.textContent = text;
 }
 
-function withCurrentCsrf(body) {
-  const meta = document.querySelector('meta[name=csrf-token]');
-  if (!meta) return body;
+function withCsrf(body, token) {
   const params = new URLSearchParams(body || '');
-  params.set('csrf_token', meta.getAttribute('content'));
+  params.set('csrf_token', token);
   return params.toString();
+}
+
+/* Set when the server says nobody, or somebody else, is signed in. */
+let needsSignIn = false;
+
+/* Asked before anything is sent. The token on the screen, and the name on it,
+ * are from when the screen was drawn, which on a phone can be yesterday. */
+async function tokenForSending() {
+  const res = await fetchWithin(fetch, '/api/session',
+    { cache: 'no-store', credentials: 'same-origin' }, SEND_LIMIT_MS);
+  const now = await res.json();
+  if (!now.csrf_token) throw new TypeError('not an answer from the app');
+  needsSignIn = now.user !== syncUser();
+  return needsSignIn ? null : now.csrf_token;
+}
+
+/* An answer that means "sign in first", to an entry sent straight away. */
+async function wantsSignIn(res) {
+  if (res.status === 401) return true;
+  if (res.status !== 400) return false;
+  const data = await res.clone().json().catch(() => null);
+  return Boolean(data && data.expired);
 }
 
 /* One drain at a time, and never two.
@@ -245,14 +291,17 @@ async function verdict(res) {
 async function drainQueue() {
   if (!syncUser()) return;    // nobody is signed in on this screen
   const items = (await entriesHere()).waiting;
+  if (!items.length) return;
+  let token;
+  try { token = await tokenForSending(); } catch (_) { token = null; }
+  if (!token) { await updateOfflineUI(); return; }
   let synced = 0;
   const refused = [];
 
   for (const item of items) {
     try {
-      // The token captured when the request was queued may be hours old by
-      // the time the signal returns; swap in the one this page holds.
-      const body = withCurrentCsrf(item.body);
+      // The token stored with it may be hours old by now.
+      const body = withCsrf(item.body, token);
       const res = await fetchWithin(fetch, item.url, {
         method: item.method,
         headers: {
@@ -270,7 +319,7 @@ async function drainQueue() {
         credentials: 'same-origin'
       }, SEND_LIMIT_MS);
       const said = await verdict(res);
-      if (said.signIn) break;
+      if (said.signIn) { needsSignIn = true; break; }
       if (said.saved) {
         await deleteQueuedItem(item.id);
         synced++;
@@ -490,6 +539,12 @@ async function paintWaiting() {
 /* The list behind the bar: each entry, whether it is waiting or was refused,
  * and why. */
 async function showEntries() {
+  if (needsSignIn && navigator.onLine && (await entriesHere()).waiting.length) {
+    window.location.href = '/login?next='
+      + encodeURIComponent(window.location.pathname + window.location.search);
+    return;
+  }
+  if (!syncUser()) return;
   const modal = document.getElementById('entries-modal');
   const list = document.getElementById('entries-list');
   const here = await entriesHere();
@@ -652,8 +707,10 @@ async function fetchOnce(nativeFetch, url, path, init, headers) {
   headers.set(ONCE_HEADER, ref);
   if (canWait(path, init.body)) {
     if (await mustWait(path, init.body)) throw new TypeError('others are waiting');
+    headers.set(CAN_WAIT_HEADER, '1');
     const answer = await fetchWithin(nativeFetch, url,
       Object.assign({}, init, { headers }), TAP_LIMIT_MS);
+    if (await wantsSignIn(answer)) throw new TypeError('sign in first');
     if (answer.status < 500) unanswered.delete(key);
     return answer;
   }
@@ -702,11 +759,14 @@ function interceptOfflineFetch() {
     const ref = refForEntry(key);
     if (navigator.onLine && !(await mustWait(path, init.body))) {
       headers.set(ONCE_HEADER, ref);
+      headers.set(CAN_WAIT_HEADER, '1');
       try {
         const res = await fetchWithin(nativeFetch, url,
           Object.assign({}, init, { headers }), TAP_LIMIT_MS);
-        if (res.status < 500) unanswered.delete(key);
-        return res;
+        if (!(await wantsSignIn(res))) {
+          if (res.status < 500) unanswered.delete(key);
+          return res;
+        }
       } catch (_) { /* no answer: it goes on the phone */ }
     }
     const saved = await keepOnPhone(path, init.body, ref, tappedAt);
@@ -782,11 +842,22 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Changing screens redraws the bar at the top as well, hidden.
-document.addEventListener('page:load', () => { updateOfflineUI(); paintWaiting(); });
+let lastUser = null;
+document.addEventListener('page:load', () => {
+  updateOfflineUI();
+  paintWaiting();
+  // Somebody has just signed in: what they left here can go now.
+  if (syncUser() !== lastUser) {
+    lastUser = syncUser();
+    needsSignIn = false;
+    syncPendingItems();
+  }
+});
 
 document.addEventListener('DOMContentLoaded', async () => {
   interceptOfflineFetch();
   interceptOfflineForms();
+  lastUser = syncUser();
   await updateOfflineUI();
   await paintWaiting();
 
