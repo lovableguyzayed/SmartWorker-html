@@ -337,6 +337,19 @@ login या session ख़त्म होने पर फ़ोन में 
   हर popup पूरे page से नापकर बैठता था; और popup अब नीचे की पट्टी के ऊपर रहता है
 - `tests/test_popups_on_screen.py` — हर स्क्रीन का हर popup खोलकर उसका हर बटन छूता है
 
+## 23 दिसंबर 2026 — फ़ाइलें सच में फ़ोन में आती हैं
+
+मालिक ने बताया कि PDF और ID card फ़ोन में नहीं आते। जाँच में इससे बड़ी बात निकली:
+**"बैकअप डाउनलोड करें" कभी फ़ाइल देता ही नहीं था** — zip अक्षरों की तरह स्क्रीन पर छप जाती थी।
+
+- `templates/settings.html`, `static/js/app.js` — बैकअप, और link से खुलने वाली हर फ़ाइल सेव होती है
+- `cordova-plugins/…/RemoteBridge.java`, `static/js/filesave.js` — ऐप में फ़ाइल सीधे Downloads में
+  (पहले `Android/data` में जाती थी, जो Android 11 से छिपा रहता है)। **इसके लिए नई APK चाहिए (1.2.0)**
+- पुरानी ऐप अब झूठा "Downloaded" नहीं बोलती
+- `templates/id_card.html` — "नया QR" बटन काम करता है
+- `static/sw.js` — फ़ाइल को स्क्रीन की तरह फ़ोन में नहीं रखा जाता
+- `tests/test_downloads.py` — हर download बटन दबाकर देखता है
+
 ## आगे का नियम
 
 1. **सारा काम एक ही branch से:** `claude/worker-management-app-e8mkqg`

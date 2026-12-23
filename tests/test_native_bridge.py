@@ -100,6 +100,10 @@ check('the plugin can share a file', 'Intent.ACTION_SEND' in java, True)
 check('but only a file inside the app\'s own storage',
       'insideAppStorage' in java and 'getExternalFilesDir' in java, True)
 saver = open(os.path.join(ROOT, 'static', 'js', 'filesave.js')).read()
+check('page and plugin agree on the name of the action',
+      "'saveToDownloads'" in saver and '"saveToDownloads".equals(action)' in java, True)
+check('saving checks the folder too, not only sharing',
+      java.count('insideAppStorage(ctx, file)'), 2)
 check('native code is handed the file:// path, not the WebView address',
       'entry.nativeURL || entry.toURL()' in saver, True)
 check('WhatsApp links may leave the app', '<allow-intent href="https://wa.me/*" />' in config, True)

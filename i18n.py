@@ -1080,6 +1080,12 @@ TRANSLATIONS = {
         'Uploaded: {n}': 'पहुँच गई: {n}',
         'The server did not accept this.': 'सर्वर ने इसे नहीं माना।',
         'Send again': 'फिर भेजें',
+        'Saved in Downloads: {n}': 'Downloads में सेव हो गई: {n}',
+        'This app is old: {n} was opened but is not in Downloads. Install the new app.':
+            'यह ऐप पुरानी है: {n} खुली, पर Downloads में नहीं गई। नई ऐप इंस्टॉल करें।',
+        'This app is old and cannot save files. Install the new app, or open the site in Chrome.':
+            'यह ऐप पुरानी है, फ़ाइल सेव नहीं कर सकती। नई ऐप इंस्टॉल करें, या Chrome में साइट खोलें।',
+        'Could not save the file. Please try again.': 'फ़ाइल सेव नहीं हुई। दोबारा कोशिश करें।',
         'Remove': 'हटाएँ',
         'Remove this entry from the phone? It will not be saved.':
             'यह एंट्री फ़ोन से हटाएँ? यह सेव नहीं होगी।',

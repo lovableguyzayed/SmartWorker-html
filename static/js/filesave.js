@@ -9,8 +9,9 @@
  * why it looked fine in testing.
  *
  * SmartWorkerSave.blob() hides the difference:
- *   inside Cordova -> write with cordova-plugin-file, then hand the file to
- *                     whatever app can open it (cordova-plugin-file-opener2)
+ *   inside Cordova -> write with cordova-plugin-file, copy it into the
+ *                     phone's Downloads (remote-bridge plugin), then hand it
+ *                     to whatever app can open it (cordova-plugin-file-opener2)
  *   in a browser   -> the ordinary object-URL download
  *
  * Callers do not need to know which one they got.
@@ -22,9 +23,26 @@
         return !!(window.cordova && window.cordova.file);
     }
 
-    /* Where a saved file should live on Android. externalDataDirectory is the
-     * app's own folder on shared storage: visible to the user, and writable
-     * without any runtime permission on every supported API level. */
+    /* An Android app's page and not a browser. Without the bridge a download
+     * started here goes nowhere at all, and nothing reports it. */
+    function inWebView() {
+        return /; wv\)|SmartWorkerApp\//.test(navigator.userAgent);
+    }
+
+    /* cordova.js is there from the start, the plugins a moment later. */
+    function whenReady() {
+        if (inCordova() || !window.cordova) return Promise.resolve();
+        return new Promise(function (resolve) {
+            document.addEventListener('deviceready', resolve, { once: true });
+            setTimeout(resolve, 5000);
+        });
+    }
+
+    /* The app's own folder, where a file is written first. It needs no
+     * permission, and the opener and the share sheet read it from there. It is
+     * NOT a place anybody can find it: Android 11 and later hide
+     * Android/data from the file manager. toDownloads() is what puts it where
+     * the person looks. */
     function targetDir() {
         var f = window.cordova.file;
         return f.externalDataDirectory || f.dataDirectory || f.externalRootDirectory;
@@ -45,6 +63,18 @@
         return Promise.resolve({ via: 'browser', name: filename });
     }
 
+    /* Into the phone's own Downloads folder. Resolves false in an app built
+     * before the bridge could do this. */
+    function toDownloads(path, mime, filename) {
+        return new Promise(function (resolve) {
+            if (!window.cordova.exec) { resolve(false); return; }
+            window.cordova.exec(function () { resolve(true); }, function (why) {
+                console.error('Not copied to Downloads', why);
+                resolve(false);
+            }, 'RemoteBridge', 'saveToDownloads', [path, mime, filename]);
+        });
+    }
+
     function cordovaSave(blob, filename, mime, openAfter) {
         return new Promise(function (resolve, reject) {
             window.resolveLocalFileSystemURL(targetDir(), function (dir) {
@@ -61,16 +91,23 @@
                             // handle the type the file is still saved, so a
                             // failure here is not a failure to export.
                             var opener = window.cordova.plugins && window.cordova.plugins.fileOpener2;
-                            if (opener && openAfter !== false) {
-                                opener.open(path, mime, {
-                                    error: function () { resolve({ via: 'cordova', name: filename, path: path, opened: false }); },
-                                    success: function () { resolve({ via: 'cordova', name: filename, path: path, opened: true }); }
-                                });
-                            } else {
+                            if (openAfter === false) {      // on its way to the share sheet
                                 resolve({ via: 'cordova', name: filename, path: path, opened: false });
+                                return;
                             }
+                            toDownloads(path, mime, filename).then(function (found) {
+                                var done = function (opened) {
+                                    resolve({ via: 'cordova', name: filename, path: path,
+                                              opened: opened, inDownloads: found });
+                                };
+                                if (!opener) { done(false); return; }
+                                opener.open(path, mime, {
+                                    error: function () { done(false); },
+                                    success: function () { done(true); }
+                                });
+                            });
                         };
-                        writer.onerror = reject;
+                        writer.onerror = function (e) { writer.onwriteend = null; reject(e); };
                         writer.write(blob);
                     }, reject);
                 }, reject);
@@ -87,19 +124,38 @@
         });
     }
 
+    /* In the language of the page (data-texts in base.html). */
+    function say(name, fallback) {
+        return typeof window.syncText === 'function' ? window.syncText(name, fallback) : fallback;
+    }
+
     var SmartWorkerSave = {
         /* Save a Blob under `filename`. Resolves once the file exists. */
         blob: function (blob, filename, mime) {
-            mime = mime || blob.type || 'application/octet-stream';
-            if (inCordova() && window.resolveLocalFileSystemURL) {
-                return cordovaSave(blob, filename, mime).catch(function (err) {
-                    // Never leave the user with nothing: fall back to the
-                    // browser path rather than failing silently.
-                    console.error('Cordova file save failed, falling back', err);
-                    return browserDownload(blob, filename);
-                });
-            }
-            return browserDownload(blob, filename);
+            mime = (mime || blob.type || 'application/octet-stream').split(';')[0];
+            return whenReady().then(function () {
+                if (inCordova() && window.resolveLocalFileSystemURL) {
+                    return cordovaSave(blob, filename, mime);
+                }
+                if (inWebView()) {
+                    // This used to start a browser download, which does nothing
+                    // here, and then say "Downloaded".
+                    var err = new Error('this app cannot save files');
+                    err.oldApp = true;
+                    throw err;
+                }
+                return browserDownload(blob, filename);
+            });
+        },
+
+        /* Save an answer that is a file, under the name the server gave it. */
+        response: function (res, filename) {
+            var cd = res.headers.get('Content-Disposition') || '';
+            var m = /filename="?([^"';]+)"?/i.exec(cd);
+            var name = filename || (m && m[1]) || 'download';
+            return res.blob().then(function (b) {
+                return SmartWorkerSave.blob(b, name, res.headers.get('Content-Type'));
+            });
         },
 
         /* Save a same-origin URL (a server-generated CSV, say).
@@ -112,15 +168,12 @@
             return fetch(href, { credentials: 'same-origin' })
                 .then(function (res) {
                     if (!res.ok) throw new Error('HTTP ' + res.status);
-                    var name = filename;
-                    if (!name) {
-                        var cd = res.headers.get('Content-Disposition') || '';
-                        var m = /filename="?([^"';]+)"?/i.exec(cd);
-                        name = (m && m[1]) || 'download';
+                    // Signed out: what comes back is the sign-in screen, and
+                    // it must not be saved under the name of a backup.
+                    if (/^text\/html/i.test(res.headers.get('Content-Type') || '')) {
+                        throw new Error('a page came back, not a file');
                     }
-                    return res.blob().then(function (b) {
-                        return SmartWorkerSave.blob(b, name, res.headers.get('Content-Type'));
-                    });
+                    return SmartWorkerSave.response(res, filename);
                 });
         },
 
@@ -158,17 +211,21 @@
 
         /* Small confirmation so a save is never silent. */
         toast: function (result) {
-            var text = result && result.via === 'cordova'
-                ? 'Saved to your device' + (result.opened ? '' : ': ' + (result.name || 'file'))
-                : 'Downloaded ' + ((result && result.name) || 'file');
+            var name = (result && result.name) || 'file';
+            var hidden = result && result.via === 'cordova' && !result.inDownloads;
+            var text = (hidden
+                ? say('hiddenFile', 'This app is old: {n} was opened but is not in Downloads. Install the new app.')
+                : say('inDownloads', 'Saved in Downloads: {n}')).replace('{n}', name);
             if (window.MultiSelect && typeof window.MultiSelect.toast === 'function') {
-                window.MultiSelect.toast(text, 'success');
+                window.MultiSelect.toast(text, hidden ? 'warning' : 'success');
             }
         },
 
         fail: function (err) {
             console.error('Export failed', err);
-            var text = 'Could not save the file. Please try again.';
+            var text = err && err.oldApp
+                ? say('oldApp', 'This app is old and cannot save files. Install the new app, or open the site in Chrome.')
+                : say('notSaved', 'Could not save the file. Please try again.');
             if (window.MultiSelect && typeof window.MultiSelect.toast === 'function') {
                 window.MultiSelect.toast(text, 'error');
             } else {

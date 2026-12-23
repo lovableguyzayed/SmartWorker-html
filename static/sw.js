@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v46';
+const CACHE_NAME = 'smartworker-v47';
 
 // Only the sign-in screen is pre-cached: it is what every miss falls back to
 // with no signal. Every /static/ URL carries a ?v= content stamp (see
@@ -140,6 +140,8 @@ function cachePage(request, response, epoch) {
   }
   // Never cache auth redirects (e.g. /dashboard answered by /login) or errors
   if (!response || !response.ok || response.redirected) return response;
+  // Nor a file. A backup kept here would be handed out again next month.
+  if (/^attachment/i.test(response.headers.get('Content-Disposition') || '')) return response;
   keep(request, response.clone(), epoch).catch(() => {});
   return response;
 }

@@ -132,10 +132,12 @@
             <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ _('Take a backup') }}</h2>
             <p class="text-xs text-gray-500 mb-3">{{ _('Your whole wage record as spreadsheets you keep yourself — workers, attendance, payments, payroll. Take one every month and keep it somewhere safe.') }}</p>
             <p class="text-xs text-gray-500 mb-3">{{ _('It holds your workers\' names, phone numbers and bank details, so look after the file. Passwords and photographs are not in it.') }}</p>
-            <a href="{{ url_for('settings_backup') }}"
+            {# A button and not a link: a link is a screen to app.js, and the zip
+               was painted onto the page as text. No file was ever made. #}
+            <button type="button" data-export-url="{{ url_for('settings_backup') }}"
                class="block w-full text-center border border-accent text-accent py-3 rounded-2xl font-semibold">
                 <i class="fa-solid fa-download mr-2"></i>{{ _('Download a backup') }}
-            </a>
+            </button>
         </div>
     </section>
 

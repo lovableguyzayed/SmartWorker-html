@@ -606,6 +606,14 @@ const NativeShell = {
                 headers: { 'Accept': 'text/html' },
                 redirect: 'follow',
             });
+            // A file, reached by a link as if it were a screen. Saved, not drawn.
+            const kind = res.headers.get('Content-Disposition') || '';
+            if (/^attachment/i.test(kind) && window.SmartWorkerSave) {
+                this.navigating = false;
+                await window.SmartWorkerSave.response(res)
+                    .then(window.SmartWorkerSave.toast, window.SmartWorkerSave.fail);
+                return;
+            }
             const html = await res.text();
             this.render(html, res.url || href, opts.push !== false);
         } catch (err) {

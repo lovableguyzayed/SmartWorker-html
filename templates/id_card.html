@@ -452,6 +452,13 @@ function generateNewQR() {
         input.value = 'true';
         
         form.appendChild(input);
+
+        // Without it the server refuses, and said the app had been asleep.
+        const token = document.createElement('input');
+        token.type = 'hidden';
+        token.name = 'csrf_token';
+        token.value = '{{ csrf_token() }}';
+        form.appendChild(token);
         document.body.appendChild(form);
         form.submit();
     }
