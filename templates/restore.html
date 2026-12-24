@@ -2,7 +2,7 @@
 {% block title %}{{ _('Load a backup back in') }}{% endblock %}
 
 {% block content %}
-<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 rounded-b-3xl shadow-xl">
     <div class="flex items-center gap-3">
         <a href="{{ url_for('settings') }}"
            class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
@@ -41,7 +41,7 @@
             </div>
             {% endfor %}
         </dl>
-        <p class="text-sm text-amber-800 mt-3">{{ _('Anything entered after that day is not in it.') }}</p>
+        <p class="text-sm text-amber-700 mt-3">{{ _('Anything entered after that day is not in it.') }}</p>
         <p class="text-sm text-gray-600 mt-2">{{ _('Photographs do not come back. Staff logins come back without passwords, and you will set new ones.') }}</p>
         <div class="space-y-2 mt-4">
             {% for action, label, tone in [('load', _('Yes, load this one'), 'bg-accent text-white'),

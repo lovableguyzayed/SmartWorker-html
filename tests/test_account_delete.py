@@ -148,6 +148,18 @@ check('and the money still owed', '₹2,400' in page and 'still owed to 1 worker
 check('and offers the backup first', page.index('/settings/backup') < page.index('del-password'), True)
 check('the profile has the way in', '/account/delete' in owner.get('/profile').get_data(as_text=True), True)
 
+# The stylesheet holds only the classes it was built with. A red header it did
+# not have came out as white writing on nothing.
+css = ''
+for name in ('vendor/tailwind.min.css', 'css/custom.css'):
+    with open(os.path.join(ROOT, 'static', name), encoding='utf-8') as fh:
+        css += fh.read()
+for name in ('account_delete', 'account_deleted', 'restore'):
+    with open(os.path.join(ROOT, 'templates', name + '.html'), encoding='utf-8') as fh:
+        used = set(re.findall(r'(?<![\w-])(?:bg|text|border|from|via|to)-[a-z]+-\d+(?![\w-])', fh.read()))
+    check('%s: every colour is in the stylesheet' % name,
+          sorted(c for c in used if '.' + c not in css), [])
+
 print('When it must not happen')
 good = number(owner)
 wrong = '%04d' % ((int(good) + 1) % 10000)

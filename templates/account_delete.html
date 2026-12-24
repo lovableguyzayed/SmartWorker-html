@@ -2,7 +2,7 @@
 {% block title %}{{ _('Delete this account for good') }}{% endblock %}
 
 {% block content %}
-<header class="bg-gradient-to-br from-red-700 to-red-900 text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+<header class="bg-red-700 text-white p-4 rounded-b-3xl shadow-xl">
     <div class="flex items-center gap-3">
         <a href="{{ url_for('profile') }}"
            class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
@@ -64,7 +64,7 @@
                        class="w-full p-3 border border-lightGray rounded-xl">
             </div>
             <a href="{{ url_for('profile') }}" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-medium flex items-center justify-center">{{ _('No, keep my account') }}</a>
-            <button type="submit" class="tap-target w-full border border-red-700 text-red-700 p-3 rounded-xl text-sm font-medium">{{ _('Yes, delete it all for good') }}</button>
+            <button type="submit" class="tap-target w-full border-2 border-red-200 text-red-700 p-3 rounded-xl text-sm font-medium">{{ _('Yes, delete it all for good') }}</button>
         </form>
     </section>
 </main>
