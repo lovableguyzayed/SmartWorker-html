@@ -134,6 +134,12 @@
 }
 .ep-adjust { font-size: 0.72rem; font-weight: 600; color: #0062CC; margin-top: 0.2rem; display: inline-block; }
 
+.ep-gone {
+    font-size: 0.8rem; font-weight: 600; color: #0062CC; background: #fff;
+    border: 1px solid #0062CC; border-radius: 0.65rem;
+    min-height: 2.75rem; padding: 0 0.85rem; margin: 0.35rem 0.5rem 0 0;
+}
+
 .ep-pills { display: flex; gap: 0.3rem; flex-shrink: 0; }
 .ep-pill {
     /* The ::after overlay below was meant to buy a 44px hit area from a 36px
@@ -414,7 +420,7 @@
                     {% if not current_user.is_admin %}style="grid-column: span 3"{% endif %}>{{ _('Close shifts') }}</button>
         </div>
 
-        <div class="ep-hint">{{ _('Tap the same status twice to check out and bank overtime.') }}</div>
+        <div class="ep-hint">{{ _('When a worker leaves, press "Gone home" under the name. Overtime is added then.') }}</div>
 
         <div class="ep-stats">
             <div class="ep-stat"><b id="ep-stat-present">{{ stats.present }}</b><span>{{ _('Present') }}</span></div>
@@ -475,6 +481,11 @@
                 <span class="ep-chip" style="background:#ffedd5;color:#c2410c">{{ _('Closure bonus') }}</span>
                 {% endif %}
 
+                {% if not row_locked %}
+                <button type="button" class="ep-gone {{ '' if data.on_shift and data.attendance.status in ('present', 'late') else 'hidden' }}"
+                        data-gone="{{ data.worker.id }}" data-date="{{ selected_date.isoformat() }}"
+                        data-act="goneHome" data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}]'><i class="fa-solid fa-house mr-1"></i>{{ _('Gone home') }}</button>
+                {% endif %}
                 {% if current_user.is_admin and data.attendance %}
                 <button type="button" class="ep-adjust"
                         data-act="openAdjustModal" data-act-args='[{{ data.attendance.id }}, {{ data.worker.full_name|tojson }}, {{ data.attendance.status|tojson }}, "{{ data.attendance.check_in_time.strftime('%H:%M') if data.attendance.check_in_time else '' }}", "{{ data.attendance.check_out_time.strftime('%H:%M') if data.attendance.check_out_time else '' }}", {{ (data.attendance.leave_type or '')|tojson }}]'>{{ _('Adjust times') }}</button>
@@ -735,6 +746,8 @@ function epApplyRow(row) {
     el.querySelectorAll('.ep-pill').forEach(function (pill) {
         pill.classList.toggle('ep-pill-on', pill.dataset.status === row.status);
     });
+    var gone = el.querySelector('.ep-gone');
+    if (gone) gone.classList.toggle('hidden', !row.open);
 }
 
 function epApplyRows(rows) {
@@ -758,7 +771,7 @@ function epSetBusy(el, busy) {
 // and any typed filter survive.
 async function markWorker(workerId, status, btn) {
     var row = btn.closest('.ep-row');
-    var pills = row ? row.querySelectorAll('.ep-pill') : [];
+    var pills = row ? row.querySelectorAll('.ep-pill, .ep-gone') : [];
     pills.forEach(function (p) { p.disabled = true; });
     try {
         var body = new FormData();
@@ -788,8 +801,17 @@ async function markWorker(workerId, status, btn) {
     }
 }
 
-// Type an employee ID and mark without hunting for the row. First tap checks
-// in; a second tap on an open shift checks out, matching the roster pills.
+// Asked about, because it can halve a day's pay and only the office can undo it.
+function askGone(name) {
+    return confirm({{ _('%s: gone home? The time now will be written.')|tojson }}.replace('%s', name));
+}
+
+function goneHome(workerId, name, btn) {
+    if (askGone(name)) markWorker(workerId, 'gone', btn);
+}
+
+// Type an employee ID and mark without hunting for the row. Somebody already
+// here is asked about: an ID typed twice is not a man going home.
 // The dispatcher in actions.js passes (…declared args, element, event), so
 // the event is the second parameter here rather than the first.
 async function quickMark(form, event) {
@@ -807,9 +829,9 @@ async function quickMark(form, event) {
             epToast(found.message || 'No matching worker.', 'error');
             return false;
         }
-        // Re-posting the active status is what closes an open shift.
-        var status = found.attendance.can_check_out ? found.attendance.status : 'present';
-        await markWorkerById(found.worker.id, status);
+        var leaving = found.attendance.can_check_out;
+        if (leaving && !askGone(found.worker.name)) return false;
+        await markWorkerById(found.worker.id, leaving ? 'gone' : 'present');
         input.value = '';
         input.focus();
     } catch (err) {

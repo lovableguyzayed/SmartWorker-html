@@ -97,13 +97,18 @@ with app.test_client() as s:
           login.id)
     check('and how', rec.marked_via if rec else None, 'supervisor')
 
-    # a second tap closes the shift rather than being refused
+    # a second tap changes nothing: "gone home" is its own button
     s.post('/me/team/mark', data={'worker_id': IDS['a'], 'status': 'present',
                                   'date': DAY.isoformat()}, follow_redirects=True)
     with app.app_context():
         rec = m.AttendanceRecord.query.filter_by(worker_id=IDS['a'], date=DAY).first()
+    check('a second tap does not send him home', rec.check_out_time, None)
+    s.post('/me/team/mark', data={'worker_id': IDS['a'], 'status': 'gone',
+                                  'date': DAY.isoformat()}, follow_redirects=True)
+    with app.app_context():
+        rec = m.AttendanceRecord.query.filter_by(worker_id=IDS['a'], date=DAY).first()
         rows = m.AttendanceRecord.query.filter_by(worker_id=IDS['a'], date=DAY).count()
-    check('a second tap closes the shift', bool(rec.check_out_time), True)
+    check('gone home closes the shift', bool(rec.check_out_time), True)
     check('and does not create a second record', rows, 1)
 
     # --- the wall ---------------------------------------------------------

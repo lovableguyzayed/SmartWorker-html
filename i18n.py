@@ -217,8 +217,13 @@ TRANSLATIONS = {
         'Transactions on this date': 'इस दिन के लेन-देन',
         'Transaction': 'लेन-देन',
         'Scan or type employee ID': 'आईडी स्कैन करें या टाइप करें',
-        'Tap the same status twice to check out and bank overtime.':
-            'उसी बटन को दोबारा दबाएँ — जाने का समय दर्ज होगा और ओवरटाइम जुड़ेगा।',
+        'When a worker leaves, press "Gone home" under the name. Overtime is added then.':
+            'मज़दूर जाए तो नाम के नीचे "घर गया" दबाएँ। ओवरटाइम तभी जुड़ेगा।',
+        'Gone home': 'घर गया',
+        '%s: gone home? The time now will be written.':
+            '%s: घर गया? अभी का समय लिखा जाएगा।',
+        'No internet. This was not saved. Do it again when the internet is back.':
+            'इंटरनेट नहीं है। यह सेव नहीं हुआ। इंटरनेट आने पर फिर से करें।',
         'Shift open': 'शिफ़्ट खुली',
         'Add transaction': 'लेन-देन जोड़ें',
         'Add closure': 'छुट्टी जोड़ें',
@@ -2406,6 +2411,12 @@ def bulk_noun(word, lang):
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
+        (r'^(.+) is already marked\. Nothing was changed\.$',
+         r'\1 की हाज़िरी पहले से लगी है। कुछ नहीं बदला।'),
+        (r'^(.+) has already gone home\. Nothing was changed\.$',
+         r'\1 पहले ही घर जा चुके हैं। कुछ नहीं बदला।'),
+        (r'^(.+) is not marked present that day, so gone home was not saved\.$',
+         r'\1 की उस दिन हाज़िरी नहीं लगी है, इसलिए "घर गया" नहीं लिखा गया।'),
         (r'^Backup loaded: (\d+) workers, (\d+) attendance entries, (\d+) payments\.$',
          r'बैकअप वापस आ गया: \1 मज़दूर, हाज़िरी के \2 दिन, \3 भुगतान।'),
         (r'^These logins have no password now\. Set a new one for each: (.+)\.$',

@@ -303,7 +303,7 @@ try:
         check('an entry from before the update is one row too', rows('h'), 1)
         pg.unroute('**/api/worker_transaction')
 
-        # A second "present" is a man going home, and half a day's pay.
+        # The server takes a repeat for what it is; the phone sends it once.
         ctx.set_offline(True)
         from timeutil import today_ist
         pg.evaluate("""async (day) => {

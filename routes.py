@@ -4115,6 +4115,51 @@ def _attendance_timestamp(attendance_date):
     return datetime.combine(attendance_date,
                             (now_ist() - _waited_on_phone()).time())
 
+#: What the "Gone home" button sends. It is not a status a day can have.
+GONE_HOME = 'gone'
+
+
+def _at_work(record):
+    """He came that day, whether or not he has left since."""
+    return bool(record and record.status in ('present', 'late') and record.check_in_time)
+
+
+def _shift_is_open(record):
+    return _at_work(record) and not record.check_out_time
+
+
+def _not_going_home(worker, record):
+    """Why "gone home" was not written, as flash() takes it."""
+    if _at_work(record):
+        return f'{worker.full_name} has already gone home. Nothing was changed.', 'info'
+    return f'{worker.full_name} is not marked present that day, so gone home was not saved.', 'error'
+
+
+def _go_home(worker, record, at):
+    """Close the shift, and say what it comes to."""
+    record.check_out_time = at
+    record.overtime_minutes = calculate_overtime_minutes_for_record(worker, record)
+
+    message = 'Shift closed successfully.'
+    if record.overtime_minutes > 0:
+        overtime_pay = 0.0
+        if worker.overtime_enabled and worker.overtime_rate:
+            units = (float(record.overtime_minutes) if worker.overtime_type == 'minute'
+                     else record.overtime_minutes / 60.0)
+            overtime_pay = units * float(worker.overtime_rate)
+        message = (f'Shift closed. Overtime: {record.overtime_minutes} minutes '
+                   f'(₹{round(overtime_pay, 2)}).')
+
+    _, pay_mode = calculate_daily_wage_for_record(worker, record)
+    if pay_mode == 'half_day':
+        message += (f' Half-day rate will apply '
+                    f'(includes {get_half_day_grace_minutes(worker)} min grace window).')
+    elif pay_mode == 'pro_rata':
+        message += (f' Minute-based pro-rata daily wage will apply '
+                    f'(after {get_half_day_grace_minutes(worker)} min grace window).')
+    return message
+
+
 @app.route('/mark_attendance', methods=['POST'])
 @login_required
 def mark_attendance():
@@ -4126,7 +4171,8 @@ def mark_attendance():
     marked_via = request.form.get('marked_via', 'manual')
     redirect_target = safe_redirect_target(request.form.get('redirect_to'), url_for('attendance', date=attendance_date.isoformat()))
 
-    if request.form.get('status') not in VALID_ATTENDANCE_STATUSES:
+    going_home = request.form.get('status') == GONE_HOME and 'bulk_action' not in request.form
+    if request.form.get('status') not in VALID_ATTENDANCE_STATUSES and not going_home:
         flash('Invalid attendance status.', 'error')
         return redirect(redirect_target)
 
@@ -4138,7 +4184,7 @@ def mark_attendance():
 
     # Authorized attendance users only record check-ins/check-outs; absent and
     # leave classifications are administrator decisions.
-    if not current_user.is_admin and request.form.get('status') not in ('present', 'late'):
+    if not current_user.is_admin and request.form.get('status') not in ('present', 'late', GONE_HOME):
         flash('Please contact the Administrator to mark absences or leaves.', 'restricted')
         return redirect(redirect_target)
 
@@ -4176,6 +4222,10 @@ def mark_attendance():
 
             # site_id must reflect the assignment active on the marked date
             assignment = next((a for a in worker.assignments if assignment_active_on(a, attendance_date)), None)
+            if status == 'present' and _at_work(existing):
+                # Marked already, with the time he came. "All present" at the
+                # end of the day is about the others.
+                continue
             if existing:
                 existing.status = status
                 existing.marked_by = current_user.id
@@ -4241,22 +4291,40 @@ def mark_attendance():
             date=attendance_date
         ).first()
 
-        # Authorized attendance users may check workers in/out, but may not
-        # modify a completed record or change an existing status. 'present' and
-        # 'late' are the same active shift state (auto-late conversion).
-        if existing and not current_user.is_admin:
-            is_simple_checkout = (
-                existing.status in ('present', 'late')
-                and status in ('present', 'late')
-                and existing.check_in_time is not None
-                and existing.check_out_time is None
-            )
-            if not is_simple_checkout:
+        if status == GONE_HOME:
+            if not _shift_is_open(existing):
+                flash(*_not_going_home(worker, existing))
+                return redirect(redirect_target)
+            feedback_message = _go_home(worker, existing, _attendance_timestamp(attendance_date))
+            existing.marked_by = current_user.id
+            existing.marked_via = marked_via
+        elif _at_work(existing):
+            # Pressing "present" again on a man who is here used to send him
+            # home, at half a day's pay if it was still morning. Now the mark
+            # stands. Late for a man marked present is a real change.
+            if status in (existing.status, 'present'):
+                flash(f'{worker.full_name} is already marked. Nothing was changed.', 'info')
+                return redirect(redirect_target)
+            if not current_user.is_admin:
                 flash('Please contact the Administrator to make changes.', 'restricted')
                 return redirect(redirect_target)
-
-        if existing:
-            previous_status = existing.status
+            existing.status = status
+            existing.marked_by = current_user.id
+            existing.marked_via = marked_via
+            if status == 'late':
+                existing.late_minutes = calculate_late_minutes_for_record(worker, existing)
+            else:
+                existing.leave_type = leave_type if status == 'leave' else None
+                existing.check_in_time = None
+                existing.check_out_time = None
+                existing.overtime_minutes = 0
+                existing.late_minutes = 0
+            feedback_message = 'Attendance status updated successfully.'
+        elif existing and not current_user.is_admin:
+            # What the office wrote is the office's to change.
+            flash('Please contact the Administrator to make changes.', 'restricted')
+            return redirect(redirect_target)
+        elif existing:
             existing.status = status
             existing.marked_by = current_user.id
             existing.marked_via = marked_via
@@ -4264,65 +4332,17 @@ def mark_attendance():
 
             if status in ('present', 'late'):
                 now = _attendance_timestamp(attendance_date)
-                same_active_state = (
-                    previous_status in ('present', 'late') and status in ('present', 'late')
-                )
-                if not existing.check_in_time:
-                    # First tap acts as check-in.
-                    existing.check_in_time = now
-                    existing.check_out_time = None
-                    existing.overtime_minutes = 0
-                    # Grace-time aware auto-late detection
-                    if status == 'present' and is_late_check_in(worker, attendance_date, now):
-                        existing.status = 'late'
-                    existing.late_minutes = calculate_late_minutes_for_record(worker, existing)
-                    if existing.status == 'late' and existing.late_minutes > 0:
-                        feedback_message = f'Check-in captured — {existing.late_minutes} min late.'
-                    else:
-                        feedback_message = 'Check-in captured successfully.'
-                elif existing.check_out_time is None and same_active_state:
-                    # Second tap on an active shift acts as check-out/close.
-                    # Preserve the auto-detected late status through checkout.
-                    existing.status = previous_status
-                    existing.check_out_time = now
-                    existing.overtime_minutes = calculate_overtime_minutes_for_record(worker, existing)
-
-                    overtime_pay = 0.0
-                    overtime_units = 0.0
-                    if worker.overtime_enabled and worker.overtime_rate and existing.overtime_minutes > 0:
-                        if worker.overtime_type == 'minute':
-                            overtime_units = float(existing.overtime_minutes)
-                        else:
-                            overtime_units = existing.overtime_minutes / 60.0
-                        overtime_pay = overtime_units * float(worker.overtime_rate)
-
-                    if existing.overtime_minutes > 0:
-                        feedback_message = (
-                            f'Shift closed. Overtime: {existing.overtime_minutes} minutes '
-                            f'(₹{round(overtime_pay, 2)}).'
-                        )
-                    else:
-                        feedback_message = 'Shift closed successfully.'
-
-                    _, pay_mode = calculate_daily_wage_for_record(worker, existing)
-                    if pay_mode == 'half_day':
-                        base_message = feedback_message or 'Shift closed successfully.'
-                        feedback_message = (
-                            f'{base_message} Half-day rate will apply '
-                            f'(includes {get_half_day_grace_minutes(worker)} min grace window).'
-                        )
-                    elif pay_mode == 'pro_rata':
-                        base_message = feedback_message or 'Shift closed successfully.'
-                        feedback_message = (
-                            f'{base_message} Minute-based pro-rata daily wage will apply '
-                            f'(after {get_half_day_grace_minutes(worker)} min grace window).'
-                        )
+                existing.check_in_time = now
+                existing.check_out_time = None
+                existing.overtime_minutes = 0
+                # Grace-time aware auto-late detection
+                if status == 'present' and is_late_check_in(worker, attendance_date, now):
+                    existing.status = 'late'
+                existing.late_minutes = calculate_late_minutes_for_record(worker, existing)
+                if existing.status == 'late' and existing.late_minutes > 0:
+                    feedback_message = f'Check-in captured — {existing.late_minutes} min late.'
                 else:
-                    # Re-open attendance when status changes.
-                    existing.check_out_time = None
-                    existing.overtime_minutes = 0
-                    existing.late_minutes = calculate_late_minutes_for_record(worker, existing)
-                    feedback_message = 'Attendance status updated successfully.'
+                    feedback_message = 'Check-in captured successfully.'
             else:
                 existing.check_in_time = None
                 existing.check_out_time = None
@@ -4367,7 +4387,8 @@ def mark_attendance():
             if marked_via != 'manual':
                 where.append(marked_via.replace('_', ' '))
             notify_admin(
-                f'{worker.full_name} ({worker.worker_id}){NOTE_DASH}{status}',
+                f'{worker.full_name} ({worker.worker_id}){NOTE_DASH}'
+                f'{"checked out" if status == GONE_HOME else status}',
                 ' · '.join(where),
             )
 
@@ -5378,9 +5399,8 @@ def supervisor_mark():
 
     Absent and leave are deliberately not here: both cut wages, and that is
     an administrator's decision, not a mukadam's. Nor can an existing
-    status be changed — a correction goes to the administrator. The one
-    thing a second tap may do is close an open shift, which is not a
-    correction but the other half of the same day's work.
+    status be changed — a correction goes to the administrator. "Gone home"
+    is not a correction but the other half of the same day's work.
     """
     worker_id = parse_int(request.form.get('worker_id'), 0)
     status = request.form.get('status', '')
@@ -5390,7 +5410,7 @@ def supervisor_mark():
     if not _supervisor_may_touch(current_user, worker_id):
         flash('That worker is not on your list.', 'error')
         return redirect(back)
-    if status not in ('present', 'late'):
+    if status not in ('present', 'late', GONE_HOME):
         flash('Please contact the Administrator to mark absences or leaves.',
               'restricted')
         return redirect(back)
@@ -5410,25 +5430,31 @@ def supervisor_mark():
         worker_id=worker.id, date=on_date).first()
     stamp = _attendance_timestamp(on_date)
 
-    if record:
-        closing = (record.status in ('present', 'late')
-                   and record.check_in_time is not None
-                   and record.check_out_time is None)
-        if not closing:
-            flash('Please contact the Administrator to make changes.', 'restricted')
+    if status == GONE_HOME:
+        if not _shift_is_open(record):
+            flash(*_not_going_home(worker, record))
             return redirect(back)
-        record.check_out_time = stamp
+        said = _go_home(worker, record, stamp)
         record.marked_by = current_user.id
-    else:
-        assignment = next((a for a in worker.assignments
-                           if assignment_active_on(a, on_date)), None)
-        record = AttendanceRecord(
-            worker_id=worker.id, date=on_date, status=status,
-            check_in_time=stamp, marked_by=current_user.id,
-            marked_via='supervisor', account_id=worker.account_id,
-            site_id=assignment.site_id if assignment else None,
-        )
-        db.session.add(record)
+        db.session.commit()
+        flash(said, 'success')
+        return redirect(back)
+
+    if record:
+        if _at_work(record) and status in (record.status, 'present'):
+            flash(f'{worker.full_name} is already marked. Nothing was changed.', 'info')
+        else:
+            flash('Please contact the Administrator to make changes.', 'restricted')
+        return redirect(back)
+    assignment = next((a for a in worker.assignments
+                       if assignment_active_on(a, on_date)), None)
+    record = AttendanceRecord(
+        worker_id=worker.id, date=on_date, status=status,
+        check_in_time=stamp, marked_by=current_user.id,
+        marked_via='supervisor', account_id=worker.account_id,
+        site_id=assignment.site_id if assignment else None,
+    )
+    db.session.add(record)
     db.session.commit()
     flash(f'Attendance adjusted for {worker.full_name}.', 'success')
     return redirect(back)
@@ -7205,6 +7231,7 @@ def _attendance_rows(on_date):
         rows.append({
             'id': worker.id,
             'status': record.status if record else None,
+            'open': _shift_is_open(record),
             'meta': attendance_row_meta(worker, record),
             'locked': bool(closure and not closure.allow_attendance),
         })
@@ -7966,6 +7993,7 @@ def api_mark_attendance():
         'row': {
             'id': worker_id,
             'status': record.status if record else None,
+            'open': _shift_is_open(record),
             'meta': attendance_row_meta(worker, record) if worker else None,
         },
         # Full day state so the day panel refreshes from this one response.

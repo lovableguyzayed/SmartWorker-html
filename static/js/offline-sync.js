@@ -482,7 +482,7 @@ async function keepOnPhone(path, body, ref, tappedAt) {
   const said = queuedDescription(path);
   const text = await bodyToString(body);
   // Pressing "present" again because the row has not changed yet is the same
-  // mark. Sent twice, the second would sign the man out.
+  // mark. It is one line in the list behind the bar, not two.
   const again = MARKS.includes(path) && (await entriesHere()).waiting.some((item) =>
     entryKey(item.url, item.body) === entryKey(path, text)
     && tappedAt - item.timestamp < RETRY_WINDOW_MS);
@@ -532,7 +532,7 @@ async function keepUnsentForm(href, body, form) {
 
 /* On the attendance list, a man whose mark is still on the phone says so. */
 async function paintWaiting() {
-  if (!document.querySelector('.ep-row')) return;
+  if (!document.querySelector('.ep-row, [data-gone]')) return;
   let here;
   try { here = await entriesHere(); } catch (_) { return; }
   here.refused.concat(here.waiting).forEach((item) => {
@@ -545,6 +545,24 @@ async function paintWaiting() {
         ? syncText('refusedRow', 'Not saved. Press the bar at the top.')
         : syncText('waitingRow', 'On this phone, waiting to upload');
     }
+  });
+  paintGoneHome(here.waiting);
+}
+
+/* With no signal the server has not drawn "Gone home" for a man marked this
+ * morning; his arrival is still here. So it is shown, and hidden, by what is
+ * waiting on the phone, in the order it was done. */
+function paintGoneHome(waiting) {
+  waiting.slice().sort((a, b) => a.timestamp - b.timestamp).forEach((item) => {
+    if (!MARKS.includes(item.url)) return;
+    const said = new URLSearchParams(item.body);
+    const what = said.get('status') || said.get('action');
+    if (!['present', 'late', 'absent', 'leave', 'gone', 'close'].includes(what)) return;
+    const who = said.get('worker_id');
+    document.querySelectorAll('[data-gone]').forEach((el) => {
+      if (el.dataset.date !== said.get('date') || (who && el.dataset.gone !== who)) return;
+      el.classList.toggle('hidden', what !== 'present' && what !== 'late');
+    });
   });
 }
 
@@ -789,7 +807,8 @@ function interceptOfflineFetch() {
 
 function interceptOfflineForms() {
   document.addEventListener('submit', async (e) => {
-    if (navigator.onLine) return;
+    // Already answered "no" to "are you sure?" (actions.js).
+    if (navigator.onLine || e.defaultPrevented) return;
 
     const form = e.target;
     const method = (form.method || 'GET').toUpperCase();
@@ -803,6 +822,13 @@ function interceptOfflineForms() {
     const formData = new FormData(form);
     if (canWait(new URL(action, window.location.href).pathname, formData)) {
       await keepUnsentForm(action, formData, form);
+      return;
+    }
+    // A password is not kept on the phone, and a file cannot be. "Delete my
+    // account" sent by itself an hour later is worse than not sent.
+    if (form.querySelector('input[type=password], input[type=file]')) {
+      showSyncToast(syncText('notKept', 'No internet. This was not saved. '
+        + 'Do it again when the internet is back.'), 'error');
       return;
     }
     const body = new URLSearchParams(formData).toString();

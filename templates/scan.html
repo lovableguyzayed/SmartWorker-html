@@ -856,8 +856,7 @@ function applyAttendance(a) {
         primary.disabled = locked;
     } else if (a.can_check_out) {
         primaryLabel.textContent = SCAN_TEXT.check_out;
-        // Re-posting the active status is what closes the shift server-side.
-        primary.dataset.status = a.status;
+        primary.dataset.status = 'gone';
         primary.disabled = locked;
     } else {
         primaryLabel.textContent = SCAN_TEXT.shift_closed;
@@ -865,8 +864,7 @@ function applyAttendance(a) {
         primary.disabled = true;
     }
 
-    // While a shift is open, posting 'late' would close it rather than
-    // reclassify it — so offer Late only as a check-in choice.
+    // Late is a way of arriving, so it is offered only as a check-in choice.
     if (late) late.disabled = locked || !a.can_check_in;
     if (absent) absent.disabled = locked;
     if (leave) leave.disabled = locked;

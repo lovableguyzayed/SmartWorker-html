@@ -174,14 +174,16 @@ def _bulk_attendance(action):
             continue
 
         previous = record.status if record else None
+        here = R._at_work(record)
         if not record:
             record = AttendanceRecord(worker_id=worker.id, date=on_date, status=action)
             db.session.add(record)
 
         if action in ('present', 'late'):
-            start = R._attendance_timestamp(on_date)
-            record.check_in_time = record.check_in_time or start
-            record.check_out_time = None
+            # The times of somebody who is here, or has been, are left alone.
+            if not here:
+                record.check_in_time = R._attendance_timestamp(on_date)
+                record.check_out_time = None
             record.late_minutes = record.late_minutes or 0
             record.leave_type = None
         elif action == 'half_day':
