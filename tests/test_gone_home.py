@@ -289,7 +289,7 @@ with sync_playwright() as p:
     check('marked on the phone: the button comes', until(page, SHOWN, IDS['Chaar']), True)
     page.click(chaar + '.ep-gone')
     check('gone home: kept, and the button goes',
-          until(page, QUEUED, 2) and not page.evaluate(SHOWN, IDS['Chaar']), True)
+          until(page, QUEUED, 2) and until(page, 'id => !(%s)(id)' % SHOWN, IDS['Chaar']), True)
     page.evaluate('() => showEntries()')
     page.wait_for_timeout(400)
     check('the list calls it by its name', 'Gone home' in page.inner_text('#entries-modal')
@@ -325,6 +325,7 @@ with sync_playwright() as p:
     page.answer = True
     page.click(card + '[data-gone] button')
     check('  "yes" is kept', until(page, QUEUED, 2), True)
+    check('  and the button goes', until(page, 'id => !(%s)(id)' % SHOWN, IDS['Teen']), True)
     ctx.set_offline(False)
     check('  and both go', until(page, QUEUED, 0, 15) and day('Teen')[:3], ('present', True, True))
     if len(sys.argv) > 1:
