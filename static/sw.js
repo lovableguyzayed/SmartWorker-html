@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v47';
+const CACHE_NAME = 'smartworker-v48';
 
 // Only the sign-in screen is pre-cached: it is what every miss falls back to
 // with no signal. Every /static/ URL carries a ?v= content stamp (see
@@ -41,7 +41,7 @@ let lastMutationAt = 0;
 // changes. tests/test_logout_cache.py checks this list against routes.py.
 const SESSION_PATHS = [
   '/login', '/login/verify-otp', '/register', '/register/details',
-  '/logout', '/__setup'
+  '/logout', '/account/delete', '/__setup'
 ];
 
 // Goes up each time the person changes. A page asked for before the change can
@@ -238,8 +238,10 @@ self.addEventListener('fetch', (event) => {
 
   // The sign-in screen carries a token for one session. A kept copy, opened
   // after that session is gone, refuses the first right password. It is kept
-  // only for when there is no signal.
-  if (isPageRequest && !recentlyMutated && url.pathname !== '/login') {
+  // only for when there is no signal. Nor may what a deletion would destroy
+  // be read off yesterday's copy.
+  const alwaysAsk = url.pathname === '/login' || url.pathname === '/account/delete';
+  if (isPageRequest && !recentlyMutated && !alwaysAsk) {
     // Instant open: serve cached page immediately, refresh cache in background
     event.respondWith(
       caches.match(request).then((cached) => {

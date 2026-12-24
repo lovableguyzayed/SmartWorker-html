@@ -98,6 +98,37 @@ def upload_image(object_path, data, content_type=None):
     return public_url(object_path)
 
 
+def _objects_in(folder):
+    """Every file directly in ``folder`` of the bucket."""
+    found, step = [], 1000
+    while True:
+        body = json.dumps({'prefix': folder, 'limit': step, 'offset': len(found)}).encode()
+        with _request('POST', f'/storage/v1/object/list/{BUCKET}', data=body) as resp:
+            page = json.loads(resp.read().decode() or '[]')
+        found += [f"{folder}/{entry['name']}" for entry in page]
+        if len(page) < step:
+            return found
+
+
+def delete_account_pictures(account_id, urls):
+    """Delete every picture one business has here, replaced ones included.
+    ``urls`` are the ones its rows name; those from before pictures were kept
+    by business are not in its own folders."""
+    own = public_url('')
+    paths = {u[len(own):] for u in urls if u.startswith(own)}
+    try:
+        for folder in ('workers', 'avatars', 'company'):
+            paths.update(_objects_in(f'acc{int(account_id)}/{folder}'))
+    except urllib.error.HTTPError as e:
+        # No bucket yet: no picture was ever stored.
+        if e.code not in (400, 404) or paths:
+            raise
+    paths = sorted(paths)
+    for i in range(0, len(paths), 500):
+        _request('DELETE', f'/storage/v1/object/{BUCKET}',
+                 data=json.dumps({'prefixes': paths[i:i + 500]}).encode()).close()
+
+
 def migrate_local_uploads(app, db):
     """One-time move of images stored under static/uploads/ into Supabase
     Storage. Rewrites the stored paths to public URLs. Safe to re-run: only

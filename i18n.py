@@ -417,6 +417,31 @@ TRANSLATIONS = {
             'इसलिए फ़ाइल सँभाल कर रखें। पासवर्ड और फ़ोटो इसमें नहीं हैं।',
         'Download a backup': 'बैकअप डाउनलोड करें',
         'Load a backup back in': 'बैकअप वापस डालें',
+        'Delete this account for good': 'खाता हमेशा के लिए मिटाएँ',
+        'This cannot be undone. Nobody can bring it back, not even us.':
+            'यह वापस नहीं हो सकता। इसे कोई वापस नहीं ला सकता, हम भी नहीं।',
+        'What will be deleted': 'क्या-क्या मिट जाएगा',
+        'Attendance entries, all': 'सारी हाज़िरी',
+        'Other logins (staff and workers)': 'बाक़ी लॉगिन (मुंशी, मुकादम, मज़दूर)',
+        'Your own login, all photographs and all settings go too.':
+            'आपका अपना लॉगिन, सारी फ़ोटो और सारी सेटिंग्स भी मिट जाएँगी।',
+        '%(money)s is still owed to %(n)s workers. After this there will be no record of it.':
+            '%(n)s मज़दूरों का %(money)s अभी बाक़ी है। इसके बाद उसका कोई हिसाब नहीं बचेगा।',
+        'First keep a copy': 'पहले एक कॉपी रख लें',
+        'Indian rules make you keep attendance and wage registers for three years. With this file you can also load everything back into a new account.':
+            'नियम के हिसाब से हाज़िरी और मज़दूरी का रजिस्टर तीन साल रखना आपकी ज़िम्मेदारी है। इसी फ़ाइल से आप नए खाते में हिसाब वापस भी डाल सकते हैं।',
+        'Delete everything': 'सब कुछ मिटाएँ',
+        'Write this number below: %(n)s': 'यह नंबर नीचे लिखें: %(n)s',
+        'Number from above': 'ऊपर वाला नंबर',
+        'Your password': 'आपका पासवर्ड',
+        'Yes, delete it all for good': 'हाँ, सब हमेशा के लिए मिटा दें',
+        'No, keep my account': 'नहीं, खाता रहने दें',
+        'Account deleted': 'खाता मिट गया',
+        'Your business and everything in it is gone from the app.':
+            'आपका कारोबार और उसका सारा हिसाब ऐप से मिट गया है।',
+        'If you kept the backup file, make a new account to load it back.':
+            'बैकअप की फ़ाइल रखी है तो नया खाता बनाकर उसे वापस डाल सकते हैं।',
+        'Go to sign in': 'लॉगिन पर जाएँ',
         'For when the old data is gone and this account is empty':
             'जब पुराना हिसाब चला गया हो और यह खाता ख़ाली हो',
         'Nothing can be loaded here': 'यहाँ कुछ नहीं डाला जा सकता',
@@ -2045,6 +2070,13 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        'Only the owner can delete the account.': 'खाता सिर्फ़ मालिक मिटा सकता है।',
+        'The number did not match. Nothing was deleted.':
+            'नंबर नहीं मिला। कुछ नहीं मिटाया गया।',
+        'The password is wrong. Nothing was deleted.':
+            'पासवर्ड ग़लत है। कुछ नहीं मिटाया गया।',
+        'It could not be deleted just now. Nothing was deleted. Please try again later.':
+            'अभी नहीं मिट सका। कुछ नहीं मिटाया गया। थोड़ी देर बाद फिर करें।',
         # Loading a backup back in.
         'This is not a SmartWorker backup. Choose the zip file just as the app gave it.':
             'यह SmartWorker का बैकअप नहीं है। वही zip फ़ाइल चुनें जो ऐप ने दी थी।',

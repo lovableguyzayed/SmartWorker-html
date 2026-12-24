@@ -97,6 +97,18 @@ async function deleteQueuedItem(id) {
   });
 }
 
+/* The business was deleted from this phone. Entries kept here for it have
+ * nowhere to go, and hold names and amounts. (account_deleted.html) */
+async function forgetDeletedLogin() {
+  const page = document.querySelector('[data-deleted-login]');
+  if (!page) return;
+  for (const item of await getQueuedItems()) {
+    if (item.owner === page.dataset.deletedLogin) await deleteQueuedItem(item.id);
+  }
+  updateOfflineUI();
+}
+document.addEventListener('DOMContentLoaded', () => forgetDeletedLogin().catch(() => {}));
+
 let keptHere = 0;
 
 /* Before signing out: what is still here goes only when this login comes

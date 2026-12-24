@@ -145,3 +145,13 @@ def admin_set_password(uid, new_password):
     ok, res = _call('PUT', '/admin/users/%s' % uid, {'password': new_password},
                     bearer=SUPABASE_SERVICE_KEY, apikey=SUPABASE_SERVICE_KEY)
     return {'ok': ok, 'error': None if ok else res.get('error')}
+
+
+def admin_delete_user(uid):
+    """Delete a login from the sign-in service. One that is not there any more
+    counts as deleted."""
+    if not can_set_password():
+        return {'ok': False, 'error': 'Service key not configured.'}
+    ok, res = _call('DELETE', '/admin/users/%s' % uid,
+                    bearer=SUPABASE_SERVICE_KEY, apikey=SUPABASE_SERVICE_KEY)
+    return {'ok': ok or res.get('status') == 404, 'error': None if ok else res.get('error')}

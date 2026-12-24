@@ -27,5 +27,12 @@ services:
         sync: false
       - key: SUPABASE_STORAGE_BUCKET
         value: smartworker-media
+      # Shown to everybody on /privacy, which Google Play requires.
+      - key: PUBLISHER_NAME
+        sync: false
+      - key: PUBLISHER_EMAIL
+        sync: false
+      - key: PUBLISHER_ADDRESS
+        sync: false
       - key: LEGACY_OWNER_EMAIL
         sync: false

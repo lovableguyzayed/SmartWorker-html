@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Delete this account for good') }}{% endblock %}
+
+{% block content %}
+<header class="bg-gradient-to-br from-red-700 to-red-900 text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('profile') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold">{{ _('Delete this account for good') }}</h1>
+            {% if company and company.name %}<div class="text-sm opacity-90 name-wrap">{{ company.name }}</div>{% endif %}
+        </div>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('What will be deleted') }}</h2>
+        <dl class="text-sm space-y-2 mt-3">
+            {% for label, figure in [(_('Workers'), workers),
+                                     (_('Attendance entries, all'), attendance),
+                                     (_('Payments and advances'), payments),
+                                     (_('Payroll months'), months),
+                                     (_('Other logins (staff and workers)'), others)] %}
+            <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-600">{{ label }}</dt>
+                <dd class="font-medium text-gray-800">{{ figure }}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+        <p class="text-sm text-gray-600 mt-3">{{ _('Your own login, all photographs and all settings go too.') }}</p>
+        {% if owed_to %}
+        <p class="text-sm font-semibold text-red-700 mt-3">{{ _('%(money)s is still owed to %(n)s workers. After this there will be no record of it.') % {'money': owed|money, 'n': owed_to} }}</p>
+        {% endif %}
+    </section>
+
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('First keep a copy') }}</h2>
+        <p class="text-sm text-gray-600 mt-2">{{ _('Indian rules make you keep attendance and wage registers for three years. With this file you can also load everything back into a new account.') }}</p>
+        <button type="button" data-export-url="{{ url_for('settings_backup') }}"
+                class="tap-target w-full mt-3 border border-accent text-accent p-3 rounded-xl text-sm font-medium">
+            <i class="fa-solid fa-download mr-2"></i>{{ _('Download a backup') }}
+        </button>
+    </section>
+
+    <section class="bg-white rounded-3xl shadow-lg border-2 border-red-200 p-4">
+        <h2 class="text-base font-semibold text-red-700">{{ _('Delete everything') }}</h2>
+        <p class="text-sm text-gray-700 mt-2">{{ _('This cannot be undone. Nobody can bring it back, not even us.') }}</p>
+        {# data-native: a real page load, so nothing of the old screens stays open. #}
+        <form method="POST" action="{{ url_for('delete_account') }}" data-native autocomplete="off" class="space-y-3 mt-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p class="text-base font-semibold text-gray-800">{{ _('Write this number below: %(n)s') % {'n': number} }}</p>
+            <div>
+                <label for="del-number" class="block text-sm font-medium text-gray-700 mb-1">{{ _('Number from above') }}</label>
+                <input type="text" id="del-number" name="number" inputmode="numeric" maxlength="4" required autocomplete="off"
+                       class="w-full p-3 border border-lightGray rounded-xl">
+            </div>
+            <div>
+                <label for="del-password" class="block text-sm font-medium text-gray-700 mb-1">{{ _('Your password') }}</label>
+                <input type="password" id="del-password" name="current_password" required autocomplete="current-password"
+                       class="w-full p-3 border border-lightGray rounded-xl">
+            </div>
+            <a href="{{ url_for('profile') }}" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-medium flex items-center justify-center">{{ _('No, keep my account') }}</a>
+            <button type="submit" class="tap-target w-full border border-red-700 text-red-700 p-3 rounded-xl text-sm font-medium">{{ _('Yes, delete it all for good') }}</button>
+        </form>
+    </section>
+</main>
+{% endblock %}

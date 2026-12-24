@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Account deleted') }}{% endblock %}
+
+{% block content %}
+{# offline-sync.js removes what this phone still kept for that login. #}
+<main class="p-6 pt-16 text-center" data-deleted-login="{{ gone }}">
+    <h1 class="text-xl font-semibold text-gray-800">{{ _('Account deleted') }}</h1>
+    <p class="text-sm text-gray-700 mt-3">{{ _('Your business and everything in it is gone from the app.') }}</p>
+    <p class="text-sm text-gray-600 mt-2">{{ _('If you kept the backup file, make a new account to load it back.') }}</p>
+    <a href="{{ url_for('login') }}" data-native class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-medium flex items-center justify-center mt-6">{{ _('Go to sign in') }}</a>
+</main>
+{% endblock %}

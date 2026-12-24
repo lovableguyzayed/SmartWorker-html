@@ -282,6 +282,10 @@
             <i class="fa-solid fa-sign-out-alt mr-2"></i>
             {{ _('Sign Out') }}
         </button>
+        <a href="{{ url_for('privacy', lang=current_lang) }}" class="tap-target flex items-center justify-center mt-2 text-sm font-medium text-accent">{{ _('Privacy Policy') }}</a>
+        {% if current_user.role == 'admin' %}
+        <a href="{{ url_for('delete_account') }}" class="tap-target flex items-center justify-center mt-1 text-sm font-medium text-red-700">{{ _('Delete this account for good') }}</a>
+        {% endif %}
     </section>
 </main>
 

@@ -14,14 +14,10 @@
       * the two versions are allowed to differ in wording where Hindi needs
         a different sentence, which a shared key cannot express.
 
-    PLACEHOLDERS the owner must fill in before publishing. They are marked in
-    the page itself so they cannot be missed, and tests/test_privacy_policy.py
-    prints them as a NOTICE on every run — deliberately a notice and not a
-    failure, because filling them is the owner's action and holding the whole
-    suite hostage to it would block every unrelated change:
-      [COMPANY NAME]   the business that publishes the app
-      [CONTACT EMAIL]  an address somebody actually reads
-      [ADDRESS]        the registered business address
+    The publisher's name, email and address come from PUBLISHER_NAME,
+    PUBLISHER_EMAIL and PUBLISHER_ADDRESS on the server. Until they are set
+    the page prints [COMPANY NAME], [CONTACT EMAIL] and [ADDRESS] in their
+    place, and tests/test_privacy_policy.py mentions it on every run.
 #}
 
 {% block app_width %}max-w-2xl mx-auto{% endblock %}
@@ -45,7 +41,7 @@
 
   {% if current_lang == 'hi' %}
     <p>SmartWorker एक हाज़िरी और मज़दूरी का हिसाब रखने वाली ऐप है, जो
-    <strong>[COMPANY NAME]</strong> प्रकाशित करती है। यह नीति साफ़ बताती है कि ऐप
+    <strong>{{ publisher.name }}</strong> प्रकाशित करती है। यह नीति साफ़ बताती है कि ऐप
     कौन-सा डेटा रखती है, क्यों रखती है, और वह कहाँ जाता है।</p>
 
     <h2 class="font-bold text-base pt-2">ऐप किसके लिए है</h2>
@@ -88,7 +84,7 @@
     नहीं होता।</p>
 
     <h2 class="font-bold text-base pt-2">डेटा कहाँ रखा जाता है</h2>
-    <p>डेटा उस server पर रखा जाता है जो [COMPANY NAME] चलाती है, एक
+    <p>डेटा उस server पर रखा जाता है जो {{ publisher.name }} चलाती है, एक
     सुरक्षित (एन्क्रिप्टेड) connection पर। तस्वीरें और पहचान की सेवा के लिए
     ऐप <strong>Supabase</strong> का इस्तेमाल करती है, जो हमारी ओर से डेटा
     रखने वाली सेवा है। इनके अलावा किसी और को डेटा नहीं भेजा जाता।</p>
@@ -98,29 +94,35 @@
     कारोबार के मज़दूर, हाज़िरी या मज़दूरी नहीं देख सकता।</p>
 
     <h2 class="font-bold text-base pt-2">डेटा कितने समय रखा जाता है</h2>
-    <p>मज़दूरी और हाज़िरी के रजिस्टर भारतीय नियमों के अनुसार आख़िरी प्रविष्टि के
-    बाद कम से कम <strong>तीन साल</strong> रखे जाते हैं। मालिक चाहे तो किसी
-    मज़दूर का रिकॉर्ड हमेशा के लिए मिटा सकता है — ऐप मिटाने से पहले साफ़ बताती है
-    कि कितना रिकॉर्ड नष्ट होगा।</p>
+    <p>डेटा तब तक रखा जाता है जब तक मालिक उसे न मिटाए। भारतीय नियमों के अनुसार
+    मज़दूरी और हाज़िरी के रजिस्टर आख़िरी प्रविष्टि के बाद कम से कम
+    <strong>तीन साल</strong> रखना मालिक की ज़िम्मेदारी है, इसलिए मिटाने से पहले
+    बैकअप निकाल लें। मालिक किसी एक मज़दूर का रिकॉर्ड भी हमेशा के लिए मिटा सकता है।
+    दोनों बार ऐप पहले साफ़ बताती है कि कितना रिकॉर्ड नष्ट होगा।</p>
 
-    <h2 class="font-bold text-base pt-2">अपना डेटा निकालना या मिटाना</h2>
+    <h2 class="font-bold text-base pt-2" id="delete-account">अपना डेटा निकालना या मिटाना</h2>
     <p>मालिक ऐप में <em>Settings → बैकअप</em> से अपना पूरा डेटा कभी भी ZIP में
-    निकाल सकता है। खाता और उसका सारा डेटा मिटाने के लिए नीचे दिए पते पर
-    लिखें; अनुरोध मिलने पर कार्रवाई की जाएगी।</p>
+    निकाल सकता है।</p>
+    <p><strong>खाता मिटाने के लिए:</strong> ऐप में लॉगिन करें, <em>प्रोफ़ाइल → खाता
+    हमेशा के लिए मिटाएँ</em> खोलें, स्क्रीन पर दिखा नंबर और अपना पासवर्ड भरें। खाता
+    उसी समय मिट जाता है: मज़दूर, हाज़िरी, भुगतान, पेरोल, तस्वीरें, और मालिक, मुंशी
+    और मज़दूरों के सारे लॉगिन। यह वापस नहीं आता।</p>
+    <p>ऐप नहीं खोल पा रहे हों तो नीचे दिए ईमेल पर लिखें। मज़दूर, मुंशी और मुकादम
+    अपना डेटा मिटवाने के लिए अपने मालिक से कहें, जिसने वह डेटा भरा है।</p>
 
     <h2 class="font-bold text-base pt-2">बच्चे</h2>
     <p>यह ऐप कारोबार के लिए है और 18 साल से कम उम्र के लोगों के लिए नहीं है।</p>
 
     <h2 class="font-bold text-base pt-2">संपर्क</h2>
-    <p>[COMPANY NAME]<br>[ADDRESS]<br>
-    ईमेल: <strong>[CONTACT EMAIL]</strong></p>
+    <p>{{ publisher.name }}<br>{{ publisher.address }}<br>
+    ईमेल: <strong>{{ publisher.email }}</strong></p>
 
     <h2 class="font-bold text-base pt-2">बदलाव</h2>
     <p>इस नीति में बदलाव होने पर ऊपर की तारीख़ बदल दी जाएगी।</p>
 
   {% else %}
     <p>SmartWorker is an attendance and wage-record application published by
-    <strong>[COMPANY NAME]</strong>. This policy states plainly what the app
+    <strong>{{ publisher.name }}</strong>. This policy states plainly what the app
     stores, why, and where it goes.</p>
 
     <h2 class="font-bold text-base pt-2">Who the app is for</h2>
@@ -169,7 +171,7 @@
     The camera is never switched on by itself.</p>
 
     <h2 class="font-bold text-base pt-2">Where data is held</h2>
-    <p>Data is held on a server operated by [COMPANY NAME], over an encrypted
+    <p>Data is held on a server operated by {{ publisher.name }}, over an encrypted
     connection. The app uses <strong>Supabase</strong> for photograph storage
     and for the sign-in service; Supabase holds data on our behalf as a
     processor. No data is sent to anybody else.</p>
@@ -179,24 +181,32 @@
     see another business's workers, attendance or wages.</p>
 
     <h2 class="font-bold text-base pt-2">How long data is kept</h2>
-    <p>Wage and attendance registers are kept for at least
-    <strong>three years</strong> after the last entry, as Indian rules
-    require. An employer may permanently delete a worker's record; before
-    deleting, the app states exactly how much record will be destroyed.</p>
+    <p>Data is kept until the employer deletes it. Indian rules make the
+    employer responsible for keeping wage and attendance registers for at
+    least <strong>three years</strong> after the last entry, so an employer
+    should take a backup before deleting. An employer may also permanently
+    delete a single worker's record. Both times the app first states how much
+    record will be destroyed.</p>
 
-    <h2 class="font-bold text-base pt-2">Getting your data out, or deleting it</h2>
+    <h2 class="font-bold text-base pt-2" id="delete-account">Getting your data out, or deleting it</h2>
     <p>An employer can export all of their data as a ZIP at any time from
-    <em>Settings → Backup</em> inside the app. To delete an account and all
-    of its data, write to the address below and the request will be acted
-    on.</p>
+    <em>Settings → Backup</em> inside the app.</p>
+    <p><strong>To delete an account:</strong> sign in to the app, open
+    <em>Profile → Delete this account for good</em>, and enter the number
+    shown on the screen and your password. The account is deleted at once:
+    workers, attendance, payments, payroll, photographs, and every login of
+    the owner, the staff and the workers. It cannot be brought back.</p>
+    <p>If you cannot open the app, write to the email address below. Workers
+    and staff should ask their employer, who entered their data, to delete
+    it.</p>
 
     <h2 class="font-bold text-base pt-2">Children</h2>
     <p>This app is for business use and is not intended for anyone under
     18 years of age.</p>
 
     <h2 class="font-bold text-base pt-2">Contact</h2>
-    <p>[COMPANY NAME]<br>[ADDRESS]<br>
-    Email: <strong>[CONTACT EMAIL]</strong></p>
+    <p>{{ publisher.name }}<br>{{ publisher.address }}<br>
+    Email: <strong>{{ publisher.email }}</strong></p>
 
     <h2 class="font-bold text-base pt-2">Changes</h2>
     <p>If this policy changes, the date at the top will be updated.</p>

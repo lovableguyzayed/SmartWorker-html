@@ -146,14 +146,16 @@ you must be able to honour it:
 - an employer may permanently delete a worker's record from inside the app,
   and the app states how many attendance days, payroll months and money
   entries will be destroyed before it does;
-- account deletion is by writing to `[CONTACT EMAIL]`. **Google expects
-  this address to be read and acted on.** If you would rather not handle
-  email, build an in-app delete-my-account button before publishing.
+- the owner can delete the whole account in the app: *Profile → Delete this
+  account for good*. It takes effect at once and removes every row, picture
+  and login of that business;
+- the web address Play Console asks for is `/privacy#delete-account`. The
+  email on that page is for somebody who cannot open the app, so it still
+  **has to be read**.
 
-**Data retention:** wage and attendance registers are kept at least three
-years after the last entry, as the Minimum Wages (Central) Rules require.
-Say this; it explains why deletion is not instant for records under a
-retention duty.
+**Data retention:** data is kept until the employer deletes it. Keeping wage
+and attendance registers for three years is the employer's own duty, so the
+deletion screen says so and offers the backup first.
 
 ---
 

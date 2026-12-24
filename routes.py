@@ -38,6 +38,7 @@ import excel
 import ledger
 import backup
 import restore
+import account_delete
 from models import (
     Account, User, Worker, AttendanceRecord, ClosureDay, PayrollRecord,
     CompanySetting, Department, Site, Project, WorkTask, ProjectAssignment,
@@ -1607,6 +1608,14 @@ def owned_by_supabase(user):
     return bool(user.supabase_uid and supabase_auth.enabled())
 
 
+def is_my_password(given):
+    """Asked again before something a phone left lying signed in must not
+    be enough for."""
+    if owned_by_supabase(current_user):
+        return supabase_auth.sign_in(current_user.email, given)['ok']
+    return current_user.check_password(given)
+
+
 def may_have_recovery_code(user):
     """An owner or manager whose password this server is able to change.
 
@@ -1729,13 +1738,20 @@ def privacy():
     English however the reader's app is set.
     """
     lang = (request.args.get('lang') or '').strip().lower()
-    updated = date(2026, 12, 7).strftime('%d %B %Y')
+    updated = date(2026, 12, 25).strftime('%d %B %Y')
+    # Set on the server, not written here: this repository keeps every address
+    # it was ever given. Until they are set the page shows what is missing.
+    publisher = {
+        'name': os.environ.get('PUBLISHER_NAME') or '[COMPANY NAME]',
+        'email': os.environ.get('PUBLISHER_EMAIL') or '[CONTACT EMAIL]',
+        'address': os.environ.get('PUBLISHER_ADDRESS') or '[ADDRESS]',
+    }
     if lang in ('hi', 'en'):
         # Rendered directly rather than through the session language, so the
         # two links at the foot of the page each show one language.
-        return render_template('privacy.html', updated=updated,
+        return render_template('privacy.html', updated=updated, publisher=publisher,
                                current_lang=lang)
-    return render_template('privacy.html', updated=updated)
+    return render_template('privacy.html', updated=updated, publisher=publisher)
 
 def present_today_count(on_date):
     """How many of today's workers came to work.
@@ -3948,13 +3964,7 @@ def profile():
                 flash('Current password is incorrect', 'error')
 
         elif action == 'make_recovery_code' and may_have_recovery_code(current_user):
-            # The password again, because a phone left lying signed in must not
-            # be enough to make a key to the business.
-            given = request.form.get('current_password') or ''
-            right = (supabase_auth.sign_in(current_user.email, given)['ok']
-                     if owned_by_supabase(current_user)
-                     else current_user.check_password(given))
-            if not right:
+            if not is_my_password(request.form.get('current_password') or ''):
                 flash('Current password is incorrect', 'error')
                 return redirect(url_for('profile'))
             code = authguard.new_recovery_code()
@@ -3975,6 +3985,68 @@ def profile_screen(**more):
                            present_today=present_today_count(today_ist()),
                            date=ISTDate, can_recover=may_have_recovery_code(current_user),
                            **more)
+
+
+def _delete_number():
+    """Four digits to copy off the screen. The same all day for one login:
+    the phone may fetch the screen twice, and either copy has to be right."""
+    said = 'delete-%d-%s' % (current_user.id, today_ist().isoformat())
+    seal = hmac.new(str(app.secret_key).encode(), said.encode(), 'sha256').hexdigest()
+    return '%04d' % (int(seal, 16) % 10000)
+
+
+@app.route('/account/delete', methods=['GET', 'POST'])
+@admin_required
+def delete_account():
+    """Delete this business and everything in it.
+
+    It cannot be undone, so the screen says what goes, in numbers and in
+    rupees, and asks for two things: the password, so that it is the owner,
+    and a number copied from the screen, so that it is not a slip of the thumb.
+    """
+    if current_user.role != 'admin':
+        flash('Only the owner can delete the account.', 'restricted')
+        return redirect(url_for('profile'))
+
+    if request.method == 'POST':
+        key = 'delete-%d' % current_user.id
+        wait = authguard.blocked_for('pw_fail_id', key)
+        if wait:
+            flash('Too many attempts. Please try again in %d minutes.'
+                  % authguard.minutes(wait), 'error')
+        elif (request.form.get('number') or '').strip() != _delete_number():
+            flash('The number did not match. Nothing was deleted.', 'error')
+        elif not is_my_password(request.form.get('current_password') or ''):
+            authguard.record('pw_fail_id', key)
+            flash('The password is wrong. Nothing was deleted.', 'error')
+        else:
+            me, account = current_user.id, current_user.account_id
+            try:
+                account_delete.delete(db, account, me, app.static_folder)
+            except (account_delete.CouldNotDelete, SQLAlchemyError) as exc:
+                app.logger.error('Account %s not deleted: %s', account,
+                                 exc if isinstance(exc, account_delete.CouldNotDelete)
+                                 else type(exc).__name__)
+                flash('It could not be deleted just now. Nothing was deleted. '
+                      'Please try again later.', 'error')
+                return redirect(url_for('delete_account'))
+            lang = _current_lang()
+            logout_user()
+            forgotten = {k: v for k, v in session.items() if k.startswith('_remember')}
+            session.clear()
+            session.update(forgotten, lang=lang)
+            return render_template('account_deleted.html', gone=me)
+        return redirect(url_for('delete_account'))
+
+    owed = [row['outstanding'] for row in _company_dues()['rows'] if row['outstanding'] > 0.005]
+    return render_template(
+        'account_delete.html', number=_delete_number(),
+        workers=Worker.query.count(), attendance=AttendanceRecord.query.count(),
+        payments=WorkerTransaction.query.count(), months=PayrollRecord.query.count(),
+        others=User.query.filter(User.account_id == current_user.account_id,
+                                 User.id != current_user.id).count(),
+        owed=sum(owed), owed_to=len(owed))
+
 
 USER_AVATAR_UPLOAD_DIR = os.path.join(app.static_folder, 'uploads', 'avatars')
 
