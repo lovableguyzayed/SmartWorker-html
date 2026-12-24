@@ -1734,6 +1734,21 @@ def privacy():
                                current_lang=lang)
     return render_template('privacy.html', updated=updated)
 
+def present_today_count(on_date):
+    """How many of today's workers came to work.
+
+    Someone who came late came. Only the workers "Total Workers" counts, so
+    that present can never be more than the total.
+    """
+    return AttendanceRecord.query.join(
+        Worker, AttendanceRecord.worker_id == Worker.id
+    ).filter(
+        AttendanceRecord.date == on_date,
+        AttendanceRecord.status.in_(('present', 'late')),
+        Worker.status == 'active',
+    ).count()
+
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -1741,10 +1756,7 @@ def dashboard():
     
     # Get statistics
     total_workers = Worker.query.filter_by(status='active').count()
-    present_today = AttendanceRecord.query.filter_by(
-        date=today,
-        status='present'
-    ).count()
+    present_today = present_today_count(today)
     
     # Today's attendance, most recent check-in first (absent/no-time rows last)
     recent_attendance = db.session.query(AttendanceRecord, Worker).join(
@@ -3956,7 +3968,8 @@ def profile():
 
 
 def profile_screen(**more):
-    return render_template('profile.html', Worker=Worker, AttendanceRecord=AttendanceRecord,
+    return render_template('profile.html', Worker=Worker,
+                           present_today=present_today_count(today_ist()),
                            date=ISTDate, can_recover=may_have_recovery_code(current_user),
                            **more)
 

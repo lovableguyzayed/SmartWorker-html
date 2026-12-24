@@ -96,9 +96,6 @@
     <!-- Quick Stats -->
     <section class="grid grid-cols-2 gap-4">
         {% set total_workers = Worker.query.filter_by(status='active').count() %}
-        {% set today = date.today() %}
-        {% set present_today = AttendanceRecord.query.filter_by(date=today, status='present').count() %}
-        
         <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-2xl shadow-lg">
             <div class="flex items-center justify-between">
                 <div>
