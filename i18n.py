@@ -217,8 +217,8 @@ TRANSLATIONS = {
         'Transactions on this date': 'इस दिन के लेन-देन',
         'Transaction': 'लेन-देन',
         'Scan or type employee ID': 'आईडी स्कैन करें या टाइप करें',
-        'When a worker leaves, press "Gone home" under the name. Overtime is added then.':
-            'मज़दूर जाए तो नाम के नीचे "घर गया" दबाएँ। ओवरटाइम तभी जुड़ेगा।',
+        'When a worker leaves, press Gone home under the name. Overtime is added then.':
+            'मज़दूर जाए तो नाम के नीचे “घर गया” दबाएँ। ओवरटाइम तभी जुड़ेगा।',
         'Gone home': 'घर गया',
         '%s: gone home? The time now will be written.':
             '%s: घर गया? अभी का समय लिखा जाएगा।',
