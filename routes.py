@@ -8,6 +8,8 @@ import json
 import logging
 import re
 import secrets
+import tempfile
+import time
 import calendar as _cal
 from datetime import datetime, date, timedelta
 from functools import wraps
@@ -15,7 +17,7 @@ from urllib.parse import urlparse
 from flask import render_template, request, redirect, url_for, flash, session, jsonify, make_response, g, get_flashed_messages, has_app_context, abort
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from sqlalchemy import func, or_
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import selectinload, joinedload
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
@@ -35,6 +37,7 @@ import money
 import excel
 import ledger
 import backup
+import restore
 from models import (
     Account, User, Worker, AttendanceRecord, ClosureDay, PayrollRecord,
     CompanySetting, Department, Site, Project, WorkTask, ProjectAssignment,
@@ -9032,6 +9035,31 @@ def settings_statutory_save():
     return redirect(url_for('settings') + '#section-salary')
 
 
+#: What a backup holds: the file inside the zip, and the table it is.
+BACKUP_TABLES = [
+    ('workers', Worker),
+    ('attendance', AttendanceRecord),
+    ('transactions', WorkerTransaction),
+    ('payroll', PayrollRecord),
+    ('leave_adjustments', LeaveAdjustment),
+    ('closure_days', ClosureDay),
+    ('worker_changes', WorkerModification),
+    ('sites', Site),
+    ('projects', Project),
+    ('project_assignments', ProjectAssignment),
+    ('work_tasks', WorkTask),
+    ('departments', Department),
+    ('salary_policies', SalaryPolicy),
+    ('salary_policy_changes', SalaryPolicyAudit),
+    ('statutory_deductions', StatutoryDeduction),
+    ('minimum_wages', MinimumWage),
+    ('company_settings', CompanySetting),
+    ('notifications', Notification),
+    ('logins', User),
+    ('workspace', Account),
+]
+
+
 @app.route('/settings/backup')
 @admin_required
 def settings_backup():
@@ -9051,34 +9079,10 @@ def settings_backup():
     account = current_user.account_id
 
     def scoped(model):
-        return model.query.filter(model.account_id == account).all()
+        mine = Account.id if model is Account else model.account_id
+        return model.query.filter(mine == account).all()
 
-    tables = [
-        ('workers', Worker, scoped(Worker)),
-        ('attendance', AttendanceRecord, scoped(AttendanceRecord)),
-        ('transactions', WorkerTransaction, scoped(WorkerTransaction)),
-        ('payroll', PayrollRecord, scoped(PayrollRecord)),
-        ('leave_adjustments', LeaveAdjustment, scoped(LeaveAdjustment)),
-        ('closure_days', ClosureDay, scoped(ClosureDay)),
-        ('worker_changes', WorkerModification, scoped(WorkerModification)),
-        ('sites', Site, scoped(Site)),
-        ('projects', Project, scoped(Project)),
-        ('project_assignments', ProjectAssignment,
-         scoped(ProjectAssignment)),
-        ('work_tasks', WorkTask, scoped(WorkTask)),
-        ('departments', Department, scoped(Department)),
-        ('salary_policies', SalaryPolicy, scoped(SalaryPolicy)),
-        ('salary_policy_changes', SalaryPolicyAudit,
-         scoped(SalaryPolicyAudit)),
-        ('statutory_deductions', StatutoryDeduction,
-         scoped(StatutoryDeduction)),
-        ('minimum_wages', MinimumWage, scoped(MinimumWage)),
-        ('company_settings', CompanySetting, scoped(CompanySetting)),
-        ('notifications', Notification, scoped(Notification)),
-        ('logins', User, scoped(User)),
-        ('workspace', Account,
-         Account.query.filter(Account.id == account).all()),
-    ]
+    tables = [(name, model, scoped(model)) for name, model in BACKUP_TABLES]
 
     company = CompanySetting.query.first()
     taken = now_ist()
@@ -9094,6 +9098,146 @@ def settings_backup():
                  'rows, %d bytes', account, counts.get('workers', 0),
                  counts.get('attendance', 0), len(data))
     return response
+
+
+#: A backup waits here between "is this the right one?" and "yes". It holds
+#: bank details, so it goes as soon as it is used, and within the hour if not.
+RESTORE_DIR = os.path.join(tempfile.gettempdir(), 'smartworker-restore')
+
+
+def _restore_file(name):
+    return os.path.join(RESTORE_DIR, name + '.zip')
+
+
+def _drop_restore_file():
+    name = session.pop('restore_file', None)
+    if name:
+        try:
+            os.remove(_restore_file(name))
+        except OSError:
+            pass
+
+
+def _keep_restore_file(data):
+    _drop_restore_file()
+    os.makedirs(RESTORE_DIR, mode=0o700, exist_ok=True)
+    for old in os.listdir(RESTORE_DIR):
+        path = os.path.join(RESTORE_DIR, old)
+        try:
+            if time.time() - os.path.getmtime(path) > 3600:
+                os.remove(path)
+        except OSError:
+            pass
+    name = secrets.token_hex(16)
+    with open(_restore_file(name), 'wb') as fh:
+        fh.write(data)
+    session['restore_file'] = name
+
+
+@app.route('/settings/restore', methods=['GET', 'POST'])
+@admin_required
+def settings_restore():
+    """Load a backup zip into a workspace that has no workers yet.
+
+    Two steps: the file is read and what is in it is shown, then he says yes.
+    Loading cannot be undone from the app, and last year's zip looks exactly
+    like yesterday's until somebody says which day it was taken.
+    """
+    here = Worker.query.count()
+    if request.method == 'GET' or here:
+        if here:
+            _drop_restore_file()
+            if request.method == 'POST':
+                flash('This business already has workers, so nothing was loaded.', 'error')
+                return redirect(url_for('settings_restore'))
+        return render_template('restore.html', here=here, found=None)
+
+    action = request.form.get('action')
+    if action == 'cancel':
+        _drop_restore_file()
+        return redirect(url_for('settings_restore'))
+
+    if action == 'load':
+        try:
+            with open(_restore_file(session.get('restore_file') or 'none'), 'rb') as fh:
+                data = fh.read()
+        except OSError:
+            session.pop('restore_file', None)
+            flash('That took too long. Choose the backup file again.', 'error')
+            return redirect(url_for('settings_restore'))
+    else:
+        sent = request.files.get('backup')
+        data = sent.read() if sent else b''
+        if not data:
+            flash('Choose the backup file first.', 'error')
+            return redirect(url_for('settings_restore'))
+
+    try:
+        found = restore.read(data, BACKUP_TABLES)
+    except restore.BadBackup as exc:
+        app.logger.warning('Backup not loaded for account %s: %s',
+                           current_user.account_id, exc.reason or exc)
+        _drop_restore_file()
+        flash(str(exc), 'error')
+        return redirect(url_for('settings_restore'))
+
+    if action != 'load':
+        _keep_restore_file(data)
+        rows = found['rows']
+        company = (rows.get('company_settings') or [{}])[0].get('name')
+        return render_template(
+            'restore.html', here=0, found=found, company=company,
+            workers=len(rows['workers']), attendance=len(rows['attendance']),
+            payments=len(rows['transactions']), months=len(rows['payroll']),
+            last_day=max((r['date'] for r in rows['attendance']), default=None))
+
+    _drop_restore_file()
+    return _load_backup(found)
+
+
+def _load_backup(found):
+    me = current_user._get_current_object()
+
+    def phones(row):
+        return authguard.stored_forms(normalize_mobile_number(row.get('phone') or ''))
+
+    def same_person(row):
+        return (row['username'] == me.username or row['email'].lower() == me.email.lower()
+                or bool(set(phones(row)) & set(phones({'phone': me.phone}))))
+
+    def taken_login(row):
+        return User.query.filter(db.or_(
+            User.username == row['username'], User.email == row['email'],
+            User.phone.in_(phones(row)))).first() is not None
+
+    try:
+        done = restore.load(db.session, BACKUP_TABLES, found,
+                            db.session.get(Account, me.account_id), me,
+                            same_person, taken_login)
+        db.session.commit()
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        # The class only: the message carries the row, and the row is wages.
+        app.logger.error('Backup not loaded: %s', type(exc).__name__)
+        flash(restore.DAMAGED, 'error')
+        return redirect(url_for('settings_restore'))
+
+    loaded = done['loaded']
+    app.logger.info('Backup loaded into account %s: %s, %d rows left out',
+                    me.account_id, loaded, done['left'])
+    flash('Backup loaded: %d workers, %d attendance entries, %d payments.'
+          % (loaded.get('workers', 0), loaded.get('attendance', 0),
+             loaded.get('transactions', 0)), 'success')
+    if done['logins']:
+        flash('These logins have no password now. Set a new one for each: %s.'
+              % ', '.join(done['logins']), 'info')
+    if done['not_made']:
+        flash('These logins were not made, because the number or name is already in use: %s.'
+              % ', '.join(done['not_made']), 'info')
+    if done['left']:
+        flash('%d entries were left out, because their worker is not in the backup.'
+              % done['left'], 'info')
+    return redirect(url_for('dashboard'))
 
 
 @app.route('/settings/minimum_wage', methods=['POST'])

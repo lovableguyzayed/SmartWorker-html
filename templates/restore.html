@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Load a backup back in') }}{% endblock %}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('settings') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold">{{ _('Load a backup back in') }}</h1>
+            <div class="text-sm opacity-90">{{ _('For when the old data is gone and this account is empty') }}</div>
+        </div>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    {% if here %}
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Nothing can be loaded here') }}</h2>
+        <p class="text-sm text-gray-600 mt-2">{{ _('This business already has %(n)s workers. A backup only goes into an empty account, so that nothing you have now is overwritten or doubled.') % {'n': here} }}</p>
+        <p class="text-sm text-green-700 font-medium mt-2">{{ _('Your data is safe. You do not need this now.') }}</p>
+    </section>
+
+    {% elif found %}
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Is this the right backup?') }}</h2>
+        {% if company %}<div class="text-sm text-gray-600 name-wrap">{{ company }}</div>{% endif %}
+        <dl class="text-sm space-y-2 mt-3">
+            {% for label, figure in [(_('Backup taken on'), found.taken or '–'),
+                                     (_('Last attendance in it'), last_day|ldate('%d %b %Y') if last_day else '–'),
+                                     (_('Workers'), workers),
+                                     (_('Attendance entries'), attendance),
+                                     (_('Payments and advances'), payments),
+                                     (_('Payroll months'), months)] %}
+            <div class="flex items-start justify-between gap-3">
+                <dt class="text-gray-600">{{ label }}</dt>
+                <dd class="font-medium text-gray-800" style="text-align:right">{{ figure }}</dd>
+            </div>
+            {% endfor %}
+        </dl>
+        <p class="text-sm text-amber-800 mt-3">{{ _('Anything entered after that day is not in it.') }}</p>
+        <p class="text-sm text-gray-600 mt-2">{{ _('Photographs do not come back. Staff logins come back without passwords, and you will set new ones.') }}</p>
+        <div class="space-y-2 mt-4">
+            {% for action, label, tone in [('load', _('Yes, load this one'), 'bg-accent text-white'),
+                                           ('cancel', _('No, choose another'), 'border border-lightGray text-gray-700')] %}
+            <form method="POST" action="{{ url_for('settings_restore') }}" data-native>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="{{ action }}">
+                <button type="submit" class="tap-target w-full p-3 rounded-xl text-sm font-medium {{ tone }}">{{ label }}</button>
+            </form>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% else %}
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <form method="POST" action="{{ url_for('settings_restore') }}" enctype="multipart/form-data" data-native class="space-y-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="backup-file" class="block text-base font-semibold text-gray-800">{{ _('Choose the backup zip') }}</label>
+            <p class="text-sm text-gray-600">{{ _('It is called smartworker-backup with a date, in Downloads. Do not open or change it first.') }}</p>
+            {# Android names a zip in more than one way, so all of them are listed. #}
+            <input type="file" id="backup-file" name="backup" required
+                   accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream"
+                   class="w-full p-3 border border-lightGray rounded-xl text-sm">
+            <button type="submit" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-medium">{{ _('See what is in it') }}</button>
+            <p class="text-xs text-gray-500">{{ _('Nothing is loaded yet. You will be asked first.') }}</p>
+        </form>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

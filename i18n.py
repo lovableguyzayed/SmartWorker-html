@@ -416,6 +416,32 @@ TRANSLATIONS = {
             'इसमें आपके मज़दूरों के नाम, फ़ोन नंबर और बैंक की जानकारी है, '
             'इसलिए फ़ाइल सँभाल कर रखें। पासवर्ड और फ़ोटो इसमें नहीं हैं।',
         'Download a backup': 'बैकअप डाउनलोड करें',
+        'Load a backup back in': 'बैकअप वापस डालें',
+        'For when the old data is gone and this account is empty':
+            'जब पुराना हिसाब चला गया हो और यह खाता ख़ाली हो',
+        'Nothing can be loaded here': 'यहाँ कुछ नहीं डाला जा सकता',
+        'This business already has %(n)s workers. A backup only goes into an empty account, so that nothing you have now is overwritten or doubled.':
+            'इस खाते में पहले से %(n)s मज़दूर हैं। बैकअप सिर्फ़ ख़ाली खाते में जाता है, ताकि आपका मौजूदा हिसाब न मिटे और न दुगना हो।',
+        'Your data is safe. You do not need this now.':
+            'आपका हिसाब सही है। अभी इसकी ज़रूरत नहीं है।',
+        'Choose the backup zip': 'बैकअप की zip फ़ाइल चुनें',
+        'It is called smartworker-backup with a date, in Downloads. Do not open or change it first.':
+            'इसका नाम smartworker-backup और तारीख़ है, Downloads में मिलेगी। इसे पहले खोलें या बदलें नहीं।',
+        'See what is in it': 'देखें इसमें क्या है',
+        'Nothing is loaded yet. You will be asked first.':
+            'अभी कुछ नहीं डलेगा। पहले आपसे पूछा जाएगा।',
+        'Is this the right backup?': 'क्या यही सही बैकअप है?',
+        'Backup taken on': 'बैकअप कब लिया',
+        'Last attendance in it': 'इसमें आख़िरी हाज़िरी',
+        'Attendance entries': 'हाज़िरी के दिन',
+        'Payments and advances': 'भुगतान और एडवांस',
+        'Payroll months': 'पेरोल के महीने',
+        'Anything entered after that day is not in it.':
+            'उस दिन के बाद लिखा हुआ कुछ भी इसमें नहीं है।',
+        'Photographs do not come back. Staff logins come back without passwords, and you will set new ones.':
+            'फ़ोटो वापस नहीं आएँगी। मुंशी और मुकादम के लॉगिन बिना पासवर्ड के आएँगे, नए पासवर्ड आप रखेंगे।',
+        'Yes, load this one': 'हाँ, यही डालें',
+        'No, choose another': 'नहीं, दूसरी चुनें',
 
         'Minimum wage': 'न्यूनतम मज़दूरी',
         'Your state notifies these, by category, and they change. Enter '
@@ -2019,6 +2045,19 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        # Loading a backup back in.
+        'This is not a SmartWorker backup. Choose the zip file just as the app gave it.':
+            'यह SmartWorker का बैकअप नहीं है। वही zip फ़ाइल चुनें जो ऐप ने दी थी।',
+        'This backup is damaged, or was changed after it was taken. Nothing was loaded. Choose another one.':
+            'यह बैकअप ख़राब है, या लेने के बाद बदला गया है। कुछ नहीं डाला गया। दूसरा बैकअप चुनें।',
+        'There are no workers in this backup, so there is nothing to load.':
+            'इस बैकअप में कोई मज़दूर नहीं है, इसलिए डालने को कुछ नहीं है।',
+        'This business already has workers, so nothing was loaded.':
+            'इस खाते में पहले से मज़दूर हैं, इसलिए कुछ नहीं डाला गया।',
+        'Choose the backup file first.': 'पहले बैकअप की फ़ाइल चुनें।',
+        'That took too long. Choose the backup file again.':
+            'बहुत देर हो गई। बैकअप की फ़ाइल फिर से चुनें।',
+
         # Statutory deductions, from the settings screen.
         'That deduction no longer exists.': 'वह कटौती अब मौजूद नहीं है।',
         'Give the deduction a name, as it should read on the payslip.':
@@ -2332,6 +2371,14 @@ def bulk_noun(word, lang):
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
+        (r'^Backup loaded: (\d+) workers, (\d+) attendance entries, (\d+) payments\.$',
+         r'बैकअप वापस आ गया: \1 मज़दूर, हाज़िरी के \2 दिन, \3 भुगतान।'),
+        (r'^These logins have no password now\. Set a new one for each: (.+)\.$',
+         r'इन लॉगिन का अब कोई पासवर्ड नहीं है। हर एक का नया पासवर्ड रखें: \1।'),
+        (r'^These logins were not made, because the number or name is already in use: (.+)\.$',
+         r'ये लॉगिन नहीं बने, क्योंकि नंबर या नाम पहले से इस्तेमाल में है: \1।'),
+        (r'^(\d+) entries were left out, because their worker is not in the backup\.$',
+         r'\1 चीज़ें छोड़ दी गईं, क्योंकि उनका मज़दूर बैकअप में नहीं है।'),
         (r'^(.+) will no longer be deducted\.$',
          r'\1 अब नहीं काटा जाएगा।'),
         # Bulk actions. The noun in \2 arrives already in Hindi from

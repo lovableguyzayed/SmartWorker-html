@@ -64,6 +64,11 @@ WHAT IS NOT IN IT
       pictures are missing.
     - All but the last four digits of any Aadhaar number.
 
+HOW TO LOAD IT BACK
+    Make a new account in SmartWorker, then open Settings, Company, "Load a
+    backup back in" and choose this zip, unopened. It only goes into an
+    account that has no workers yet, so it can never overwrite anything.
+
 PLEASE READ
     This file holds your workers' names, telephone numbers, bank account
     numbers and everything they have been paid. Treat it the way you
@@ -90,6 +95,11 @@ SmartWorker बैकअप
     - पासवर्ड। वे कभी किसी फ़ाइल में नहीं रखे जाते।
     - फ़ोटो और QR तस्वीरें, क्योंकि उनसे फ़ाइल बहुत भारी हो जाती।
     - आधार संख्या के आख़िरी 4 अंकों के अलावा कुछ नहीं।
+
+वापस कैसे डालें
+    SmartWorker में नया खाता बनाएँ, फिर सेटिंग्स, कंपनी, "बैकअप वापस डालें" खोलें
+    और यही zip, बिना खोले, चुनें। यह सिर्फ़ उसी खाते में जाता है जिसमें अभी कोई
+    मज़दूर नहीं है, इसलिए किसी पुराने हिसाब पर नहीं लिखता।
 
 ध्यान दें
     इस फ़ाइल में आपके मज़दूरों के नाम, फ़ोन नंबर, बैंक खाता और उनकी पूरी
