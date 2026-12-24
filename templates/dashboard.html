@@ -129,6 +129,12 @@
         <p class="text-xs text-amber-800 mt-1">{{ _('Press here, make a recovery code and write it on paper.') }}</p>
     </a>
     {% endif %}
+    {% if to_mark %}
+    <a href="{{ url_for('attendance') }}" id="to-mark" class="flex items-center justify-between gap-3 bg-white border-2 border-accent rounded-3xl p-4">
+        <span class="text-base font-semibold text-gray-800">{{ _('Attendance not marked yet: %(n)s') % {'n': to_mark} }}</span>
+        <span class="tap-target inline-flex items-center justify-center bg-accent text-white px-4 py-2 rounded-xl text-sm font-medium shrink-0">{{ _('Mark now') }}</span>
+    </a>
+    {% endif %}
     <!-- Quick Stats -->
     <section class="grid grid-cols-2 gap-4">
         <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-2xl shadow-lg">
@@ -170,8 +176,9 @@
         <div class="bg-gradient-to-br from-orange-700 to-orange-800 text-white p-4 rounded-2xl shadow-lg">
             <div class="flex items-center justify-between">
                 <div>
-                    <div class="text-2xl font-bold">{{ (total_workers - present_today) }}</div>
+                    <div class="text-2xl font-bold">{{ absent_today }}</div>
                     <div class="text-sm opacity-90">{{ _('Absent Today') }}</div>
+                    {% if leave_today %}<div class="text-xs opacity-90">{{ _('On leave: %(n)s') % {'n': leave_today} }}</div>{% endif %}
                 </div>
                 <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
                     <i class="fa-solid fa-user-slash text-xl"></i>

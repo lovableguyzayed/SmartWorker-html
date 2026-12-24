@@ -251,7 +251,7 @@
                            about. The banner totals it; this says which of
                            them and how much of his month. #}
                         {% if row.overtime_unpriced_hours %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(hours)s overtime hour(s) unpaid: no rate') % {'hours': row.overtime_unpriced_hours} }}</span>{% endif %}
-                        {% if row.left_unmarked_days %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(days)s unmarked day(s) being paid') % {'days': row.left_unmarked_days} }}</span>{% endif %}
+                        {% if row.unmarked_paid_days and not row.never_marked %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap" style="background:#fef3c7;color:#92400e">{{ _('%(days)s unmarked day(s) being paid') % {'days': row.unmarked_paid_days} }}</span>{% endif %}
                         {# A settled month is frozen at the figure it was paid
                            at, which is right -- a closed month must not be
                            rewritten by a later policy change. But if the

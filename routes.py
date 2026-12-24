@@ -1753,19 +1753,44 @@ def privacy():
                                current_lang=lang)
     return render_template('privacy.html', updated=updated, publisher=publisher)
 
-def present_today_count(on_date):
-    """How many of today's workers came to work.
+def day_by_status(on_date):
+    """{'present': 3, 'late': 1, ...} for that day.
 
-    Someone who came late came. Only the workers "Total Workers" counts, so
-    that present can never be more than the total.
+    Only the workers "Total Workers" counts, so that present can never be
+    more than the total.
     """
-    return AttendanceRecord.query.join(
+    return dict(db.session.query(AttendanceRecord.status, func.count()).join(
         Worker, AttendanceRecord.worker_id == Worker.id
     ).filter(
         AttendanceRecord.date == on_date,
-        AttendanceRecord.status.in_(('present', 'late')),
         Worker.status == 'active',
-    ).count()
+    ).group_by(AttendanceRecord.status).all())
+
+
+def present_today_count(on_date, by_status=None):
+    """How many came to work. Someone who came late came."""
+    by_status = by_status or day_by_status(on_date)
+    return by_status.get('present', 0) + by_status.get('late', 0)
+
+
+def still_to_mark(on_date):
+    """How many workers nobody has marked for that day.
+
+    Not the same as absent. Home called them absent, every morning until the
+    register was filled, while payroll was paying the monthly ones for the
+    day. Those who have not joined yet, and those whose site is shut, are not
+    waiting to be marked. A munshi is told of his own workers.
+    """
+    workers = _visible_active_workers(on_date)
+    marked = {worker_id for (worker_id,) in db.session.query(
+        AttendanceRecord.worker_id).filter(AttendanceRecord.date == on_date)}
+    closures = ClosureDay.query.filter_by(date=on_date).all()
+    count = 0
+    for worker in workers:
+        if worker.id not in marked:
+            closure = closure_for_worker_on_date(worker, on_date, closures) if closures else None
+            count += not (closure and not closure.allow_attendance)
+    return count
 
 
 @app.route('/dashboard')
@@ -1775,7 +1800,8 @@ def dashboard():
     
     # Get statistics
     total_workers = Worker.query.filter_by(status='active').count()
-    present_today = present_today_count(today)
+    by_status = day_by_status(today)
+    present_today = present_today_count(today, by_status)
     
     # Today's attendance, most recent check-in first (absent/no-time rows last)
     recent_attendance = db.session.query(AttendanceRecord, Worker).join(
@@ -1794,6 +1820,9 @@ def dashboard():
                                               and not current_user.recovery_hash),
                          total_workers=total_workers,
                          present_today=present_today,
+                         absent_today=by_status.get('absent', 0),
+                         leave_today=by_status.get('leave', 0),
+                         to_mark=still_to_mark(today),
                          attendance_percentage=round((present_today/total_workers*100) if total_workers > 0 else 0, 1),
                          recent_attendance=recent_attendance,
                          upcoming_closures=upcoming_closures,
@@ -4581,8 +4610,8 @@ def _build_payroll_rows(month, year):
         _breakdown = (pay_summary or {}).get('salary_breakdown') or {}
         _unpaid_for = (int(_breakdown.get('unmarked_days') or 0)
                        - int(_breakdown.get('charged_unmarked_days') or 0))
-        left_unmarked_days = (_unpaid_for if worker.id in departed_ids
-                              and _unpaid_for > 0 and net_pay > 0.005 else 0)
+        unmarked_paid_days = _unpaid_for if _unpaid_for > 0 and net_pay > 0.005 else 0
+        left_unmarked_days = unmarked_paid_days if worker.id in departed_ids else 0
 
         # Overtime recorded, overtime switched on, and no rate to price it
         # with. overtime_enabled defaults to True on every new worker and
@@ -4670,6 +4699,9 @@ def _build_payroll_rows(month, year):
             # underpay a man as overpay one. What the screen owes him is
             # the number, not a silent correction.
             'left_unmarked_days': left_unmarked_days,
+            # The same for everybody. On a man still here it is only said on
+            # his row: he can still be marked.
+            'unmarked_paid_days': unmarked_paid_days,
             'overtime_unpriced_hours': overtime_unpriced_hours,
         })
 
