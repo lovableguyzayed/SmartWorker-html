@@ -1283,6 +1283,9 @@ TRANSLATIONS = {
         'Apply Late Fine': 'देर से आने पर जुर्माना लगाएँ',
         'Apply Leave Policy': 'छुट्टी का नियम लागू करें',
         'Apply Overtime': 'ओवरटाइम लागू करें',
+        'Off: hours after the shift are not counted and not paid.':
+            'बंद हो तो शिफ़्ट के बाद के घंटे न गिने जाते हैं, न उनका पैसा जुड़ता है।',
+        'Your rate': 'अपना रेट',
         'Archive/Restore': 'संग्रह / वापस लाएँ',
         'Archived': 'संग्रह में',
         'Assign Worker': 'मज़दूर को नियुक्त करें',
