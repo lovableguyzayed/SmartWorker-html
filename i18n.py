@@ -240,11 +240,7 @@ TRANSLATIONS = {
         'On the server now': 'सर्वर पर पहुँच गया',
         '{n} entries are still on this phone. They are not in these figures.':
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
-        'Workers: %(n)s': 'मज़दूर: %(n)s',
-        'Left to mark': 'बाक़ी',
-        'Mark attendance': 'हाज़िरी लगाएँ',
-        'Everybody is marked': 'सबकी हाज़िरी लग गई',
-        'Marked today': 'आज जिनकी लगी',
+        'Left to mark: %(n)s': 'बाक़ी: %(n)s',
         'It is the only copy if the server is lost.': 'सर्वर ख़राब हुआ तो यही कॉपी काम आएगी।',
         'It lets you back in if you forget your password. Write it on paper.':
             'पासवर्ड भूल जाएँ तो इससे वापस आ सकेंगे। काग़ज़ पर लिख लें।',

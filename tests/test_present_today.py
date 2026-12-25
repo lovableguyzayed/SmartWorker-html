@@ -71,10 +71,10 @@ def cards(client, path):
 
 
 def home_says(client):
-    """{'came': '3', …} off the one card on Home."""
+    """{'came': '3', …} off the tiles on Home."""
     page = client.get('/dashboard').get_data(as_text=True)
-    return dict(re.findall(r'data-count="(came|away|unmarked)"[^>]*>(\d+)<', page),
-                total=re.search(r'Workers: (\d+)', page).group(1))
+    return dict(re.findall(r'data-count="(came|away)"[^>]*>(\d+)<', page),
+                total=re.search(r'(\d+)</div>\s*<div[^>]*>Total Workers<', page).group(1))
 
 
 client = app.test_client()
@@ -111,11 +111,9 @@ check('absent is who was marked absent', home['away'], '1')
 
 def to_mark(c=None):
     page = (c or client).get('/dashboard').get_data(as_text=True)
-    left = int(re.search(r'data-count="unmarked"[^>]*>(\d+)<', page).group(1))
-    # The button to mark is there when somebody is left, "everybody is marked" when not.
-    shown = ['hidden' not in re.search(r'id="%s"\s+class="([^"]*)"' % which, page).group(1).split()
-             for which in ('to-mark', 'all-marked')]
-    assert shown == [left > 0, left == 0], shown
+    line = re.search(r'id="left-to-mark" class="([^"]*)"[^>]*>Left to mark: (\d+)<', page)
+    left = int(line.group(2))
+    assert ('hidden' in line.group(1).split()) == (left == 0), line.group(0)
     return left
 
 

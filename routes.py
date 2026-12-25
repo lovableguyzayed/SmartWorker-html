@@ -1866,6 +1866,7 @@ def dashboard():
                          to_mark=still_to_mark(today),
                          day_marks=_day_marks(AttendanceRecord.query.filter_by(
                              date=today).all(), here),
+                         attendance_percentage=round((present_today/total_workers*100) if total_workers > 0 else 0, 1),
                          recent_attendance=recent_attendance,
                          upcoming_closures=upcoming_closures,
                          today=today)

@@ -109,8 +109,10 @@ with sync_playwright() as p:
         return [pg.inner_text('[data-wait-sum=%s]' % k) for k in ('earning', 'deduction', 'settlement')]
 
     def home():
-        return tuple(pg.inner_text('[data-count=%s]' % k) for k in ('came', 'away', 'unmarked')) + (
-            pg.locator('#to-mark').is_visible(), pg.locator('#all-marked').is_visible())
+        left = pg.locator('#left-to-mark')
+        return (pg.inner_text('[data-count=came]'), pg.inner_text('[data-rate-of]'),
+                pg.inner_text('[data-count=away]'),
+                left.inner_text().split()[-1] if left.is_visible() else None)
 
     def day():
         return [pg.inner_text('#ep-stat-' + k) for k in ('present', 'late', 'absent', 'open')]
@@ -167,7 +169,7 @@ with sync_playwright() as p:
 
     print('\n== attendance with no signal ==')
     go('/dashboard')
-    check('Home before', home(), ('2', '1', '2', True, False))
+    check('Home before', home(), ('2', '40.0%', '1', '2'))
     go('/attendance')
     check('Attendance before', day(), ['2', '0', '3', '2'])
     row = pg.locator('.ep-row[data-worker="%d"]' % W[1])
@@ -181,7 +183,7 @@ with sync_playwright() as p:
     check('on the scanner as well', [pg.inner_text('#stat-' + k) for k in
           ('present', 'late', 'absent', 'open')], ['3', '1', '1', '3'])
     go('/dashboard')
-    check('and on Home, with nobody left to mark', home(), ('4', '1', '0', False, True))
+    check('and on Home, with nobody left to mark', home(), ('4', '80%', '1', None))
 
     print('\n== one is taken off again ==')
     go('/attendance')
@@ -205,7 +207,7 @@ with sync_playwright() as p:
             account_id=ACC)), [50, 100.5, 300])
     pg.wait_for_timeout(700)
     go('/dashboard')
-    check('Home', until(lambda: home() == ('3', '1', '1', True, False)) or home(), True)
+    check('Home', until(lambda: home() == ('3', '60.0%', '1', '1')) or home(), True)
     go('/worker/%d/account' % W[0])
     check('the account', until(lambda: pg.inner_text('[data-owed]') == '₹150'
           and not pg.locator('[data-owed-note]').is_visible()), True)
