@@ -202,20 +202,17 @@
         var marks = readMarks();
         var before = count(marks);
         var after = count(withWaiting(marks, today, box.dataset.day === box.dataset.today ? '+' : ''));
-        var figures = {};
         document.querySelectorAll('[data-count]').forEach(function (tile) {
             var key = tile.dataset.count;
             var now = Number(tile.dataset.base) + after[key] - before[key];
-            figures[key] = now;
             tile.textContent = (tile.dataset.words || '%n').replace('%n', now);
             if (tile.dataset.hideAtZero) {
                 document.querySelector(tile.dataset.hideAtZero).classList.toggle('hidden', now <= 0);
             }
+            if (tile.dataset.showAtZero) {
+                document.querySelector(tile.dataset.showAtZero).classList.toggle('hidden', now > 0);
+            }
         });
-        var rate = document.querySelector('[data-rate-of]');
-        if (rate && today.length) {
-            rate.textContent = (Math.round(1000 * figures.came / (Number(rate.dataset.rateOf) || 1)) / 10) + '%';
-        }
 
         // The rows: Attendance, and a mukadam's own list.
         document.querySelectorAll('.ep-row, [data-role="team-status"]').forEach(function (row) {
@@ -272,8 +269,6 @@
         document.querySelectorAll('[data-count]').forEach(function (tile) {
             tile.dataset.base = none[tile.dataset.count];
         });
-        var rate = document.querySelector('[data-rate-of]');
-        if (rate) rate.textContent = '0%';
         document.querySelectorAll('.ep-row, [data-role="team-status"]').forEach(function (row) { row.serverSaid = null; });
     };
 

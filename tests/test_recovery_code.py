@@ -85,7 +85,7 @@ def recover(who, code, new='naya123456', again=None, c=None):
 
 print('== making the code ==')
 c = signed_in(OWNER, 'purana12345')
-check('Home says there is no way back yet', 'no way back in yet' in text(c.get('/dashboard')),
+check('the bell says there is no way back yet', 'lets you back in' in text(c.get('/notifications')),
       True)
 check('a wrong password makes no code', make_code(c, 'galat'), None)
 code = make_code(c, 'purana12345')
@@ -100,7 +100,7 @@ with c.session_transaction() as kept:
     check('nor in the cookie', code in str(dict(kept)), False)
 z = zipfile.ZipFile(io.BytesIO(c.get('/settings/backup').data))
 check('nor in a backup', any(b'recovery_hash' in z.read(n) for n in z.namelist()), False)
-check('and Home is quiet', 'no way back in yet' in text(c.get('/dashboard')), False)
+check('and is quiet after', 'lets you back in' in text(c.get('/notifications')), False)
 
 print('\n== getting back in ==')
 check('two different new passwords are refused',

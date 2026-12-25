@@ -70,6 +70,13 @@ def cards(client, path):
         r'text-2xl font-bold">([^<]+)</div>\s*<div class="text-sm opacity-90">([^<]+)<', page))
 
 
+def home_says(client):
+    """{'came': '3', …} off the one card on Home."""
+    page = client.get('/dashboard').get_data(as_text=True)
+    return dict(re.findall(r'data-count="(came|away|unmarked)"[^>]*>(\d+)<', page),
+                total=re.search(r'Workers: (\d+)', page).group(1))
+
+
 client = app.test_client()
 client.post('/login', data={'username': OWNER, 'password': 'malik12345'})
 with client.session_transaction() as s:
@@ -79,47 +86,50 @@ print('Three came, all late, one did not')
 for n in ('Ek', 'Do', 'Teen'):
     worker(n, 'late')
 worker('Chaar', 'absent')
-home = cards(client, '/dashboard')
-check('Home: present today', home.get('Present Today'), '3')
-check('Home: absent today', home.get('Absent Today'), '1')
-check('Home: attendance rate', home.get('Attendance Rate'), '75.0%')
+home = home_says(client)
+check('Home: present today', home['came'], '3')
+check('Home: absent today', home['away'], '1')
 check('Profile says the same as Home', cards(client, '/profile').get('Present Today'), '3')
 
 print('On time and late together; leave and unmarked are not present')
 worker('Paanch', 'present')
 worker('Chhah', 'leave')
 worker('Saat')
-home = cards(client, '/dashboard')
-check('Home: present today', home.get('Present Today'), '4')
-check('Home: total', home.get('Total Workers'), '7')
+home = home_says(client)
+check('Home: present today', home['came'], '4')
+check('Home: total', home['total'], '7')
 check('Profile: present today', cards(client, '/profile').get('Present Today'), '4')
 
 print('What must not be counted')
 worker('Kal', 'late', on=TODAY - timedelta(days=1))
 worker('Paraya', 'late', account=THEIRS)
 worker('Band', 'present', state='inactive')
-home = cards(client, '/dashboard')
-check('yesterday, another business, a closed worker', home.get('Present Today'), '4')
-check('absent is who was marked absent', home.get('Absent Today'), '1')
+home = home_says(client)
+check('yesterday, another business, a closed worker', home['came'], '4')
+check('absent is who was marked absent', home['away'], '1')
 
 
 def to_mark(c=None):
     page = (c or client).get('/dashboard').get_data(as_text=True)
-    found = re.search(r'Attendance not marked yet: (\d+)', page)
-    return int(found.group(1)) if found else 0
+    left = int(re.search(r'data-count="unmarked"[^>]*>(\d+)<', page).group(1))
+    # The button to mark is there when somebody is left, "everybody is marked" when not.
+    shown = ['hidden' not in re.search(r'id="%s"\s+class="([^"]*)"' % which, page).group(1).split()
+             for which in ('to-mark', 'all-marked')]
+    assert shown == [left > 0, left == 0], shown
+    return left
 
 
 # Saat was never marked; Kal was, but yesterday.
 check('not marked yet, on its own', to_mark(), 2)
 check('on leave, on its own', 'On leave: 1' in client.get('/dashboard').get_data(as_text=True), True)
 check('present, absent, leave and not marked add up to the total', 4 + 1 + 1 + to_mark(),
-      int(home['Total Workers']))
+      int(home['total']))
 
 print('Same figure as the Attendance screen for the day')
 day = client.get('/api/attendance/day/' + TODAY.isoformat())
 if day.status_code == 200:
     c = day.get_json()['day']['counts']
-    check('present + late', c['present'] + c['late'], int(home['Present Today']))
+    check('present + late', c['present'] + c['late'], int(home['came']))
 else:
     check('day panel answers', day.status_code, 200)
 

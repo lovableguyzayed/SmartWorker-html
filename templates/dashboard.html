@@ -79,12 +79,12 @@
 
 {% block content %}
 <header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 rounded-b-3xl shadow-xl">
-    <div class="flex items-center justify-between mb-4">
+    <div class="flex items-center justify-between">
         <div class="flex items-center space-x-4">
             <img loading="lazy" decoding="async" src="{{ url_for('static', filename='images/logo.png') }}" alt="SmartWorker" class="w-10 h-10 rounded-lg object-contain">
             <div>
                 <h1 class="text-xl font-semibold">SmartWorker</h1>
-                <div class="text-sm opacity-90">{{ _('Dashboard Overview') }}</div>
+                <div class="text-sm opacity-90" id="current-date">{{ today|dayline }}</div>
             </div>
         </div>
         <div class="flex items-center space-x-3">
@@ -98,8 +98,8 @@
             <a href="{{ url_for('notifications') }}" class="relative icon-btn bg-white/10 backdrop-blur-sm"
                aria-label="{{ _('Notifications') }}">
                 <i class="fa-solid fa-bell text-lg"></i>
-                {% if unread_notifications %}
-                <span class="absolute -top-1 -right-1 bg-red-700 text-white text-[0.6rem] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">{{ unread_notifications }}</span>
+                {% if bell_count %}
+                <span class="absolute -top-1 -right-1 bg-red-700 text-white text-[0.6rem] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">{{ bell_count }}</span>
                 {% endif %}
             </a>
             {% endif %}
@@ -114,110 +114,48 @@
         </div>
     </div>
     
-    <div class="bg-white/15 backdrop-blur-lg rounded-2xl p-4 border border-white/20">
-        <div class="text-center">
-            <div class="text-2xl font-bold mb-1">{{ _('Welcome back') }}{% if current_user.is_authenticated %}, {{ current_user.full_name.split()[0] }}{% endif %}!</div>
-            <div class="text-sm opacity-90" id="current-date">{{ today|dayline }}</div>
-        </div>
-    </div>
 </header>
 
 <div id="day-marks" hidden data-day="{{ today.isoformat() }}" data-today="{{ today.isoformat() }}"
      data-marks='{{ day_marks|tojson }}'></div>
 <main class="p-4 pb-8 space-y-6">
-    {% if needs_recovery_code %}
-    <a href="{{ url_for('profile') }}" class="block bg-amber-50 border border-amber-200 rounded-3xl p-4">
-        <p class="text-sm text-amber-900 font-semibold"><i class="fa-solid fa-key mr-2"></i>{{ _('If you forget your password, there is no way back in yet.') }}</p>
-        <p class="text-xs text-amber-800 mt-1">{{ _('Press here, make a recovery code and write it on paper.') }}</p>
-    </a>
-    {% endif %}
-    {% if to_mark %}
-    <a href="{{ url_for('attendance') }}" id="to-mark" class="flex items-center justify-between gap-3 bg-white border-2 border-accent rounded-3xl p-4">
-        <span class="text-base font-semibold text-gray-800" data-count="unmarked" data-base="{{ to_mark }}" data-hide-at-zero="#to-mark"
-              data-words="{{ _('Attendance not marked yet: %(n)s') % {'n': '%n'} }}">{{ _('Attendance not marked yet: %(n)s') % {'n': to_mark} }}</span>
-        <span class="tap-target inline-flex items-center justify-center bg-accent text-white px-4 py-2 rounded-xl text-sm font-medium shrink-0">{{ _('Mark now') }}</span>
-    </a>
-    {% endif %}
-    {% if backup_due %}
-    <div data-backup-due class="flex items-center justify-between gap-3 bg-white border border-red-200 rounded-3xl p-4">
-        <span class="text-sm font-semibold text-gray-800">
-            {%- if backup_due.days %}{{ _('The last backup is %(n)s days old.') % {'n': backup_due.days} }}
-            {%- else %}{{ _('The app has no record of a backup.') }}{% endif -%}
-        </span>
-        <button type="button" data-export-url="{{ url_for('settings_backup') }}" data-export-saved="{{ url_for('settings_backup_saved') }}"
-                class="tap-target inline-flex items-center justify-center border border-accent text-accent px-4 py-2 rounded-xl text-sm font-medium shrink-0">{{ _('Take a backup') }}</button>
-    </div>
-    {% endif %}
-    <!-- Quick Stats -->
-    <section class="grid grid-cols-2 gap-4">
-        <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-2xl shadow-lg">
-            <div class="flex items-center justify-between">
-                <div>
-                    <div class="text-2xl font-bold">{{ total_workers }}</div>
-                    <div class="text-sm opacity-90">{{ _('Total Workers') }}</div>
-                </div>
-                <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-users text-xl"></i>
-                </div>
+    {# One thing on this screen: today's attendance, and the button for it.
+       Three notices had gathered above it, each with a button of its own, and
+       the owner could not tell what the screen was asking him for. The other
+       two are behind the bell now. Payroll is in the bar below. #}
+    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        {% if total_workers %}
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-gray-800">{{ _('Today\'s Attendance') }}</h2>
+            <span class="text-sm text-gray-600">{{ _('Workers: %(n)s') % {'n': total_workers} }}</span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+            <div>
+                <div data-count="came" data-base="{{ present_today }}" class="text-3xl font-bold text-green-700">{{ present_today }}</div>
+                <div class="text-sm text-gray-600">{{ _('Present') }}</div>
+            </div>
+            <div>
+                <div data-count="away" data-base="{{ absent_today }}" class="text-3xl font-bold text-red-700">{{ absent_today }}</div>
+                <div class="text-sm text-gray-600">{{ _('Absent') }}</div>
+            </div>
+            <div>
+                <div data-count="unmarked" data-base="{{ to_mark }}" data-hide-at-zero="#to-mark" data-show-at-zero="#all-marked"
+                     class="text-3xl font-bold text-gray-800">{{ to_mark }}</div>
+                <div class="text-sm text-gray-600">{{ _('Left to mark') }}</div>
             </div>
         </div>
-        
-        <div class="bg-gradient-to-br from-green-700 to-green-800 text-white p-4 rounded-2xl shadow-lg">
-            <div class="flex items-center justify-between">
-                <div>
-                    <div data-count="came" data-base="{{ present_today }}" class="text-2xl font-bold">{{ present_today }}</div>
-                    <div class="text-sm opacity-90">{{ _('Present Today') }}</div>
-                </div>
-                <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-check-circle text-xl"></i>
-                </div>
-            </div>
-        </div>
-        
-        <div class="bg-gradient-to-br from-purple-600 to-purple-700 text-white p-4 rounded-2xl shadow-lg">
-            <div class="flex items-center justify-between">
-                <div>
-                    <div data-rate-of="{{ total_workers }}" class="text-2xl font-bold">{{ attendance_percentage }}%</div>
-                    <div class="text-sm opacity-90">{{ _('Attendance Rate') }}</div>
-                </div>
-                <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-chart-pie text-xl"></i>
-                </div>
-            </div>
-        </div>
-        
-        <div class="bg-gradient-to-br from-orange-700 to-orange-800 text-white p-4 rounded-2xl shadow-lg">
-            <div class="flex items-center justify-between">
-                <div>
-                    <div data-count="away" data-base="{{ absent_today }}" class="text-2xl font-bold">{{ absent_today }}</div>
-                    <div class="text-sm opacity-90">{{ _('Absent Today') }}</div>
-                    <div id="on-leave" class="text-xs opacity-90 {{ '' if leave_today else 'hidden' }}" data-count="leave" data-base="{{ leave_today }}" data-hide-at-zero="#on-leave"
-                         data-words="{{ _('On leave: %(n)s') % {'n': '%n'} }}">{% if leave_today %}{{ _('On leave: %(n)s') % {'n': leave_today} }}{% endif %}</div>
-                </div>
-                <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-user-slash text-xl"></i>
-                </div>
-            </div>
-        </div>
+        <div id="on-leave" class="text-sm text-gray-600 text-center mt-2 {{ '' if leave_today else 'hidden' }}" data-count="leave" data-base="{{ leave_today }}"
+             data-hide-at-zero="#on-leave" data-words="{{ _('On leave: %(n)s') % {'n': '%n'} }}">{% if leave_today %}{{ _('On leave: %(n)s') % {'n': leave_today} }}{% endif %}</div>
+        <a href="{{ url_for('attendance') }}" id="to-mark"
+           class="tap-target w-full flex items-center justify-center bg-accent text-white p-4 rounded-2xl text-base font-semibold mt-4 {{ '' if to_mark else 'hidden' }}">{{ _('Mark attendance') }}</a>
+        <a href="{{ url_for('attendance') }}" id="all-marked"
+           class="tap-target w-full flex items-center justify-center border-2 border-gray-200 text-gray-800 p-3 rounded-2xl text-sm font-medium mt-4 {{ 'hidden' if to_mark else '' }}">
+            <i class="fa-solid fa-check text-green-700 mr-2"></i>{{ _('Everybody is marked') }}</a>
+        {% else %}
+        <a href="{{ url_for('add_worker') }}"
+           class="tap-target w-full flex items-center justify-center bg-accent text-white p-4 rounded-2xl text-base font-semibold">{{ _('Add First Worker') }}</a>
+        {% endif %}
     </section>
-
-    {% if current_user.is_admin %}
-    <!-- Payroll Shortcut -->
-    <a href="{{ url_for('payroll') }}" class="block bg-gradient-to-br from-primary to-accent text-white p-4 rounded-2xl shadow-lg hover:shadow-xl transition-all">
-        <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                    <i class="fa-solid fa-file-invoice-dollar text-xl"></i>
-                </div>
-                <div>
-                    <div class="text-lg font-semibold">{{ _('Payroll') }}</div>
-                    <div class="text-sm opacity-90">{{ _('Calculate & track monthly wages') }}</div>
-                </div>
-            </div>
-            <i class="fa-solid fa-chevron-right opacity-90"></i>
-        </div>
-    </a>
-    {% endif %}
 
     {# Quick Actions carries what the bar below cannot reach, and nothing else.
        Mark Attendance, QR Scanner and Transactions were all one tap away in
@@ -229,27 +167,27 @@
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Quick Actions') }}</h2>
         <div class="grid grid-cols-2 gap-3">
-            <a href="{{ url_for('add_worker') }}" class="flex items-center justify-center p-4 bg-accent text-white rounded-2xl hover:shadow-lg transition-all">
-                <i class="fa-solid fa-user-plus mr-2"></i>
+            <a href="{{ url_for('add_worker') }}" class="flex items-center p-3 border-2 border-gray-200 text-gray-800 rounded-2xl text-sm font-medium">
+                <i class="fa-solid fa-user-plus text-accent text-lg mr-3"></i>
                 {{ _('Add Worker') }}
             </a>
-            <a href="{{ url_for('transactions') }}" class="flex items-center justify-center p-4 bg-teal-700 text-white rounded-2xl hover:shadow-lg transition-all">
-                <i class="fa-solid fa-money-bill-transfer mr-2"></i>
+            <a href="{{ url_for('transactions') }}" class="flex items-center p-3 border-2 border-gray-200 text-gray-800 rounded-2xl text-sm font-medium">
+                <i class="fa-solid fa-money-bill-transfer text-accent text-lg mr-3"></i>
                 {{ _('Transactions') }}
             </a>
-            <a href="{{ url_for('assignments') }}" class="flex items-center justify-center p-4 bg-purple-700 text-white rounded-2xl hover:shadow-lg transition-all">
-                <i class="fa-solid fa-diagram-project mr-2"></i>
+            <a href="{{ url_for('assignments') }}" class="flex items-center p-3 border-2 border-gray-200 text-gray-800 rounded-2xl text-sm font-medium">
+                <i class="fa-solid fa-diagram-project text-accent text-lg mr-3"></i>
                 {{ _('Assignments') }}
             </a>
-            <a href="{{ url_for('closures') }}" class="flex items-center justify-center p-4 bg-orange-700 text-white rounded-2xl hover:shadow-lg transition-all">
-                <i class="fa-solid fa-calendar-xmark mr-2"></i>
+            <a href="{{ url_for('closures') }}" class="flex items-center p-3 border-2 border-gray-200 text-gray-800 rounded-2xl text-sm font-medium">
+                <i class="fa-solid fa-calendar-xmark text-accent text-lg mr-3"></i>
                 {{ _('Closures') }}
             </a>
             {# What the company owes, which had no screen at all: the running
                account was reachable only one worker at a time, so the total
                was a number nobody could look up. #}
-            <a href="{{ url_for('dues') }}" class="col-span-2 flex items-center justify-center p-4 bg-amber-700 text-white rounded-2xl hover:shadow-lg transition-all">
-                <i class="fa-solid fa-hand-holding-dollar mr-2"></i>
+            <a href="{{ url_for('dues') }}" class="col-span-2 flex items-center p-3 border-2 border-gray-200 text-gray-800 rounded-2xl text-sm font-medium">
+                <i class="fa-solid fa-hand-holding-dollar text-accent text-lg mr-3"></i>
                 {{ _('Wages Owed') }}
             </a>
         </div>
@@ -261,7 +199,7 @@
     {% if recent_attendance %}
     <section data-only-today class="bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
         <div class="flex items-center justify-between px-4 pt-4 pb-2">
-            <h2 class="text-base font-semibold text-gray-800">{{ _('Today\'s Attendance') }}</h2>
+            <h2 class="text-base font-semibold text-gray-800">{{ _('Marked today') }}</h2>
             <a href="{{ url_for('attendance') }}" class="tap-target inline-flex items-center text-accent hover:text-primary text-xs font-semibold uppercase tracking-wide">{{ _('View All') }}</a>
         </div>
 

@@ -539,6 +539,9 @@ input:checked + .toggle-slider:before {
         align-items: center;
         justify-content: center;
     }
+    /* The rule above is stronger than .hidden, and brought back on a phone
+       whatever had been put away. */
+    .tap-target.hidden { display: none; }
     /* A worker's name is the link that opens their profile. It is wide but
        only 24px tall, which is a thin line to hit on a list of fifty.
        Padding, not flex: .name-wrap needs display:-webkit-box for its

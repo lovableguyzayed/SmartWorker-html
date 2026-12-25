@@ -8,7 +8,6 @@ Runs on a database of its own, made here and thrown away.
 """
 import os
 import random
-import re
 import sys
 import tempfile
 import threading
@@ -110,10 +109,8 @@ with sync_playwright() as p:
         return [pg.inner_text('[data-wait-sum=%s]' % k) for k in ('earning', 'deduction', 'settlement')]
 
     def home():
-        banner = pg.locator('#to-mark')
-        return (pg.inner_text('[data-count=came]'), pg.inner_text('[data-rate-of]'),
-                pg.inner_text('[data-count=away]'),
-                re.sub(r'\D', '', banner.inner_text().split('Mark')[0]) if banner.is_visible() else None)
+        return tuple(pg.inner_text('[data-count=%s]' % k) for k in ('came', 'away', 'unmarked')) + (
+            pg.locator('#to-mark').is_visible(), pg.locator('#all-marked').is_visible())
 
     def day():
         return [pg.inner_text('#ep-stat-' + k) for k in ('present', 'late', 'absent', 'open')]
@@ -170,7 +167,7 @@ with sync_playwright() as p:
 
     print('\n== attendance with no signal ==')
     go('/dashboard')
-    check('Home before', home(), ('2', '40.0%', '1', '2'))
+    check('Home before', home(), ('2', '1', '2', True, False))
     go('/attendance')
     check('Attendance before', day(), ['2', '0', '3', '2'])
     row = pg.locator('.ep-row[data-worker="%d"]' % W[1])
@@ -184,7 +181,7 @@ with sync_playwright() as p:
     check('on the scanner as well', [pg.inner_text('#stat-' + k) for k in
           ('present', 'late', 'absent', 'open')], ['3', '1', '1', '3'])
     go('/dashboard')
-    check('and on Home, with nobody left to mark', home(), ('4', '80%', '1', None))
+    check('and on Home, with nobody left to mark', home(), ('4', '1', '0', False, True))
 
     print('\n== one is taken off again ==')
     go('/attendance')
@@ -208,7 +205,7 @@ with sync_playwright() as p:
             account_id=ACC)), [50, 100.5, 300])
     pg.wait_for_timeout(700)
     go('/dashboard')
-    check('Home', until(lambda: home() == ('3', '60.0%', '1', '1')) or home(), True)
+    check('Home', until(lambda: home() == ('3', '1', '1', True, False)) or home(), True)
     go('/worker/%d/account' % W[0])
     check('the account', until(lambda: pg.inner_text('[data-owed]') == '₹150'
           and not pg.locator('[data-owed-note]').is_visible()), True)

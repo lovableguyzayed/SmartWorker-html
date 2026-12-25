@@ -24,6 +24,25 @@
 </header>
 
 <main class="p-4 pb-8">
+    {% if backup_due %}
+    <section data-backup-due class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Take a backup') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">
+            {%- if backup_due.days %}{{ _('The last backup is %(n)s days old.') % {'n': backup_due.days} }}
+            {%- else %}{{ _('The app has no record of a backup.') }}{% endif %}
+            {{ _('It is the only copy if the server is lost.') }}</p>
+        <button type="button" data-export-url="{{ url_for('settings_backup') }}" data-export-saved="{{ url_for('settings_backup_saved') }}"
+                class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Download a backup') }}</button>
+    </section>
+    {% endif %}
+    {% if needs_recovery_code %}
+    <section class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Make a recovery code') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('It lets you back in if you forget your password. Write it on paper.') }}</p>
+        <a href="{{ url_for('profile') }}"
+           class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Open Profile') }}</a>
+    </section>
+    {% endif %}
     {% if notifications %}
     {# A hundred rows carrying the same sentence with a different name in it
        was the whole screen. They are grouped by day now, and a run written by
@@ -86,7 +105,7 @@
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}
-    {% else %}
+    {% elif not (backup_due or needs_recovery_code) %}
     <div class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-bell-slash text-3xl text-gray-500"></i>

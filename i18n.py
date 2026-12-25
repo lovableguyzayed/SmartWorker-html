@@ -240,6 +240,15 @@ TRANSLATIONS = {
         'On the server now': 'सर्वर पर पहुँच गया',
         '{n} entries are still on this phone. They are not in these figures.':
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
+        'Workers: %(n)s': 'मज़दूर: %(n)s',
+        'Left to mark': 'बाक़ी',
+        'Mark attendance': 'हाज़िरी लगाएँ',
+        'Everybody is marked': 'सबकी हाज़िरी लग गई',
+        'Marked today': 'आज जिनकी लगी',
+        'It is the only copy if the server is lost.': 'सर्वर ख़राब हुआ तो यही कॉपी काम आएगी।',
+        'It lets you back in if you forget your password. Write it on paper.':
+            'पासवर्ड भूल जाएँ तो इससे वापस आ सकेंगे। काग़ज़ पर लिख लें।',
+        'Open Profile': 'प्रोफ़ाइल खोलें',
         'as of {t}': '{t} तक की जानकारी',
         'No internet. This was not saved. Do it again when the internet is back.':
             'इंटरनेट नहीं है। यह सेव नहीं हुआ। इंटरनेट आने पर फिर से करें।',
@@ -887,10 +896,6 @@ TRANSLATIONS = {
         'Keep paper and pen ready: the code is shown only once. An older code stops working.':
             'काग़ज़ और पेन तैयार रखें: कोड सिर्फ़ एक बार दिखेगा। पुराना कोड बंद हो जाएगा।',
         'Show the code': 'कोड दिखाएँ',
-        'If you forget your password, there is no way back in yet.':
-            'पासवर्ड भूल गए तो अभी वापस आने का कोई रास्ता नहीं है।',
-        'Press here, make a recovery code and write it on paper.':
-            'यहाँ दबाएँ, रिकवरी कोड बनाएँ और काग़ज़ पर लिख लें।',
         'Password changed with the recovery code': 'रिकवरी कोड से पासवर्ड बदला गया',
         'Sign In to Dashboard': 'डैशबोर्ड में लॉगिन करें',
         'OR': 'या',

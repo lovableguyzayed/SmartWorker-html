@@ -3,7 +3,7 @@
 Profile showed today's date as "Last Backup", every day, to an owner who had
 never taken one. Now it is written when the phone says the file is saved: not
 when it is asked for, and not when an old app put it where nobody can find it.
-Home says so when a week has gone by.
+the bell says so when a week has gone by.
 
 Runs on a database of its own, that starts without the new column, made here
 and thrown away.
@@ -73,11 +73,11 @@ def when(client, path):
     return found and found.group(1)
 
 
-def home(client):
-    """What Home says about backups, or None."""
-    page = client.get('/dashboard').get_data(as_text=True)
-    found = re.search(r'data-backup-due.*?<span[^>]*>([^<]*)</span>', page, re.S)
-    return found and ' '.join(found.group(1).split())
+def bell(client):
+    """What is said behind the bell about backups, or None."""
+    page = client.get('/notifications').get_data(as_text=True)
+    found = re.search(r'data-backup-due.*?<p[^>]*>([^<]*)</p>', page, re.S)
+    return found and ' '.join(found.group(1).split()).replace(' It is the only copy if the server is lost.', '')
 
 
 def last(account, *value):
@@ -115,12 +115,12 @@ owner, staff, other = signed_in(OWNER), signed_in(MUNSHI), signed_in(OTHER)
 print('\n== nobody has taken one ==')
 check('Profile does not make up a date', when(owner, '/profile'), 'No record')
 check('nor does Settings', when(owner, '/settings'), 'No record')
-check('a business made today is left alone', home(owner), None)
+check('a business made today is left alone', bell(owner), None)
 with app.app_context():
     for account in (ACC, THEIRS):
         db.session.get(m.Account, account).created_at = days_ago(40)
     db.session.commit()
-check('and an old one with no workers', home(owner), None)
+check('and an old one with no workers', bell(owner), None)
 with app.app_context():
     for account in (ACC, THEIRS):
         db.session.add(m.Worker(
@@ -128,12 +128,12 @@ with app.app_context():
             department='Zz', position='Zz', pay_type='daily', daily_rate=500, status='active',
             employee_type='Daily Wage', join_date=today_ist() - timedelta(days=30)))
     db.session.commit()
-check('with workers, Home says so', home(owner), NONE)
+check('with workers, the bell says so', bell(owner), NONE)
 with app.app_context():
     db.session.get(m.Account, ACC).created_at = None
     db.session.commit()
-check('also when nobody knows how old the business is', home(owner), NONE)
-check('staff are not told, they cannot take one', (home(staff), when(staff, '/profile')),
+check('also when nobody knows how old the business is', bell(owner), NONE)
+check('staff are not told, they cannot take one', (bell(staff), when(staff, '/profile')),
       (None, None))
 
 print('\n== asking is not having ==')
@@ -150,14 +150,14 @@ got = owner.post('/settings/backup/saved')
 check('the answer is the date', got.get_json(), {'success': True, 'when': TODAY})
 check('Profile and Settings show it', (when(owner, '/profile'), when(owner, '/settings')),
       (TODAY, TODAY))
-check('Home is quiet', home(owner), None)
-check('the other business has none of it', (last(THEIRS), home(other)), (None, NONE))
+check('the bell is quiet', bell(owner), None)
+check('the other business has none of it', (last(THEIRS), bell(other)), (None, NONE))
 
 print('\n== the days go by ==')
 last(ACC, days_ago(6))
-check('six days: quiet', home(owner), None)
+check('six days: quiet', bell(owner), None)
 last(ACC, days_ago(7))
-check('seven: Home says how old', home(owner), 'The last backup is 7 days old.')
+check('seven: the bell says how old', bell(owner), 'The last backup is 7 days old.')
 check('Profile shows that day and not today', when(owner, '/profile'),
       format_date(today_ist() - timedelta(days=7), '%d %b %Y', 'en'))
 app.config['WTF_CSRF_ENABLED'] = True
@@ -206,16 +206,16 @@ with sync_playwright() as p:
         pg.evaluate("""() => fetch('/language/hi', {method: 'POST',
             body: new URLSearchParams({csrf_token: document.querySelector(
                 'meta[name=csrf-token]').content})}).then(() => 0)""")
-        pg.goto(B + '/dashboard')
+        pg.goto(B + '/notifications')
         pg.wait_for_selector(PRESS)
         if bridge is not None:
             pg.evaluate(SHELL, bridge)
         return ctx, pg
 
-    print('\n== pressed on Home, in a browser ==')
+    print('\n== pressed, in a browser ==')
     ctx, pg = phone(CHROME, worker='allow')
     pg.wait_for_function('() => navigator.serviceWorker.controller')
-    for path in ('/profile', '/settings', '/dashboard'):       # kept on the phone, old
+    for path in ('/profile', '/settings', '/notifications'):       # kept on the phone, old
         pg.goto(B + path)
     box = pg.locator(PRESS).bounding_box()
     check('the words are Hindi', 'पिछला बैकअप 12 दिन पुराना है।' in pg.inner_text(BANNER), True)
@@ -231,7 +231,7 @@ with sync_playwright() as p:
     pg.wait_for_selector(BANNER, state='detached')
     check('the date is written and the banner goes', age(), 0)
     pg.wait_for_timeout(16000)          # past the time in which pages are asked for afresh
-    pg.goto(B + '/dashboard')
+    pg.goto(B + '/notifications')
     check('it does not come back from the kept page', pg.locator(BANNER).count(), 0)
     pg.goto(B + '/profile')
     check('nor does the old date on Profile', pg.inner_text('[data-backup-when]'),

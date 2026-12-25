@@ -1820,6 +1820,20 @@ def backup_due():
     return {'days': days if account.last_backup_at else None}
 
 
+def reminders():
+    """What the owner should do some day, kept behind the bell and off Home."""
+    return {'backup_due': backup_due(),
+            'needs_recovery_code': (may_have_recovery_code(current_user)
+                                    and not current_user.recovery_hash)}
+
+
+def waiting_behind_the_bell():
+    if not current_user.is_admin:
+        return 0
+    return (Notification.query.filter_by(is_read=False).count()
+            + sum(1 for due in reminders().values() if due))
+
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -1844,17 +1858,14 @@ def dashboard():
     ).order_by(ClosureDay.date).limit(5).all()
     
     return render_template('dashboard.html',
-                         needs_recovery_code=(may_have_recovery_code(current_user)
-                                              and not current_user.recovery_hash),
+                         bell_count=waiting_behind_the_bell(),
                          total_workers=total_workers,
                          present_today=present_today,
                          absent_today=by_status.get('absent', 0),
                          leave_today=by_status.get('leave', 0),
                          to_mark=still_to_mark(today),
-                         backup_due=backup_due(),
                          day_marks=_day_marks(AttendanceRecord.query.filter_by(
                              date=today).all(), here),
-                         attendance_percentage=round((present_today/total_workers*100) if total_workers > 0 else 0, 1),
                          recent_attendance=recent_attendance,
                          upcoming_closures=upcoming_closures,
                          today=today)
@@ -8463,7 +8474,7 @@ def group_notifications(items, today):
 def notifications():
     items = Notification.query.order_by(Notification.created_at.desc()).limit(100).all()
     return render_template('notifications.html',
-                           notifications=items,
+                           notifications=items, **reminders(),
                            groups=group_notifications(items, today_ist()))
 
 @app.route('/notifications/mark_read', methods=['POST'])

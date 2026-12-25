@@ -253,7 +253,7 @@
                 document.querySelectorAll('[data-backup-due]').forEach(function (el) { el.remove(); });
                 document.querySelectorAll('[data-backup-when]').forEach(function (el) { el.textContent = said.when; });
                 // The kept copies of these screens still show the old date.
-                ['/dashboard', '/profile', '/settings'].forEach(function (path) {
+                ['/dashboard', '/notifications', '/profile', '/settings'].forEach(function (path) {
                     fetch(path, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } }).catch(function () {});
                 });
             })
