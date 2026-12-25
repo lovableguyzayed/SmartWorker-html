@@ -259,15 +259,26 @@ def last_month_pay(p):
 
 
 def old_dues(p):
+    """One message a day: the end of one month is 60 days gone on the same day
+    as the end of the next is 30."""
     for day in p.days:
-        for age in (15, 30, 45, 60):
-            late = [r for r in p.owed if r['since'] and r['before'] > 0.5
+        late = []
+        for age in (60, 45, 30, 15):
+            rows = [r for r in p.owed if r['since'] and r['before'] > 0.5
                     and r['since'] + timedelta(days=age) == day]
-            if late:
-                p.add(day, time(10, 30),
-                      p.say('%(sum)s owed for %(days)s days', sum=money.money0(sum(r['before'] for r in late)),
-                            days=age),
-                      p.names([r['name'] for r in late]), '/dues', slot=age)
+            if rows:
+                late.append((age, money.money0(sum(r['before'] for r in rows)), rows))
+        if not late:
+            continue
+        names = [p.names([r['name'] for r in rows]) for _, _, rows in late]
+        if len(late) == 1:
+            title, body = p.say('%(sum)s owed for %(days)s days', sum=late[0][1], days=late[0][0]), names[0]
+        else:
+            title = p.say('%(sum)s owed for %(days)s days or more', days=late[-1][0],
+                          sum=money.money0(sum(r['before'] for _, _, rows in late for r in rows)))
+            body = '\n'.join(p.say('%(days)s days: %(sum)s', days=age, sum=total) + ' · ' + who
+                             for (age, total, _), who in zip(late, names))
+        p.add(day, time(10, 30), title, body, '/dues')
 
 
 def all_dues(p):

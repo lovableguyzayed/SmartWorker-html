@@ -53,6 +53,20 @@ page = c.get('/login', headers={'User-Agent': WEBVIEW})
 check('and the service worker of that app, without the mark', CORDOVA in page.get_data(as_text=True))
 check('with the policy to match', 'script-src \'self\' https://localhost' in page.headers['Content-Security-Policy'])
 
+print('\n== the language, when the session is over and the login is not ==')
+c = app.test_client()
+c.post('/language/hi')
+app.config['WTF_CSRF_ENABLED'] = False
+c.post('/login', data={'username': '9811100701', 'password': 'malik12345'})
+c.post('/language/hi')
+c.get('/profile')
+c.delete_cookie('session')
+check('still Hindi', 'lang="hi"' in c.get('/profile').get_data(as_text=True))
+c.post('/language/en')
+c.delete_cookie('session')
+check('English, once chosen, stays too', 'lang="en"' in c.get('/profile').get_data(as_text=True))
+app.config['WTF_CSRF_ENABLED'] = True
+
 print('\n== a screen kept from before, opened in the app ==')
 from playwright.sync_api import sync_playwright  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402

@@ -8968,10 +8968,27 @@ class CalendarDay:
 # Interface language
 # ============================================================
 
+#: The session ends after thirty days and the login after a year. For somebody
+#: who had not opened the app for a month it was English again, and so were the
+#: reminders on the phone. So the language is kept as long as the login.
+LANGUAGE_COOKIE = 'sw_lang'
+
+
 def _current_lang():
-    """The chosen language, or English if nothing valid is in the session."""
-    lang = session.get('lang', i18n.DEFAULT_LANGUAGE)
-    return lang if lang in i18n.LANGUAGES else i18n.DEFAULT_LANGUAGE
+    """The chosen language of this browser or phone, or English."""
+    for lang in (session.get('lang'), request.cookies.get(LANGUAGE_COOKIE)):
+        if lang in i18n.LANGUAGES:
+            return lang
+    return i18n.DEFAULT_LANGUAGE
+
+
+@app.after_request
+def _keep_language(response):
+    lang = session.get('lang')
+    if lang in i18n.LANGUAGES and request.cookies.get(LANGUAGE_COOKIE) != lang:
+        response.set_cookie(LANGUAGE_COOKIE, lang, max_age=365 * 86400, secure=request.is_secure,
+                            httponly=True, samesite='Lax')
+    return response
 
 
 @app.context_processor

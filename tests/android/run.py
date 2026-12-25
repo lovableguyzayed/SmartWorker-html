@@ -247,7 +247,7 @@ if not check('Home asks, with a card', bool(until(lambda: js(
     sys.exit('nothing after this can work without it')
 check('and the phone has not been asked anything yet', 'granted=true' in re.sub(
     r'(?s).*?(POST_NOTIFICATIONS: granted=\w+).*', r'\1', sh('dumpsys package ' + PKG)), False)
-js("document.getElementById('remind-card').scrollIntoView({block: 'center'})")
+until(lambda: js("(() => { const c = document.getElementById('remind-card'); c && c.scrollIntoView({block: 'center'}); return !!c; })()", 2), 20)
 time.sleep(1.5)
 photo('01-home-card')
 js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
@@ -323,6 +323,7 @@ for kind, path in want.items():
     hit = tap_text(here[0][1][:18])
     landed = until(lambda: path in where(), 45)
     check('%s, pressed with the app closed: %s' % (kind, path), (hit, bool(landed)), (True, True))
+    time.sleep(4)
     photo('08-opens-' + kind)
 
 print('\n== not twice, and gone when it is done ==', flush=True)
@@ -375,7 +376,7 @@ print('\n== entries on this phone, and the internet ==', flush=True)
 noon = datetime.now(IST).replace(hour=12, minute=0)
 clock(noon)
 launch()
-until(lambda: where() != '', 60)
+until(lambda: js("location.port === '5000' && !!window.entriesHere", 2), 60)
 js("location.href='/attendance'")
 until(lambda: js("location.pathname === '/attendance' && !!document.querySelector('.ep-row') && !!window.entriesHere", 2), 40)
 time.sleep(4)
@@ -489,6 +490,8 @@ check('and only his own', kinds(), ['money_for_me'])
 clock((real + timedelta(days=1)).replace(hour=11, minute=10))
 time.sleep(12)
 check('still only his own the next morning', [k for k in kinds() if k != 'money_for_me'], [])
+
+check('all of them in Hindi, months later too', [n[1] for n in seen.values() if not re.search('[\u0900-\u097f]', n[1])], [])
 
 bad = [label for label, good in results if not good]
 with open(os.path.join(OUT, 'RESULT.txt'), 'w', encoding='utf-8') as fh:

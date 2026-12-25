@@ -195,6 +195,12 @@ check('for last month', 'For November' in of(plan(OWNER, datetime(2026, 12, 10, 
 check('15, 30, 45 days after October', [plan(OWNER, datetime(2026, 10, 31, 7) + timedelta(days=n)) and of(
       plan(OWNER, datetime(2026, 10, 31, 7) + timedelta(days=n)), 'old_dues')[0][1] for n in (15, 30, 45)],
       ['₹8,800 owed for 15 days', '₹8,800 owed for 30 days', '₹8,500 owed for 45 days'])
+two = [{'name': 'Zz Ram', 'id': RAM, 'owed': 500, 'before': 500, 'since': datetime(2026, 10, 31).date()},
+       {'name': 'Zz Sita', 'id': SITA, 'owed': 200, 'before': 200, 'since': datetime(2026, 11, 30).date()}]
+as_it_is, reminders._owed = reminders._owed, lambda: two
+check('two months late on one day: one message', of(plan(OWNER, datetime(2026, 12, 30, 7)), 'old_dues'),
+      [('30 10:30', '₹700 owed for 30 days or more', '60 days: ₹500 · Zz Ram\n30 days: ₹200 · Zz Sita', '/dues')])
+reminders._owed = as_it_is
 check('three days before a closed day', of(plan(OWNER, datetime(2026, 12, 24, 7)), 'holidays')[0][:2],
       ('24 18:30', 'Closed on 27 December: Zz Mela'))
 

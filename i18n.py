@@ -262,6 +262,8 @@ TRANSLATIONS = {
         '%(month)s wages: %(sum)s to pay': '%(month)s का वेतन: %(sum)s देना बाक़ी',
         '%(n)s workers are waiting.': '%(n)s मज़दूर इंतज़ार में हैं।',
         '%(sum)s owed for %(days)s days': '%(sum)s %(days)s दिन से बाक़ी',
+        '%(sum)s owed for %(days)s days or more': '%(sum)s %(days)s दिन या ज़्यादा से बाक़ी',
+        '%(days)s days: %(sum)s': '%(days)s दिन: %(sum)s',
         'Wages still owed: %(sum)s': 'कुल मज़दूरी बाक़ी: %(sum)s',
         'Oldest: %(month)s.': 'सबसे पुराना: %(month)s।',
         'In 3 days: %(what)s has to be finished': '3 दिन बाद आख़िरी दिन: %(what)s',
