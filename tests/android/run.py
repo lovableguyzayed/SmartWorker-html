@@ -108,13 +108,20 @@ def why():
 
 
 def why_not():
-    """No reminder came: what the phone kept, and what it says about it."""
+    """No reminder came: what Android says about it."""
+    def lines(command, want, most=60):
+        got = [line for line in sh(command, ok=True).splitlines() if re.search(want, line)]
+        print('    == %s (%d)\n%s' % (command, len(got), '\n'.join('    ' + line[:260] for line in got[:most])), flush=True)
     print('    date:', sh('date').strip(), '| pid:', sh('pidof ' + PKG, ok=True).strip())
-    print('    kept:', re.sub(r'&quot;', '"', sh('run-as %s cat shared_prefs/reminders.xml' % PKG))[:1500])
-    out = sh('dumpsys alarm')
-    print('    alarms:', [out[max(0, m.start() - 200):m.start() + 500] for m in re.finditer(r'ReminderReceiver|reminders\.due', out)][:2])
-    print('\n'.join('    ' + line for line in sh('logcat -d -t 6000').splitlines()
-                    if re.search(r'smartworker|AndroidRuntime|System.err|dalvikvm|u0a192', line) and 'AppsFilter' not in line)[-9000:], flush=True)
+    lines('logcat -d', r'smartworker|AndroidRuntime|DEBUG   :|libc    :')
+    print(sh('dumpsys activity exit-info ' + PKG)[:2500])
+    lines('dumpsys activity broadcasts history', r'smartworker', 20)
+    lines('dumpsys alarm', r'smartworker|reminders.due', 20)
+    lines('dumpsys package ' + PKG, r'stopped=|ReminderReceiver|TIME_SET', 10)
+    print(sh('su 0 am broadcast -n %s/com.smartworker.bridge.ReminderReceiver' % PKG))
+    time.sleep(12)
+    lines('logcat -d', r'smartworker|AndroidRuntime|DEBUG   :|libc    :')
+    print('    notes now:', notes(), flush=True)
 
 
 def where():
@@ -252,6 +259,7 @@ day = morning + timedelta(days=1)
 out = sh('dumpsys alarm')
 print('    set before:', re.findall(r'(?s)(RTC\w* #\d+: Alarm\{[^}]*' + re.escape(PKG) + r'\}.{0,400})', out)[:2], flush=True)
 check('the app is closed', closed())
+sh('logcat -G 16M')
 sh('logcat -c')
 seen = {n[0]: n for n in notes()}
 for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-evening', day.replace(hour=18, minute=5)),
@@ -264,11 +272,10 @@ for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-ev
     print('   ', when.strftime('%d %b %H:%M'), [(n[0], n[1]) for n in notes()], flush=True)
     if len(seen) < 2:
         why_not()
+        sys.exit('no reminder came by itself')
     shade(label)
     sh('cmd statusbar collapse')
 got = {k.split(':')[0] for k in seen}
-if got == {'test'}:
-    sys.exit('no reminder came by itself')
 check('attendance came by itself', 'attendance' in got)
 check('the backup too', 'backup' in got)
 check('and the project', 'projects' in got)
