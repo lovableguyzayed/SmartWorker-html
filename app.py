@@ -359,6 +359,9 @@ Compress(app)
 # Columns added after the initial release. Applied with ALTER TABLE so existing
 # databases upgrade in place without losing data.
 SCHEMA_PATCHES = {
+    'accounts': [
+        ('last_backup_at', "DATETIME"),
+    ],
     'users': [
         ('phone', "VARCHAR(20)"),
         ('role', "VARCHAR(20) DEFAULT 'attendance'"),

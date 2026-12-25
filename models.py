@@ -18,6 +18,9 @@ class Account(db.Model):
     owner_uid = db.Column(db.String(64), nullable=True, index=True)
     status = db.Column(db.String(20), default='active')  # active, suspended
     created_at = db.Column(db.DateTime, default=now_ist)
+    #: When a backup last reached somebody's phone. Written by the phone once
+    #: the file is saved, not by the server when it is asked for one.
+    last_backup_at = db.Column(db.DateTime, nullable=True)
 
 
 class User(UserMixin, db.Model):

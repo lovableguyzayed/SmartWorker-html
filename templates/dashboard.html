@@ -135,6 +135,16 @@
         <span class="tap-target inline-flex items-center justify-center bg-accent text-white px-4 py-2 rounded-xl text-sm font-medium shrink-0">{{ _('Mark now') }}</span>
     </a>
     {% endif %}
+    {% if backup_due %}
+    <div data-backup-due class="flex items-center justify-between gap-3 bg-white border border-red-200 rounded-3xl p-4">
+        <span class="text-sm font-semibold text-gray-800">
+            {%- if backup_due.days %}{{ _('The last backup is %(n)s days old.') % {'n': backup_due.days} }}
+            {%- else %}{{ _('The app has no record of a backup.') }}{% endif -%}
+        </span>
+        <button type="button" data-export-url="{{ url_for('settings_backup') }}" data-export-saved="{{ url_for('settings_backup_saved') }}"
+                class="tap-target inline-flex items-center justify-center border border-accent text-accent px-4 py-2 rounded-xl text-sm font-medium shrink-0">{{ _('Take a backup') }}</button>
+    </div>
+    {% endif %}
     <!-- Quick Stats -->
     <section class="grid grid-cols-2 gap-4">
         <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-2xl shadow-lg">

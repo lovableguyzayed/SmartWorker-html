@@ -247,10 +247,12 @@
                     <i class="fa-solid fa-circle text-xs mr-2"></i>{{ _('Connected') }}
                 </span>
             </div>
+            {% if current_user.is_admin %}
             <div class="flex justify-between items-center">
                 <span class="text-gray-600">{{ _('Last Backup') }}</span>
-                <span class="font-medium text-gray-800">{{ date.today()|ldate('%d %b %Y') }}</span>
+                <span data-backup-when class="font-medium text-gray-800">{{ last_backup|ldate('%d %b %Y') if last_backup else _('No record') }}</span>
             </div>
+            {% endif %}
         </div>
     </section>
 

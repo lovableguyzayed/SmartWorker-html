@@ -1799,6 +1799,27 @@ def still_to_mark(on_date):
     return count
 
 
+#: After this many days without a backup, Home says so.
+BACKUP_DAYS = 7
+
+
+def backup_due():
+    """What Home tells the owner about his backup, or None if all is well.
+
+    {'days': 12} when the last one is that old, {'days': None} when the app
+    knows of none. A business with nothing in it yet, or one that is only a
+    few days old, is left alone. Staff cannot take one, so are not told.
+    """
+    if not current_user.is_admin or not current_user.account_id:
+        return None
+    account = db.session.get(Account, current_user.account_id)
+    since = account and (account.last_backup_at or account.created_at)
+    days = (today_ist() - since.date()).days if since else BACKUP_DAYS
+    if not account or days < BACKUP_DAYS or not Worker.query.first():
+        return None
+    return {'days': days if account.last_backup_at else None}
+
+
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -1829,6 +1850,7 @@ def dashboard():
                          absent_today=by_status.get('absent', 0),
                          leave_today=by_status.get('leave', 0),
                          to_mark=still_to_mark(today),
+                         backup_due=backup_due(),
                          attendance_percentage=round((present_today/total_workers*100) if total_workers > 0 else 0, 1),
                          recent_attendance=recent_attendance,
                          upcoming_closures=upcoming_closures,
@@ -4021,8 +4043,14 @@ def profile():
 def profile_screen(**more):
     return render_template('profile.html', Worker=Worker,
                            present_today=present_today_count(today_ist()),
-                           date=ISTDate, can_recover=may_have_recovery_code(current_user),
+                           last_backup=last_backup(), can_recover=may_have_recovery_code(current_user),
                            **more)
+
+
+def last_backup():
+    """When this business last saved a backup, or None if the app knows of none."""
+    account = db.session.get(Account, current_user.account_id or 0)
+    return account.last_backup_at if account else None
 
 
 def _delete_number():
@@ -6197,6 +6225,7 @@ def settings():
     }
 
     return render_template('settings.html',
+                           last_backup=last_backup(),
                            photo_storage=photo_storage,
                            company=company,
                            sites=sites,
@@ -9404,6 +9433,23 @@ def settings_backup():
                  'rows, %d bytes', account, counts.get('workers', 0),
                  counts.get('attendance', 0), len(data))
     return response
+
+
+@app.route('/settings/backup/saved', methods=['POST'])
+@admin_required
+def settings_backup_saved():
+    """The phone says the file is saved. Only now is there a backup.
+
+    Not written when the zip is sent: the signal can go half way, and an old
+    app cannot save a file at all. The date would then promise the owner
+    something he does not have.
+    """
+    account = db.session.get(Account, current_user.account_id or 0)
+    if account is None:
+        return jsonify({'success': False}), 404
+    account.last_backup_at = now_ist()
+    db.session.commit()
+    return jsonify({'success': True, 'when': _ldate(account.last_backup_at, '%d %b %Y')})
 
 
 #: A backup waits here between "is this the right one?" and "yes". It holds

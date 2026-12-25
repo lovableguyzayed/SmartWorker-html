@@ -236,6 +236,30 @@
 
     window.SmartWorkerSave = SmartWorkerSave;
 
+    /* Tell the server the file is really here (data-export-saved), so that a
+     * date it shows is the date of a file somebody has. Not said when the file
+     * went where nobody can find it. If this does not arrive, the older date
+     * stays, and that is the safe way to be wrong. */
+    function tellSaved(address, result) {
+        if (!address || (result.via === 'cordova' && !result.inDownloads)) return;
+        var token = document.querySelector('meta[name="csrf-token"]');
+        fetch(address, { method: 'POST', credentials: 'same-origin',
+                         headers: { 'X-CSRFToken': token ? token.getAttribute('content') : '' } })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function (said) {
+                document.querySelectorAll('[data-backup-due]').forEach(function (el) { el.remove(); });
+                document.querySelectorAll('[data-backup-when]').forEach(function (el) { el.textContent = said.when; });
+                // The kept copies of these screens still show the old date.
+                ['/dashboard', '/profile', '/settings'].forEach(function (path) {
+                    fetch(path, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } }).catch(function () {});
+                });
+            })
+            .catch(function (err) { console.error('Backup date not written', err); });
+    }
+
     /* Any element can become an export button:
      *     <button data-export-url="/payroll/export.csv" data-export-name="pay.csv">
      * Delegated, so it survives SPA swaps. */
@@ -248,7 +272,11 @@
         var done = function () { delete el.dataset.exporting; };
         SmartWorkerSave.url(el.getAttribute('data-export-url'),
                             el.getAttribute('data-export-name') || null)
-            .then(function (r) { SmartWorkerSave.toast(r); done(); })
+            .then(function (r) {
+                SmartWorkerSave.toast(r);
+                done();
+                tellSaved(el.getAttribute('data-export-saved'), r);
+            })
             .catch(function (err) { SmartWorkerSave.fail(err); done(); });
     });
 })();

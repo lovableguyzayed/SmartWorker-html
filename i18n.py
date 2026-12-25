@@ -411,10 +411,10 @@ TRANSLATIONS = {
         # thirty days after it is created, with no backup of any kind.
         'Take a backup': 'बैकअप लें',
         'Your whole wage record as spreadsheets you keep yourself — '
-        'workers, attendance, payments, payroll. Take one every month and '
+        'workers, attendance, payments, payroll. Take one every week and '
         'keep it somewhere safe.':
             'आपकी पूरी मज़दूरी का हिसाब स्प्रेडशीट में, आपके ही पास — '
-            'मज़दूर, हाज़िरी, भुगतान, तनख़्वाह। हर महीने एक लें और '
+            'मज़दूर, हाज़िरी, भुगतान, तनख़्वाह। हर हफ़्ते एक लें और '
             'सुरक्षित जगह रखें।',
         "It holds your workers' names, phone numbers and bank details, so "
         'look after the file. Passwords and photographs are not in it.':
@@ -1022,6 +1022,9 @@ TRANSLATIONS = {
         'Database Status': 'डेटाबेस',
         'Connected': 'जुड़ा हुआ',
         'Last Backup': 'पिछला बैकअप',
+        'No record': 'कोई रिकॉर्ड नहीं',
+        'The last backup is %(n)s days old.': 'पिछला बैकअप %(n)s दिन पुराना है।',
+        'The app has no record of a backup.': 'ऐप के पास किसी बैकअप का रिकॉर्ड नहीं है।',
         'Update your account information': 'अपने खाते की जानकारी बदलें',
         'Save Changes': 'बदलाव सेव करें',
         'Update your account password': 'अपने खाते का पासवर्ड बदलें',

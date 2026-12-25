@@ -40,7 +40,7 @@
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <h2 class="text-base font-semibold text-gray-800">{{ _('First keep a copy') }}</h2>
         <p class="text-sm text-gray-600 mt-2">{{ _('Indian rules make you keep attendance and wage registers for three years. With this file you can also load everything back into a new account.') }}</p>
-        <button type="button" data-export-url="{{ url_for('settings_backup') }}"
+        <button type="button" data-export-url="{{ url_for('settings_backup') }}" data-export-saved="{{ url_for('settings_backup_saved') }}"
                 class="tap-target w-full mt-3 border border-accent text-accent p-3 rounded-xl text-sm font-medium">
             <i class="fa-solid fa-download mr-2"></i>{{ _('Download a backup') }}
         </button>

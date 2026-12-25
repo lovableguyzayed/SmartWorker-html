@@ -36,7 +36,7 @@ OMITTED = {
     'users': ('password_hash', 'recovery_hash', 'recovery_made_at',
               'supabase_uid', 'profile_image'),
     'workers': ('profile_image', 'qr_code'),
-    'accounts': ('owner_uid',),
+    'accounts': ('owner_uid', 'last_backup_at'),
 }
 
 #: Columns written with only their last four characters.
