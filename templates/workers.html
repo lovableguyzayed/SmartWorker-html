@@ -93,6 +93,7 @@
                     <div class="flex items-center justify-between">
                         <div class="text-sm text-gray-500">ID: {{ worker.worker_id }}</div>
                         <div class="flex items-center space-x-2">
+                            {% if current_user.is_admin %}
                             {% if worker.salary_still_runs %}<span class="inline-block bg-red-100 text-red-700 px-2 py-0.5 rounded-full text-xs font-semibold">{{ _('Write last day') }}</span>{% endif %}
                             {% if not worker.has_pay_rate %}<span class="inline-block bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-[0.65rem] font-semibold whitespace-nowrap">{{ _('No pay rate') }}</span>{% endif %}
                             {% if worker.pay_type == 'daily' %}
@@ -105,6 +106,7 @@
                                 <span class="text-sm font-medium text-green-700">
                                     {{ (worker.project_rate|money ~ '/' ~ _('project rate')) if worker.project_rate else _('Project Based') }}
                                 </span>
+                            {% endif %}
                             {% endif %}
                         </div>
                     </div>

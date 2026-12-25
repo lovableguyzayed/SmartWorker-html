@@ -379,11 +379,13 @@
 <div id="day-marks" hidden data-day="{{ selected_date.isoformat() }}" data-today="{{ today.isoformat() }}" data-live="1"
      data-marks='{{ day_marks|tojson }}'></div>
 <main class="p-4 pb-8">
+    {% if current_user.is_admin %}
     <div class="ep-tabs">
         <span class="ep-tab ep-tab-active">{{ _('Attendance') }}</span>
         <a href="{{ url_for('transactions') }}" class="ep-tab">{{ _('Transaction') }}</a>
         <a href="{{ url_for('add_worker') }}" class="ep-tab">{{ _('Worker') }}</a>
     </div>
+    {% endif %}
 
     {% if closure and not closure.allow_attendance %}
     {# A closure with attendance locked used to delete this whole section
@@ -1139,8 +1141,10 @@ function dvRender(day) {
         h += '</div>';                       // .dv-row
     });
 
-    h += '<div class="dv-section-label">' + DV_TEXT.transactions + '</div>';
-    if (!day.transactions.length) {
+    if (day.transactions) h += '<div class="dv-section-label">' + DV_TEXT.transactions + '</div>';
+    if (!day.transactions) {
+        // A munshi is not told of money.
+    } else if (!day.transactions.length) {
         h += '<div class="dv-empty">' + DV_TEXT.nothing + '</div>';
     } else {
         day.transactions.forEach(function (t) {

@@ -1273,6 +1273,16 @@ def employed_on(worker, on_date):
     return worker.join_date <= on_date
 
 
+def may_see_pay(worker):
+    """Whose wages may this login see? The owner everybody's, a worker his own.
+
+    Not a munshi, who marks attendance, nor a mukadam his team's: Settings
+    tells the owner so when he makes the login. Being allowed to see a worker
+    (worker_visible_to_user) is something else."""
+    return bool(current_user.is_admin
+                or (current_user.is_worker and current_user.worker_id == worker.id))
+
+
 def worker_visible_to_user(worker, user, on_date=None):
     """Attendance users only see workers assigned to their sites/projects.
 
@@ -2000,15 +2010,13 @@ def worker_account(worker_id):
     to answer from the monthly screens alone.
     """
     worker = tenant_get_or_404(Worker, worker_id)
-    # Their own account, checked here rather than in worker_visible_to_user.
+    # Their own account, checked in may_see_pay and not in worker_visible_to_user.
     # A worker login is scoped through supervisor_team_ids, which excludes
     # the person themselves on purpose — that is what stops a mukadam
     # marking their own attendance — so a labourer asking for their own
     # statement would otherwise be refused their own page. Widening the
     # shared helper would also have widened the attendance screens.
-    own = bool(current_user.is_worker and current_user.worker_id
-               and current_user.worker_id == worker.id)
-    if not own and not worker_visible_to_user(worker, current_user):
+    if not may_see_pay(worker):
         flash('Please contact the Administrator to make changes.', 'restricted')
         return redirect(url_for('workers'))
     statement = worker_ledger(worker)
@@ -2366,7 +2374,7 @@ def worker_profile(worker_id):
     salary_override = SalaryPolicy.query.filter_by(worker_id=worker.id).first()
     effective_policy = resolve_salary_policy(worker)
     salary_preview = None
-    if worker.pay_type == 'monthly':
+    if worker.pay_type == 'monthly' and may_see_pay(worker):
         _today = today_ist()
         _ps = date(_today.year, _today.month, 1)
         _pe = date(_today.year, _today.month,
@@ -2397,6 +2405,7 @@ def worker_profile(worker_id):
                          month_attendance=month_attendance,
                          leave_balance=leave_balance,
                          recent_transactions=recent_transactions,
+                         see_pay=may_see_pay(worker),
                          projects=projects,
                          sites=sites,
                          tasks=tasks,
@@ -4569,7 +4578,8 @@ def _go_home(worker, record, at):
                      else record.overtime_minutes / 60.0)
             overtime_pay = units * float(worker.overtime_rate)
         message = (f'Shift closed. Overtime: {record.overtime_minutes} minutes '
-                   f'(₹{round(overtime_pay, 2)}).')
+                   f'(₹{round(overtime_pay, 2)}).' if may_see_pay(worker) else
+                   f'Shift closed. Overtime: {record.overtime_minutes} minutes.')
 
     _, pay_mode = calculate_daily_wage_for_record(worker, record)
     if pay_mode == 'half_day':
@@ -7987,8 +7997,10 @@ def _day_payload(on_date):
             'meta': attendance_row_meta(worker, record),
         })
 
-    transactions = []
-    if worker_ids:
+    # None, and not an empty list, for whoever may not see money: the panel
+    # then says nothing of it, instead of "nothing that day".
+    transactions = [] if current_user.is_admin else None
+    if worker_ids and current_user.is_admin:
         for txn in WorkerTransaction.query.filter(
             WorkerTransaction.date == on_date,
             WorkerTransaction.worker_id.in_(worker_ids),

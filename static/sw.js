@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v51';
+const CACHE_NAME = 'smartworker-v52';
 
 // Only the sign-in screen is pre-cached: it is what every miss falls back to
 // with no signal. Every /static/ URL carries a ?v= content stamp (see
@@ -92,9 +92,12 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    // The kept answers go with the kept pages: what an older version let
+    // somebody see should not stay on his phone.
+    caches.keys().then((keys) => {
+      const old = keys.filter((k) => k !== CACHE_NAME);
+      return Promise.all(old.map((k) => caches.delete(k)).concat(old.length ? [forgetKept()] : []));
+    })
   );
   self.clients.claim();
 });

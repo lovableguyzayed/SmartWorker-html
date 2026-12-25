@@ -74,6 +74,7 @@
         </form>
     </section>
     {% endif %}
+    {% if see_pay %}
     {# The running account comes first and full width: "how much is still
        mine" is the question actually asked, and no monthly screen answers
        it once a month has closed unpaid. #}
@@ -88,6 +89,7 @@
         </div>
         <i class="fa-solid fa-chevron-right opacity-80 shrink-0"></i>
     </a>
+    {% endif %}
 
     <!-- Quick Actions -->
     <section class="grid grid-cols-3 gap-3">
@@ -518,6 +520,7 @@
         </div>
     </section>
 
+    {% if see_pay %}
     <!-- Payment Information -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Payment Information') }}</h2>
@@ -594,6 +597,7 @@
             {% endif %}
         </div>
     </section>
+    {% endif %}
 
     <!-- Attendance Summary -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">

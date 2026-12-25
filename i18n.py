@@ -2609,6 +2609,10 @@ def bulk_noun(word, lang):
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
+        # With the rupees for the owner, without them for a munshi, and the
+        # note that sometimes follows.
+        (r'^Shift closed\. Overtime: (\d+) minutes \((₹\S+)\)\.', r'घर गया लिखा गया। ओवरटाइम: \1 मिनट (\2)।'),
+        (r'^Shift closed\. Overtime: (\d+) minutes\.', r'घर गया लिखा गया। ओवरटाइम: \1 मिनट।'),
         (r'^(.+): half day written, (₹\S+)\.$', r'\1: आधा दिन लिखा गया, \2।'),
         (r'^(.+): half day written\. It counts as half a day absent\.$',
          r'\1: आधा दिन लिखा गया। यह आधे दिन की ग़ैरहाज़िरी गिना जाएगा।'),
