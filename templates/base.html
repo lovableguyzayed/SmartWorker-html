@@ -243,6 +243,7 @@
        one login's entries from being shown to, or sent by, another. #}
     <div id="offline-indicator" data-act="showEntries" role="button"
          data-drawn="{{ drawn_ms }}"
+         data-money='{{ money_kinds|tojson }}'
          data-user="{{ current_user.id if current_user.is_authenticated else '' }}"
          data-texts='{{ {
             "savedMark": _("Attendance saved on this phone"),
@@ -274,6 +275,8 @@
             "notHere": _("No internet. This screen is not on this phone yet."),
             "unsure": _("No answer from the server. Open this screen again and see what changed."),
             "wentWrong": _("Something went wrong. Please try again."),
+            "reached": _("On the server now"),
+            "notCounted": _("{n} entries are still on this phone. They are not in these figures."),
             "nowOffline": _("No internet. Attendance and payments stay on this phone and go by themselves. Other changes will not be saved."),
             "asOf": _("as of {t}"), "notMarked": _("not marked"),
             "notKept": _("No internet. This was not saved. Do it again when the internet is back.")
@@ -439,6 +442,7 @@
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
     <script src="{{ url_for('static', filename='js/onphone.js') }}"></script>
     <script src="{{ url_for('static', filename='js/offline-sync.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/waiting.js') }}"></script>
     <script src="{{ url_for('static', filename='js/update.js') }}"></script>
     {# Delegated from document, so it keeps working after every SPA swap and
        needs no per-screen initialisation. #}

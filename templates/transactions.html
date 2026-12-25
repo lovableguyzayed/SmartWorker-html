@@ -44,15 +44,15 @@
            month's own wage bill has actually been paid. #}
         <div class="grid grid-cols-3 gap-2 mt-3">
             <div class="bg-green-500/20 border border-green-400/30 rounded-xl p-3 text-center">
-                <div class="text-base font-bold">{{ total_earnings|money0 }}</div>
+                <div data-wait-sum="earning" data-base="{{ total_earnings }}" data-month="{{ '%04d-%02d' % (year, month) }}" data-worker="{{ worker_filter }}" class="text-base font-bold">{{ total_earnings|money0 }}</div>
                 <div class="text-xs opacity-90">{{ _('Extra Payments') }}</div>
             </div>
             <div class="bg-red-500/20 border border-red-400/30 rounded-xl p-3 text-center">
-                <div class="text-base font-bold">{{ total_deductions|money0 }}</div>
+                <div data-wait-sum="deduction" data-base="{{ total_deductions }}" data-month="{{ '%04d-%02d' % (year, month) }}" data-worker="{{ worker_filter }}" class="text-base font-bold">{{ total_deductions|money0 }}</div>
                 <div class="text-xs opacity-90">{{ _('Advances') }}</div>
             </div>
             <div class="bg-blue-500/20 border border-blue-400/30 rounded-xl p-3 text-center">
-                <div class="text-base font-bold">{{ total_settlements|money0 }}</div>
+                <div data-wait-sum="settlement" data-base="{{ total_settlements }}" data-month="{{ '%04d-%02d' % (year, month) }}" data-worker="{{ worker_filter }}" class="text-base font-bold">{{ total_settlements|money0 }}</div>
                 <div class="text-xs opacity-90">{{ _('Wages Paid') }}</div>
             </div>
         </div>
@@ -65,6 +65,7 @@
         {{ _('Wages Paid does not change the month\'s net — it records money handed over against what is owed.') }}
     </div>
 
+    <div id="txn-waiting" class="space-y-3 mb-3" data-month="{{ '%04d-%02d' % (year, month) }}" data-worker="{{ worker_filter }}"></div>
     {% if transactions %}
     <div class="space-y-3" data-ms-scope="transactions" data-ms-noun="transaction" data-ms-plural="transactions">
         {% for txn in transactions %}
@@ -139,7 +140,7 @@
         {% include '_selection_bar.html' %}
     {% endwith %}
     {% else %}
-    <div class="text-center py-12">
+    <div id="txn-empty" class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-money-bill-transfer text-3xl text-gray-500"></i>
         </div>

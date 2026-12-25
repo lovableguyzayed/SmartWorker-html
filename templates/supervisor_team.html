@@ -34,6 +34,8 @@
     </form>
 </header>
 
+<div id="day-marks" hidden data-day="{{ on_date.isoformat() }}" data-today="{{ today.isoformat() }}"
+     data-marks='{{ day_marks|tojson }}'></div>
 <main class="p-4 space-y-4">
     {% if not team %}
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 text-center">
@@ -50,7 +52,7 @@
             <div class="min-w-0">
                 <div class="font-semibold text-gray-800 name-wrap">{{ worker.full_name }}</div>
                 <div class="text-xs text-gray-500">{{ worker.worker_id }}</div>
-                <div data-role="team-status" class="text-xs mt-1 {{ 'text-green-700' if rec else 'text-gray-500' }}">
+                <div data-role="team-status" data-worker="{{ worker.id }}" class="text-xs mt-1 {{ 'text-green-700' if rec else 'text-gray-500' }}">
                     {% if rec %}
                         {{ _(rec.day_name) }}
                         {% if rec.check_in_time %}· {{ rec.check_in_time.strftime('%H:%M') }}{% endif %}

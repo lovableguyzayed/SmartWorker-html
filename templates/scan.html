@@ -241,24 +241,26 @@
     <!-- Live counts for today, refreshed in place after every mark -->
     <div class="scan-stats">
         <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-present">{{ stats.present }}</div>
+            <div class="scan-stat-num" id="stat-present" data-count="present" data-base="{{ stats.present }}">{{ stats.present }}</div>
             <div class="scan-stat-label">{{ _('Present') }}</div>
         </div>
         <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-late">{{ stats.late }}</div>
+            <div class="scan-stat-num" id="stat-late" data-count="late" data-base="{{ stats.late }}">{{ stats.late }}</div>
             <div class="scan-stat-label">{{ _('Late') }}</div>
         </div>
         <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-absent">{{ stats.absent }}</div>
+            <div class="scan-stat-num" id="stat-absent" data-count="absent" data-base="{{ stats.absent }}">{{ stats.absent }}</div>
             <div class="scan-stat-label">{{ _('Absent') }}</div>
         </div>
         <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-open">{{ stats.open }}</div>
+            <div class="scan-stat-num" id="stat-open" data-count="open" data-base="{{ stats.open }}">{{ stats.open }}</div>
             <div class="scan-stat-label">{{ _('Open') }}</div>
         </div>
     </div>
 </header>
 
+<div id="day-marks" hidden data-day="{{ today.isoformat() }}" data-today="{{ today.isoformat() }}" data-live="1"
+     data-marks='{{ day_marks|tojson }}'></div>
 <main class="p-4 pb-8 space-y-4">
     <!-- Camera -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
@@ -874,7 +876,7 @@ function applyStats(stats) {
     if (!stats) return;
     ['present', 'late', 'absent', 'open'].forEach(function (key) {
         var el = document.getElementById('stat-' + key);
-        if (el && typeof stats[key] === 'number') el.textContent = stats[key];
+        if (el && typeof stats[key] === 'number') el.textContent = el.dataset.base = stats[key];
     });
 }
 
@@ -985,6 +987,7 @@ async function markAttendance(status) {
             return;
         }
         applyStats(data.stats);
+        window.markedOnServer([data.row]);
         applyAttendance(data.attendance);
         if (data.messages && data.messages.length) {
             data.messages.forEach(function (m) { toast(m.text, m.category); });

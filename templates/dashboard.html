@@ -122,6 +122,8 @@
     </div>
 </header>
 
+<div id="day-marks" hidden data-day="{{ today.isoformat() }}" data-today="{{ today.isoformat() }}"
+     data-marks='{{ day_marks|tojson }}'></div>
 <main class="p-4 pb-8 space-y-6">
     {% if needs_recovery_code %}
     <a href="{{ url_for('profile') }}" class="block bg-amber-50 border border-amber-200 rounded-3xl p-4">
@@ -131,7 +133,8 @@
     {% endif %}
     {% if to_mark %}
     <a href="{{ url_for('attendance') }}" id="to-mark" class="flex items-center justify-between gap-3 bg-white border-2 border-accent rounded-3xl p-4">
-        <span class="text-base font-semibold text-gray-800">{{ _('Attendance not marked yet: %(n)s') % {'n': to_mark} }}</span>
+        <span class="text-base font-semibold text-gray-800" data-count="unmarked" data-base="{{ to_mark }}" data-hide-at-zero="#to-mark"
+              data-words="{{ _('Attendance not marked yet: %(n)s') % {'n': '%n'} }}">{{ _('Attendance not marked yet: %(n)s') % {'n': to_mark} }}</span>
         <span class="tap-target inline-flex items-center justify-center bg-accent text-white px-4 py-2 rounded-xl text-sm font-medium shrink-0">{{ _('Mark now') }}</span>
     </a>
     {% endif %}
@@ -162,7 +165,7 @@
         <div class="bg-gradient-to-br from-green-700 to-green-800 text-white p-4 rounded-2xl shadow-lg">
             <div class="flex items-center justify-between">
                 <div>
-                    <div class="text-2xl font-bold">{{ present_today }}</div>
+                    <div data-count="came" data-base="{{ present_today }}" class="text-2xl font-bold">{{ present_today }}</div>
                     <div class="text-sm opacity-90">{{ _('Present Today') }}</div>
                 </div>
                 <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
@@ -174,7 +177,7 @@
         <div class="bg-gradient-to-br from-purple-600 to-purple-700 text-white p-4 rounded-2xl shadow-lg">
             <div class="flex items-center justify-between">
                 <div>
-                    <div class="text-2xl font-bold">{{ attendance_percentage }}%</div>
+                    <div data-rate-of="{{ total_workers }}" class="text-2xl font-bold">{{ attendance_percentage }}%</div>
                     <div class="text-sm opacity-90">{{ _('Attendance Rate') }}</div>
                 </div>
                 <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
@@ -186,9 +189,10 @@
         <div class="bg-gradient-to-br from-orange-700 to-orange-800 text-white p-4 rounded-2xl shadow-lg">
             <div class="flex items-center justify-between">
                 <div>
-                    <div class="text-2xl font-bold">{{ absent_today }}</div>
+                    <div data-count="away" data-base="{{ absent_today }}" class="text-2xl font-bold">{{ absent_today }}</div>
                     <div class="text-sm opacity-90">{{ _('Absent Today') }}</div>
-                    {% if leave_today %}<div class="text-xs opacity-90">{{ _('On leave: %(n)s') % {'n': leave_today} }}</div>{% endif %}
+                    <div id="on-leave" class="text-xs opacity-90 {{ '' if leave_today else 'hidden' }}" data-count="leave" data-base="{{ leave_today }}" data-hide-at-zero="#on-leave"
+                         data-words="{{ _('On leave: %(n)s') % {'n': '%n'} }}">{% if leave_today %}{{ _('On leave: %(n)s') % {'n': leave_today} }}{% endif %}</div>
                 </div>
                 <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
                     <i class="fa-solid fa-user-slash text-xl"></i>
@@ -255,7 +259,7 @@
     <!-- Today's Attendance — fixed-grid ledger: columns always align, fits the
          phone width exactly (no horizontal scrolling), one compact type scale. -->
     {% if recent_attendance %}
-    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
+    <section data-only-today class="bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
         <div class="flex items-center justify-between px-4 pt-4 pb-2">
             <h2 class="text-base font-semibold text-gray-800">{{ _('Today\'s Attendance') }}</h2>
             <a href="{{ url_for('attendance') }}" class="tap-target inline-flex items-center text-accent hover:text-primary text-xs font-semibold uppercase tracking-wide">{{ _('View All') }}</a>

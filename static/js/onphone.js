@@ -86,7 +86,10 @@
             if (meta) meta.textContent = meta.textContent.split(' · ')[0].trim() + ' · ' + blank;
         });
         document.querySelectorAll('[data-role="team-status"]').forEach(function (el) { el.textContent = blank; });
-        document.querySelectorAll('.ep-stat b, .scan-stat-num').forEach(function (b) { b.textContent = '0'; });
+        if (window.dayIsNew) window.dayIsNew(now);
+        document.querySelectorAll('[data-only-today]').forEach(function (el) { el.style.display = 'none'; });
+        var header = document.getElementById('current-date');
+        if (header) header.textContent = dateWords(serverNow(), true);
         document.querySelectorAll('.ep-group').forEach(function (el) { el.style.display = 'none'; });
         var day = document.querySelector('.att-day span');
         if (day && day.firstChild) day.firstChild.textContent = dateWords(serverNow(), true) + ' ';
@@ -165,9 +168,12 @@
         if (busy() || app.navigating) return;
         var want = fresher;
         fresher = null;
-        var kept = await caches.match(want.url, { ignoreVary: true });
-        if (!kept) return;
-        var html = await kept.text();
+        var html = want.html;
+        if (!html) {
+            var kept = await caches.match(want.url, { ignoreVary: true });
+            if (!kept) return;
+            html = await kept.text();
+        }
         if (want.url !== location.href.split('#')[0] || busy() || app.navigating) return;
         app.saveScroll();
         document.dispatchEvent(new Event('page:before-swap'));
@@ -177,13 +183,24 @@
         if (screen) screen.classList.remove('screen-pop', 'screen-push');
     }
 
+    /* The screen as the server has it now, after something has reached it. */
+    window.refreshScreen = async function () {
+        var url = location.href.split('#')[0];
+        try {
+            var res = await window.fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+            if (!res.ok || res.redirected) return;
+            fresher = { url: url, html: await res.text(), until: Date.now() + 5 * 60 * 1000 };
+            showFresher();
+        } catch (e) { /* the next opening will have it */ }
+    };
+    setInterval(showFresher, 3000);
+
     if (navigator.serviceWorker) {
         navigator.serviceWorker.addEventListener('message', function (event) {
             if (!event.data || event.data.type !== 'page-fresh') return;
             fresher = { url: event.data.url, until: Date.now() + 5 * 60 * 1000 };
             showFresher();
         });
-        setInterval(showFresher, 3000);
     }
 
     /* ── "keep": the last answer about a worker, or a day ─────────────────

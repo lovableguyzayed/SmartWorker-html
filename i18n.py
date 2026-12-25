@@ -237,6 +237,9 @@ TRANSLATIONS = {
         'That worker number is not in the list.': 'यह नंबर सूची में नहीं है।',
         'The server did not answer in time.': 'सर्वर ने समय पर जवाब नहीं दिया।',
         'Not saved. The server answered %s.': 'सेव नहीं हुआ। सर्वर का जवाब: %s',
+        'On the server now': 'सर्वर पर पहुँच गया',
+        '{n} entries are still on this phone. They are not in these figures.':
+            'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
         'as of {t}': '{t} तक की जानकारी',
         'No internet. This was not saved. Do it again when the internet is back.':
             'इंटरनेट नहीं है। यह सेव नहीं हुआ। इंटरनेट आने पर फिर से करें।',

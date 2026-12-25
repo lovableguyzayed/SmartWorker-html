@@ -1829,6 +1829,7 @@ def dashboard():
     total_workers = Worker.query.filter_by(status='active').count()
     by_status = day_by_status(today)
     present_today = present_today_count(today, by_status)
+    here = [w.id for w in _visible_active_workers(today)]
     
     # Today's attendance, most recent check-in first (absent/no-time rows last)
     recent_attendance = db.session.query(AttendanceRecord, Worker).join(
@@ -1851,6 +1852,8 @@ def dashboard():
                          leave_today=by_status.get('leave', 0),
                          to_mark=still_to_mark(today),
                          backup_due=backup_due(),
+                         day_marks=_day_marks(AttendanceRecord.query.filter_by(
+                             date=today).all(), here),
                          attendance_percentage=round((present_today/total_workers*100) if total_workers > 0 else 0, 1),
                          recent_attendance=recent_attendance,
                          upcoming_closures=upcoming_closures,
@@ -3773,6 +3776,7 @@ def attendance():
             ClosureDay.date >= month_start, ClosureDay.date <= month_end).all()
     }
 
+    day_marks = {}
     return render_template('attendance.html',
                          attendance_data=attendance_data,
                          page=page,
@@ -3784,7 +3788,8 @@ def attendance():
                          open_count=open_count,
                          selected_date=selected_date,
                          today=today_ist(),
-                         stats=_scan_stats(selected_date),
+                         stats=_scan_stats(selected_date, day_marks),
+                         day_marks=day_marks,
                          calendar_data=calendar_data,
                          closure_days=closure_days,
                          month_start=month_start,
@@ -5672,6 +5677,7 @@ def supervisor_team():
     return render_template(
         'supervisor_team.html',
         team=team, on_date=on_date, today=today, existing=existing,
+        day_marks=_day_marks(existing.values(), [w.id for w in team]),
         can_record_transactions=current_user.can_record_transactions,
         txn_types=TRANSACTION_TYPE_LABELS,
         payment_modes=PAYMENT_MODE_LABELS,
@@ -7403,7 +7409,17 @@ def attendance_row_meta(worker, record):
     return ' · '.join(parts)
 
 
-def _scan_stats(on_date):
+def _day_marks(records, worker_ids):
+    """{worker: 'present+'} for the phone: his status, and + while his shift
+    is open. '' for somebody nobody has marked. See waiting.js."""
+    marks = dict.fromkeys(worker_ids, '')
+    for record in records:
+        if record.worker_id in marks:
+            marks[record.worker_id] = record.status + ('+' if _shift_is_open(record) else '')
+    return marks
+
+
+def _scan_stats(on_date, marks=None):
     """Live counters for the scanner header, over the workers this user may see.
 
     'open' is the count of shifts checked in but not yet checked out. Workers
@@ -7420,6 +7436,8 @@ def _scan_stats(on_date):
             AttendanceRecord.worker_id.in_(worker_ids),
         ).all()
 
+    if marks is not None:
+        marks.update(_day_marks(records, worker_ids))
     counts = {}
     open_shifts = 0
     for record in records:
@@ -7440,11 +7458,12 @@ def _scan_stats(on_date):
 @login_required
 def scan():
     today = today_ist()
+    marks = {}
     # The payment picker's options. Grouped the way the transactions screen
     # groups them, because "Advance" taking money off a wage and "Bonus"
     # adding to it are opposite acts that read alike in a flat list.
     return render_template(
-        'scan.html', today=today, stats=_scan_stats(today),
+        'scan.html', today=today, stats=_scan_stats(today, marks), day_marks=marks,
         deduction_types=TRANSACTION_DEDUCTION_TYPES,
         earning_types=TRANSACTION_EARNING_TYPES,
         settlement_types=TRANSACTION_SETTLEMENT_TYPES,
@@ -8837,6 +8856,14 @@ def _inject_language():
         'current_lang': lang,
         # When this copy was drawn. The phone keeps it and shows it later.
         'drawn_ms': int(time.time() * 1000),
+        # What each kind of payment does, and its name, for one the server has
+        # not seen yet (waiting.js).
+        'money_kinds': {
+            t: ('earning' if t in TRANSACTION_EARNING_TYPES
+                else 'settlement' if t in TRANSACTION_SETTLEMENT_TYPES else 'deduction',
+                i18n.translate(label, lang))
+            for t, label in TRANSACTION_TYPE_LABELS.items()
+        } if current_user.is_authenticated else {},
         'languages': i18n.LANGUAGES,
         'weekdays_short': i18n.weekday_names(lang, short=True),
         'otp_signin': sms_enabled(),

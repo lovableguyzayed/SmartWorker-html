@@ -375,6 +375,8 @@ async function drainQueue() {
 
   if (otherTabs && (synced || refused.length)) otherTabs.postMessage('changed');
 
+  if (synced) window.askAgain();
+
   if (synced > 0) {
     showSyncToast(syncText('arrived', 'Uploaded: {n}').replace('{n}', synced), 'success');
   }
@@ -557,22 +559,11 @@ async function keepUnsentForm(href, body, form) {
   }
 }
 
-/* On the attendance list, a man whose mark is still on the phone says so. */
+/* What is waiting, on every screen it belongs to (waiting.js). */
 async function paintWaiting() {
-  if (!document.querySelector('.ep-row, [data-gone]')) return;
   let here;
   try { here = await entriesHere(); } catch (_) { return; }
-  here.refused.concat(here.waiting).forEach((item) => {
-    const said = new URLSearchParams(item.body);
-    if (!MARKS.includes(item.url) || said.get('date') !== window.EP_DATE) return;
-    const meta = document.querySelector(
-      `.ep-row[data-worker="${Number(said.get('worker_id'))}"] [data-role="meta"]`);
-    if (meta) {
-      meta.textContent = item.refused
-        ? syncText('refusedRow', 'Not saved. Press the bar at the top.')
-        : syncText('waitingRow', 'On this phone, waiting to upload');
-    }
-  });
+  window.paintEffects(here);
   paintGoneHome(here.waiting);
 }
 
@@ -678,19 +669,19 @@ async function removeEntry(id) {
   if (!confirm(syncText('sureRemove', 'Remove this entry from the phone? It will not be saved.'))) return;
   await deleteQueuedItem(id);
   await updateOfflineUI();
+  await paintWaiting();
   await showEntries();
 }
 
 /* And when it has arrived, the list shows what the server made of it. */
 async function showArrived(item, data) {
+  window.hasArrived(item, data);
   if (!MARKS.includes(item.url) || !document.querySelector('.ep-row')) return;
   if (new URLSearchParams(item.body).get('date') !== window.EP_DATE) return;
   if (data.row || data.rows) {
     window.epApplyStats(data.stats);
     window.epApplyRows(data.rows || [data.row]);
     window.dvFollow(data);
-  } else if (window.NativeShell && !document.querySelector('input:focus')) {
-    window.NativeShell.visit(window.location.href, { push: false });
   }
 }
 

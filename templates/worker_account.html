@@ -26,7 +26,8 @@
 
     <div class="mt-4 bg-white/15 border border-white/25 rounded-2xl p-4">
         <div class="text-xs uppercase tracking-wide opacity-80">{{ _('Still owed') }}</div>
-        <div class="text-3xl font-bold mt-1">{{ statement.outstanding|money }}</div>
+        <div data-owed="{{ worker.id }}" data-base="{{ statement.outstanding }}" class="text-3xl font-bold mt-1">{{ statement.outstanding|money }}</div>
+        <div class="hidden text-sm font-medium mt-1" data-owed-note="{{ worker.id }}"></div>
         <div class="text-xs opacity-90 mt-2">
             {% if statement.opening %}{{ _('Old balance') }} {{ statement.opening|money }} · {% endif %}
             {{ _('Earned') }} {{ statement.earned|money }}
