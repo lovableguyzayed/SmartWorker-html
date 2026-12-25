@@ -422,6 +422,19 @@
             </a>
         </div>
 
+        <a href="{{ url_for('settings_absence') }}" class="tap-target w-full flex items-center justify-between gap-3 bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+            <span class="min-w-0">
+                <span class="block text-base font-semibold text-gray-800">{{ _('Pay for absent days') }}</span>
+                <span class="block text-sm text-gray-600">
+                    {%- if absence_rule == 'cut' %}{{ _('Cut after %(n)s free days a month') % {'n': absence_free} }}
+                    {%- elif absence_rule == 'full' %}{{ _('No, pay the full salary') }}
+                    {%- elif salary_policy.absence_deduction_enabled %}{{ _('Cut by the rules below') }}
+                    {%- else %}{{ _('Not chosen yet. Full salary is paid.') }}{% endif -%}
+                </span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-gray-500"></i>
+        </a>
+
         <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ _('Salary Calculation Policy') }}</h2>
             <p class="text-xs text-gray-500 mb-1">
@@ -504,6 +517,15 @@
                     <p class="text-xs text-gray-500 mt-1">{{ _('A day with no attendance entry at all — neither present nor absent. Days still to come, days before joining and days the plant was shut are never counted.') }}</p>
                 </div>
 
+                {% if absence_rule %}
+                {# Answered on the screen above. What was here still holds for
+                   the months before that answer, so it is sent back as it is. #}
+                {% for name in ['paid_leave_enabled', 'leave_carry_forward', 'absence_deduction_enabled'] if salary_policy[name] %}
+                <input type="hidden" name="{{ name }}" value="on">
+                {% endfor %}
+                <input type="hidden" name="monthly_leave_allowance" value="{{ salary_policy.monthly_leave_allowance }}">
+                <input type="hidden" name="deduction_rate" value="{{ salary_policy.deduction_rate if salary_policy.deduction_rate is not none else '' }}">
+                {% else %}
                 <div class="border-t border-gray-100 pt-4 space-y-3">
                     <label class="flex items-center justify-between">
                         <span class="text-sm font-medium text-gray-700">{{ _('Paid monthly leave') }}</span>
@@ -534,6 +556,7 @@
                         <p class="text-xs text-gray-500 mt-1">{{ _('Blank = deduct at the rounded daily salary.') }}</p>
                     </div>
                 </div>
+                {% endif %}
 
                 <button type="submit" class="w-full bg-accent text-white py-3 rounded-2xl font-semibold">
                     <i class="fa-solid fa-floppy-disk mr-2"></i>{{ _('Save Salary Policy') }}

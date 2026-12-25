@@ -164,6 +164,16 @@ class CompanySetting(db.Model):
     #: 'month', which is what the app did before the choice existed.
     dues_allocation = db.Column(db.String(20), default='month')
 
+    #: What a monthly worker's absence costs: 'cut' a day's salary, or 'full'
+    #: salary all the same. Empty until the owner has been asked: nobody's
+    #: figures move because the app guessed (routes.settings_absence).
+    absence_rule = db.Column(db.String(8), nullable=True)
+    #: The first day of the first month the answer is for. Months before it
+    #: are worked out as they were.
+    absence_from = db.Column(db.Date, nullable=True)
+    #: Days a month that cost nothing, under 'cut'. They do not add up.
+    absence_free_days = db.Column(db.Integer, nullable=True)
+
     updated_at = db.Column(db.DateTime, default=now_ist, onupdate=now_ist)
 
 class Site(db.Model):

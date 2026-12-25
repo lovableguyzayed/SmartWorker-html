@@ -471,6 +471,10 @@ SCHEMA_PATCHES = {
     ],
     'company_settings': [
         ('dues_allocation', "VARCHAR(20) DEFAULT 'month'"),
+        # Empty: the owner has not been asked, and everything is as it was.
+        ('absence_rule', "VARCHAR(8)"),
+        ('absence_from', "DATE"),
+        ('absence_free_days', "INTEGER"),
     ],
 }
 

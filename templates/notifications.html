@@ -43,6 +43,14 @@
            class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Open Profile') }}</a>
     </section>
     {% endif %}
+    {% if absence_not_asked %}
+    <section data-absence-question class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('If a monthly worker does not come, is that day cut?') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Until you say, they get the full salary even when absent.') }}</p>
+        <a href="{{ url_for('settings_absence') }}"
+           class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Choose') }}</a>
+    </section>
+    {% endif %}
     {% if notifications %}
     {# A hundred rows carrying the same sentence with a different name in it
        was the whole screen. They are grouped by day now, and a run written by
@@ -105,7 +113,7 @@
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}
-    {% elif not (backup_due or needs_recovery_code) %}
+    {% elif not (backup_due or needs_recovery_code or absence_not_asked) %}
     <div class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-bell-slash text-3xl text-gray-500"></i>

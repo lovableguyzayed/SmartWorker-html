@@ -258,7 +258,7 @@ with app.app_context():
             try:
                 for mode, must_be_whole in (('nearest', True), ('none', False)):
                     policy = dict(salary.DEFAULT_POLICY, rounding=mode, **extra)
-                    routes.resolve_salary_policy = lambda w, _p=policy: _p
+                    routes.resolve_salary_policy = lambda w, on=None, _p=policy: _p
                     try:
                         s = routes.calculate_pay_summary(
                             worker, structure_records(worker, shape),

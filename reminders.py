@@ -366,6 +366,8 @@ def stuck_work(p):
     if no_end:
         found.append((p.say('Last day not written: %(who)s', who=p.names([w.full_name for w in no_end], 2)),
                       '/worker/%d' % no_end[0].id))
+    if R.absence_not_asked():
+        found.append((p.say('Is a monthly worker\'s absent day cut or paid?'), '/settings/absence'))
     no_rate = [w for w in people if w.status == 'active' and not w.has_pay_rate]
     if no_rate:
         found.append((p.say('No pay rate: %(who)s', who=p.names([w.full_name for w in no_rate], 2)),
@@ -593,6 +595,7 @@ DECIDED = {
     'attendance_records.status': 'day_account', 'attendance_records.created_at': _SET,
     'closure_days': 'holidays', 'closure_days.date': 'holidays', 'closure_days.created_at': _SET,
     'company_settings': 'no: the name and address of the business', 'company_settings.updated_at': _SET,
+    'company_settings.absence_from': 'stuck_work',
     'departments': 'no: a list of names', 'departments.status': 'no: put away by hand',
     'departments.created_at': _SET,
     'leave_adjustments': 'no: a correction already made', 'leave_adjustments.effective_date':

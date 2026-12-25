@@ -176,6 +176,13 @@ def normalise_policy(raw) -> dict:
 
     for flag in ('paid_leave_enabled', 'leave_carry_forward', 'absence_deduction_enabled'):
         policy[flag] = bool(policy[flag])
+    # Neither is a setting, so neither is in POLICY_FIELDS. They travel with
+    # the policy into the copy that is kept with a month once it is paid.
+    # How a part month is priced under 28 working days: a share of the salary,
+    # or as it was until 25 December 2026, each calendar day at the full rate.
+    policy['part_month'] = 'rate' if get('part_month', None) == 'rate' else 'share'
+    # The free days are the owner's answer and not the worker's own quota.
+    policy['house_absence'] = bool(get('house_absence', None))
     return policy
 
 
@@ -437,7 +444,11 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         else:
             why, seen = 'Joined %s, so %d of %d day(s) are eligible: ', join_date
         why %= (seen.strftime('%d %b %Y'), eligible_days, total_calendar_days)
-        if basis < WORKING_DAYS_BASIS:
+        if policy['part_month'] == 'rate':
+            gross = calc_rate * Decimal(eligible_days)
+            explanation.append(why + '%d x %s = %s.' % (
+                eligible_days, _rupees(calc_rate), _rupees(gross)))
+        elif basis < WORKING_DAYS_BASIS:
             # 26 is the days a man works in a month. The days counted here are
             # calendar days, his weekly off among them, and paying each at a
             # 26th gave ₹17,310 of a ₹15,000 salary to one who came on the
@@ -642,6 +653,23 @@ def resolve_policy(worker, company_policy=None, worker_policy=None) -> dict:
     return normalise_policy(merged)
 
 
+def with_house_rule(policy: dict, rule, free_days) -> dict:
+    """The policy, with the owner's answer about absence laid over it.
+
+    'cut' charges a day's own salary for each day absent after the free ones.
+    Free days do not carry over: an absence is not entered in the leave
+    ledger, so a carried balance would cover the same month's absences for
+    ever and nothing would be cut.
+    """
+    if rule == 'full':
+        return dict(policy, absence_deduction_enabled=False)
+    if rule == 'cut':
+        return dict(policy, absence_deduction_enabled=True, paid_leave_enabled=True,
+                    monthly_leave_allowance=float(free_days or 0),
+                    leave_carry_forward=False, deduction_rate=None, house_absence=True)
+    return policy
+
+
 def policy_differences(before: dict, after: dict):
     """(field, old, new) for each rule that changed — the audit log's input."""
     before = normalise_policy(before)
@@ -661,6 +689,7 @@ LABELS = {
                      'attendance': 'Actual attendance since joining'},
     'calculation_method': {'salary_minus_deductions': 'Monthly salary minus deductions',
                            'rate_times_payable_days': 'Daily rate x payable days'},
+    'absence_rule': {'cut': 'Yes, cut the day', 'full': 'No, pay the full salary'},
     'unmarked_days': {'paid': 'Paid, like a normal working day',
                       'absent': 'Counted as absent'},
 }
@@ -671,6 +700,9 @@ LABELS = {
 #: "absence deduction False -> True" — which is the database talking, not
 #: the application.
 FIELD_LABELS = {
+    'absence_rule': 'Pay for absent days',
+    'absence_from': 'From when',
+    'absence_free_days': 'Free days off in a month',
     'salary_basis': 'Salary basis',
     'basis_days': 'Days in a month',
     'rounding': 'Rounding',

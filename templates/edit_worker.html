@@ -394,8 +394,13 @@
                             <i class="fa-solid fa-calendar-days text-green-700 mr-2"></i>
                             {{ _('Leave Policy') }}
                         </h3>
+                        <p class="text-sm text-gray-700 mb-3" data-absence-line>
+                            {%- if absence[0] == 'cut' %}{{ _('Absent days: %(n)s free in a month, then the day is cut.') % {'n': absence[2] or 0} }}
+                            {%- elif absence[0] == 'full' %}{{ _('Absent days: the full salary is paid.') }}
+                            {%- else %}{{ _('Absent days are not cut until you choose it on the Payroll screen.') }}{% endif -%}
+                        </p>
                         
-                        <div class="space-y-4">
+                        <div class="space-y-4{{ ' hidden' if absence[0] == 'cut' }}">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Allowed Leaves per Month') }}</label>
                                 <input type="number" name="allowed_leaves" value="{{ (worker.allowed_leaves_per_month if worker else '2') or '' }}" min="0" max="31"

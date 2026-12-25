@@ -131,7 +131,7 @@ def balance_and_payslip(carry_forward):
             # calculate_leave_balance reads the policy itself, so it is
             # pointed at the same setting rather than asked to guess.
             real = routes.resolve_salary_policy
-            routes.resolve_salary_policy = lambda _w: policy
+            routes.resolve_salary_policy = lambda _w, on=None: policy
             try:
                 lb = routes.calculate_leave_balance(worker, START, END)
             finally:

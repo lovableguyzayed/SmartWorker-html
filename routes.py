@@ -659,7 +659,10 @@ def calculate_leave_balance(worker, period_start, period_end):
     the accumulated balance; only leaves beyond quota + accumulated balance are
     chargeable against salary. Manual HR adjustments (LeaveAdjustment) are
     credited/debited on top."""
+    policy = resolve_salary_policy(worker, period_start)
     quota = int(worker.allowed_leaves_per_month or 0)
+    if policy.get('house_absence'):
+        quota = int(policy['monthly_leave_allowance'])
     join_date = worker.join_date or period_start
     # Whether the accrued days can actually be SPENT is a salary-policy
     # question, and the answer is no by default: leave_carry_forward is off
@@ -676,7 +679,7 @@ def calculate_leave_balance(worker, period_start, period_end):
     #
     # 18 days apart, ₹15,930 at his own rate, on one payslip that printed
     # "Carried 18" beside a deduction for 19.
-    carry_forward = bool(resolve_salary_policy(worker)['leave_carry_forward'])
+    carry_forward = bool(policy['leave_carry_forward'])
 
     months_total = _months_in_range(join_date, period_end)
     months_before = max(months_total - 1, 0)
@@ -1831,7 +1834,8 @@ def bell_notices():
     """What the owner should do some day, kept behind the bell and off Home."""
     return {'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
-                                    and not current_user.recovery_hash)}
+                                    and not current_user.recovery_hash),
+            'absence_not_asked': absence_not_asked()}
 
 
 def waiting_behind_the_bell():
@@ -2371,7 +2375,7 @@ def worker_profile(worker_id):
             AttendanceRecord.worker_id == worker.id,
             AttendanceRecord.date >= _ps, AttendanceRecord.date <= _pe).all()
         _bal = calculate_leave_balance(worker, _ps, _pe)
-        salary_preview = salary.compute(worker, effective_policy, _recs, _ps, _pe,
+        salary_preview = salary.compute(worker, resolve_salary_policy(worker, _ps), _recs, _ps, _pe,
                                         carried_leave_balance=_bal['balance_before'])
 
     # What a permanent delete would actually destroy. "This will erase all
@@ -2575,12 +2579,73 @@ def count_unmarked_days(worker, records, period_start, period_end):
     return unmarked
 
 
-def resolve_salary_policy(worker):
+def _absence_answer():
+    """(rule, first day, free days): what the owner said an absence costs.
+
+    Once per request. The screen that asks puts an answer that is not saved
+    yet in its place, to show what it would do."""
+    if not hasattr(g, '_absence_answer'):
+        row = CompanySetting.query.first()
+        g._absence_answer = ((row.absence_rule, row.absence_from, row.absence_free_days)
+                             if row and row.absence_rule in ('cut', 'full') else (None, None, None))
+    return g._absence_answer
+
+
+def _rules_when_paid(worker, on, now):
+    """The rules a month was settled by, or None if nothing was paid for it.
+
+    The account works every month out afresh, so that a day marked late is not
+    lost. It did so by today's rules, and a rule changed later turned a month
+    paid in full into money owed one way or the other.
+
+    `now`: the policy without the owner's answer about absence, for a month
+    settled before a copy of the rules was kept with it."""
+    if on is None:
+        return None
+    if not hasattr(g, '_settled_months'):
+        g._settled_months = {
+            (r.worker_id, r.year, r.month): (r.id, r.policy_json)
+            for r in db.session.query(PayrollRecord.id, PayrollRecord.worker_id, PayrollRecord.year,
+                                      PayrollRecord.month, PayrollRecord.policy_json).filter(
+                PayrollRecord.account_id == worker.account_id,
+                db.or_(PayrollRecord.paid_amount > 0,
+                       db.and_(PayrollRecord.paid_amount.is_(None), PayrollRecord.status == 'paid')))}
+    hit = g._settled_months.get((worker.id, on.year, on.month))
+    if hit is None:
+        return None
+    try:
+        kept = json.loads(hit[1] or 'null')
+    except ValueError:
+        kept = None
+    rules = salary.normalise_policy(kept or now)
+    if not kept or 'part_month' not in kept:
+        # From before the share of the month was thought of, unless the
+        # sentence kept with it says "x 16 / 31".
+        said = db.session.query(PayrollRecord.breakdown_json).filter_by(id=hit[0]).scalar()
+        rules['part_month'] = 'share' if re.search(r' x \d+ / \d+ = ', said or '') else 'rate'
+    return rules
+
+
+def absence_not_asked():
+    """Monthly workers, and nobody has said whether an absence costs them."""
+    if _absence_answer()[0]:
+        return False
+    company = SalaryPolicy.query.filter_by(worker_id=None).first()
+    if company and company.absence_deduction_enabled:
+        return False
+    return Worker.query.filter_by(pay_type='monthly', status='active').first() is not None
+
+
+def resolve_salary_policy(worker, on=None):
     """The salary policy in force for one worker, cached per request.
 
     Company default plus any per-worker override. Payroll asks for this once
     per worker, and the company row is the same for all of them, so both
     lookups are cached for the life of the request.
+
+    `on`: a day of the month it is for; today if not said. The owner's
+    answer about absence has a month it starts from, and a month already paid
+    keeps the rules it was paid by.
     """
     if not has_app_context():
         return salary.normalise_policy(None)
@@ -2611,7 +2676,14 @@ def resolve_salary_policy(worker):
         base = salary.seed_from_worker(worker)
     else:
         base = company
-    return salary.resolve_policy(worker, base, override)
+    policy = salary.resolve_policy(worker, base, override)
+    paid_by = _rules_when_paid(worker, on, policy)
+    if paid_by:
+        return paid_by
+    rule, first, free = _absence_answer()
+    if override is None and rule and (not first or (on or today_ist()) >= first):
+        policy = salary.with_house_rule(policy, rule, free)
+    return policy
 
 
 def contracted_monthly_wage(worker, period_start, period_end):
@@ -2630,7 +2702,7 @@ def contracted_monthly_wage(worker, period_start, period_end):
     pay_type = getattr(worker, 'pay_type', None)
     if pay_type == 'monthly':
         return float(worker.monthly_salary or 0) or None
-    policy = resolve_salary_policy(worker)
+    policy = resolve_salary_policy(worker, period_start)
     basis = salary.basis_days_for(policy, period_start, period_end)
     if pay_type == 'daily':
         rate = float(worker.daily_rate or 0)
@@ -2807,7 +2879,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         # default policy (absence deduction off) it pays the full monthly
         # salary, which is what this branch did before, so no existing
         # worker's pay changes until an employer turns a rule on.
-        policy = resolve_salary_policy(worker)
+        policy = resolve_salary_policy(worker, period_start)
         carried = leave_balance['balance_before'] if leave_balance else 0.0
         # Absent on a day the office shut at half day is not an absence to
         # charge for: those rows are left out of the salary calculation.
@@ -3381,7 +3453,7 @@ def add_worker():
     
     # Counting from the first of this month suits a business that pays by the
     # month. Whoever wants another day, or the joining date, changes it.
-    return render_template('edit_worker.html', worker=None,
+    return render_template('edit_worker.html', worker=None, absence=_absence_answer(),
                            departments=department_choices(),
                            first_of_month=today_ist().replace(day=1))
 
@@ -3627,7 +3699,7 @@ def edit_worker(worker_id):
 
         return redirect(url_for('worker_profile', worker_id=worker_id))
 
-    return render_template('edit_worker.html', worker=worker,
+    return render_template('edit_worker.html', worker=worker, absence=_absence_answer(),
                            departments=department_choices(worker))
 
 @app.route('/attendance')
@@ -4534,7 +4606,7 @@ def _said_of_half_day(worker, record):
         pay = calculate_daily_wage_for_record(worker, record)[0]
         return f'{name}: half day written, {money.money(pay)}.', 'success'
     if worker.pay_type == 'monthly':
-        if resolve_salary_policy(worker)['absence_deduction_enabled']:
+        if resolve_salary_policy(worker, record.date)['absence_deduction_enabled']:
             return f'{name}: half day written. It counts as half a day absent.', 'success'
         return (f'{name}: half day written, but no pay is cut. The cut for absence is '
                 f'switched off in Settings.', 'warning')
@@ -5198,7 +5270,7 @@ def payroll():
     months = [(i, i18n.month_name(i, _current_lang())) for i in range(1, 13)]
 
     return render_template(
-        'payroll.html',
+        'payroll.html', absence_not_asked=absence_not_asked(),
         rows=page_rows,
         totals=totals,
         month=month,
@@ -6447,6 +6519,7 @@ def settings():
                            salary_policy=salary_policy,
                            salary_policy_saved=policy_row is not None,
                            salary_overrides=overridden,
+                           absence_rule=_absence_answer()[0], absence_free=_absence_answer()[2] or 0,
                            monthly_worker_count=monthly_worker_count,
                            salary_labels=salary.LABELS,
                            statutory_deductions=statutory_deductions,
@@ -8666,7 +8739,7 @@ def worker_report(worker_id):
             AttendanceRecord.date >= _ps, AttendanceRecord.date <= _pe).all()
         _bal = calculate_leave_balance(worker, _ps, _pe)
         salary_breakdown = salary.compute(
-            worker, resolve_salary_policy(worker), _recs, _ps, _pe,
+            worker, resolve_salary_policy(worker, _ps), _recs, _ps, _pe,
             carried_leave_balance=_bal['balance_before'])
         salary_policy_rows = salary.describe(salary_breakdown['policy'])
 
@@ -8757,6 +8830,68 @@ def settings_salary_policy():
     return redirect(url_for('settings') + '#section-salary')
 
 
+def _absence_effect(answer):
+    """[(worker, owed now, owed under this answer)] for whoever it changes."""
+    today = today_ist()
+    people = (Worker.query.filter(Worker.pay_type == 'monthly', Worker.status.in_(('active', 'inactive')))
+              .order_by(Worker.full_name, Worker.id).limit(DUES_WORKER_CAP).all())
+    _prefetch_dues_months(people, today)
+    now = [worker_ledger(w)['outstanding'] for w in people]
+    saved, g._absence_answer = _absence_answer(), answer
+    then = [worker_ledger(w)['outstanding'] for w in people]
+    g._absence_answer = saved
+    return [row for row in zip(people, now, then) if abs(row[1] - row[2]) > 0.005]
+
+
+@app.route('/settings/absence', methods=['GET', 'POST'])
+@admin_required
+def settings_absence():
+    """Does a day away cost a monthly worker anything? Only the owner knows.
+
+    Shows whose balance would change, from what to what, before it is saved.
+    """
+    this_month = today_ist().replace(day=1)
+    next_month = (this_month + timedelta(days=32)).replace(day=1)
+    rule, first, free = _absence_answer()
+    changes = None
+    if request.method == 'POST':
+        rule = request.form.get('rule')
+        if rule not in ('cut', 'full'):
+            flash('Choose one: cut the day, or pay the full salary.', 'error')
+            return redirect(url_for('settings_absence'))
+        free = max(0, min(15, parse_int(request.form.get('free_days'), 0))) if rule == 'cut' else None
+        start = request.form.get('start')
+        first = {'next': next_month, 'all': None, 'kept': first}.get(start, this_month)
+        changes = _absence_effect((rule, first, free))
+        if request.form.get('sure') == '1' or not changes:
+            row = CompanySetting.query.first()
+            if not row:
+                row = CompanySetting()
+                db.session.add(row)
+            for field, new in (('absence_rule', rule), ('absence_from', first), ('absence_free_days', free)):
+                old = getattr(row, field)
+                if old != new:
+                    db.session.add(SalaryPolicyAudit(
+                        field=field, old_value='' if old is None else str(old),
+                        new_value='' if new is None else str(new), changed_by=current_user.id))
+                    setattr(row, field, new)
+            db.session.commit()
+            flash('Saved: a day absent is cut from the monthly salary.' if rule == 'cut'
+                  else 'Saved: monthly workers get the full salary even when absent.', 'success')
+            return redirect(url_for('payroll'))
+    else:
+        start = 'this' if not rule or first == this_month else 'next' if first == next_month else 'all' if not first else 'kept'
+    if free is None:
+        # What most of them already have on their own record.
+        quotas = [w.allowed_leaves_per_month or 0 for w in Worker.query.filter_by(pay_type='monthly', status='active')]
+        free = max(set(quotas), key=quotas.count) if quotas else 0
+    policy = salary.normalise_policy(SalaryPolicy.query.filter_by(worker_id=None).first())
+    return render_template('absence.html', rule=rule,
+                           basis=policy['basis_days'] if policy['salary_basis'] == 'fixed' else None, first=first, start=start, free=free, changes=changes,
+                           this_month=this_month, next_month=next_month,
+                           own_rule=SalaryPolicy.query.filter(SalaryPolicy.worker_id.isnot(None)).count())
+
+
 @app.route('/worker/<int:worker_id>/salary-policy', methods=['POST'])
 @admin_required
 def worker_salary_policy(worker_id):
@@ -8803,7 +8938,7 @@ def api_salary_preview(worker_id):
     if request.args.get('salary_basis'):
         policy = _salary_policy_from_form(request.args)
     else:
-        policy = resolve_salary_policy(worker)
+        policy = resolve_salary_policy(worker, start)
 
     records = AttendanceRecord.query.filter(
         AttendanceRecord.worker_id == worker.id,
