@@ -1,9 +1,9 @@
 PASS signed in
 PASS Home asks, with a card
 PASS and the phone has not been asked anything yet
-FAIL then Android asks, and it is allowed
-FAIL an alarm is set
-FAIL "show one now" shows one
+PASS then Android asks, and it is allowed
+PASS an alarm is set
+PASS "show one now" shows one
 PASS the app is closed
 FAIL attendance came by itself
 FAIL the backup too
@@ -11,11 +11,11 @@ FAIL and the project
 FAIL the closed day
 FAIL in Hindi
 FAIL at six the phone wakes the app by itself
-PASS Android has not bundled them
+FAIL several are up, and Android has not bundled them
 PASS nothing pressed or past comes back
 FAIL the alarm is set again without the app being opened
 FAIL and the next morning it reminds
-PASS no name and no sum on it
+FAIL messages are there, with no name and no sum on it
 PASS the app opens with no internet and says what waits
 FAIL with the app closed it says so
 FAIL and at once when the internet is back
@@ -31,3 +31,4 @@ FAIL and only his own
 PASS still only his own the next morning
 
 Shown while the app was closed:
+test:1798202253002 | याद दिलाने वाला संदेश ऐसा दिखेगा | इसे दबाएँ, यही स्क्रीन खुलेगी।
