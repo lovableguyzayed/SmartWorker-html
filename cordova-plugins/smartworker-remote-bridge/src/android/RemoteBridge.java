@@ -71,8 +71,7 @@ public class RemoteBridge extends CordovaPlugin {
 
     /** Two fingers make the page bigger. An Android WebView does not, unless
      *  it is told to; the +/- buttons it would draw for it stay off. */
-    @Override
-    protected void pluginInitialize() {
+    private void allowZoom() {
         cordova.getActivity().runOnUiThread(() -> {
             WebSettings page = ((WebView) webView.getView()).getSettings();
             page.setSupportZoom(true);
@@ -266,6 +265,7 @@ public class RemoteBridge extends CordovaPlugin {
     @Override
     protected void pluginInitialize() {
         opened = take(cordova.getActivity().getIntent());
+        allowZoom();
     }
 
     /** Pressed while the app was open or behind: go there at once. */
