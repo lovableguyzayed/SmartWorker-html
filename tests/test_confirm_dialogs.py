@@ -148,21 +148,15 @@ check('the confirmation dialogs are on these screens', confirms >= 8, True)
 labels = sum(len(ATTR.findall(html)) for html in pages.values())
 check('and plenty of labels and tooltips', labels > 30, True)
 
-print('\n--- the delete dialog names what it destroys ---')
+print('\n--- a worker with a past is not offered for deletion ---')
 profile = pages['/worker/%d' % WORKER_ID]
-dialog = ''
-for _attr, value in ATTR.findall(profile):
-    if str(counts['attendance']) in value and WORKER_NAME.split()[0] in value:
-        dialog = value
-        break
-check('the dialog was found', bool(dialog), True)
-check('it names the attendance days',
-      str(counts['attendance']) in dialog, True)
-check('and the payroll months', str(counts['payroll']) in dialog, True)
-check('and the money entries', str(counts['transactions']) in dialog, True)
-check('it still names the man', WORKER_NAME.split()[0] in dialog, True)
-check('and it offers the way that keeps the records',
-      'inactive' in dialog or 'बंद' in dialog, True)
+note = profile.split('id="cannot-delete"')[-1][:900]
+check('the screen says why instead', 'मिटाया नहीं जा सकता' in note, True)
+check('it names the attendance days, the months and the money entries',
+      [str(counts[k]) in note for k in ('attendance', 'payroll', 'transactions')],
+      [True] * 3)
+check('and there is no delete button',
+      '/worker/%d/delete' % WORKER_ID in profile, False)
 
 print('\n--- those counts are the real ones ---')
 with app.app_context():
@@ -185,8 +179,8 @@ with app.test_client() as client:
     with client.session_transaction() as sess:
         sess['lang'] = 'en'
     page = client.get('/worker/%d' % WORKER_ID).get_data(as_text=True)
-check('the delete dialog is in English for an English reader',
-      'Permanently delete' in page, True)
+check('it is in English for an English reader',
+      'This worker cannot be deleted' in page, True)
 check('and it carries the counts there too',
       str(counts['attendance']) in page, True)
 

@@ -263,7 +263,7 @@ TRANSLATIONS = {
         'Daily Wage': 'दिहाड़ी',
         'Monthly Salary': 'महीने की तनख़्वाह',
         'Active': 'चालू',
-        'Inactive': 'बंद',
+        'Inactive': 'काम पर नहीं',
         'Previous': 'पिछला',
         'Next': 'अगला',
 
@@ -373,7 +373,7 @@ TRANSLATIONS = {
         '%(month)s %(year)s.':
             '%(month)s %(year)s के लिए पेशगी, क़र्ज़, बोनस और कटौती दर्ज करें।',
 
-        'Reactivate Worker': 'मज़दूर को फिर सक्रिय करें',
+        'Reactivate Worker': 'मज़दूर काम पर वापस आया',
         'Mark as active again': 'फिर से सक्रिय कर दें',
         'End Assignment': 'तैनाती ख़त्म करें',
         'Mark Read': 'पढ़ा हुआ चिह्नित करें',
@@ -1345,9 +1345,9 @@ TRANSLATIONS = {
         # because he still turns up.
         'Has left · still owed': 'जा चुका · पैसा बाक़ी',
         'Deactivate':
-            'बंद करें',
+            'काम छोड़ दिया',
         'Deactivate Worker':
-            'मज़दूर को बंद करें',
+            'मज़दूर ने काम छोड़ दिया',
         'Half-Day on Closure Day':
             'बंदी के दिन आधा दिन',
         'Half-day rate remains active for this many minutes after half-shift time.':
@@ -1357,7 +1357,7 @@ TRANSLATIONS = {
         "Late minutes and overtime are recalculated automatically from the worker's shift settings.":
             'देर के मिनट और ओवरटाइम मज़दूर की शिफ़्ट सेटिंग से अपने आप दोबारा गिने जाते हैं।',
         'Mark as inactive — keeps all records':
-            'बंद के तौर पर दर्ज करें — सारे रिकॉर्ड रहेंगे',
+            'हाज़िरी की सूची से हटेगा, सारा रिकॉर्ड रहेगा',
         'No modifications yet. Promotions, salary changes and category changes are logged here permanently.':
             'अभी कोई बदलाव नहीं। पदोन्नति, तनख़्वाह और श्रेणी के बदलाव यहाँ हमेशा के लिए दर्ज होते हैं।',
         'These users log in with their mobile number. They can only mark attendance, scan QR codes and view workers on their assigned sites — nothing else.':
@@ -1370,7 +1370,7 @@ TRANSLATIONS = {
         'contract': 'ठेके पर',
         'temporary': 'अस्थायी',
         'active': 'चालू',
-        'inactive': 'बंद',
+        'inactive': 'काम पर नहीं',
         'daily': 'दिहाड़ी',
         'monthly': 'महीने की',
         'hourly': 'घंटे की',
@@ -1429,16 +1429,20 @@ TRANSLATIONS = {
             'यह लेनदेन हमेशा के लिए मिटाएँ?',
         'End the current assignment for %(name)s?':
             '%(name)s की मौजूदा तैनाती ख़त्म करें?',
-        # Names what goes, with the counts, and points at the way that
-        # keeps everything — which the screen already offers one button up.
-        'Permanently delete %(name)s? This erases %(att)s attendance '
-        'day(s), %(pay)s payroll month(s) and %(txn)s money entr(y/ies). '
-        'It cannot be undone. To keep the records, make him inactive '
-        'instead.':
-            '%(name)s को हमेशा के लिए मिटाएँ? इससे %(att)s दिन की हाज़िरी, '
-            '%(pay)s महीने की तनख़्वाह और %(txn)s पैसे की एंट्री मिट '
-            'जाएँगी। यह वापस नहीं आएगा। रिकॉर्ड रखने हैं तो उन्हें बंद '
-            'कर दें।',
+        'Permanently delete %(name)s? No attendance or money is on record yet. It cannot be undone.':
+            '%(name)s को हमेशा के लिए मिटाएँ? अभी कोई हाज़िरी या पैसा दर्ज नहीं है। यह वापस नहीं आएगा।',
+        'Added by mistake. Nothing is on record yet.':
+            'ग़लती से जुड़ा था। अभी कुछ दर्ज नहीं है।',
+        'This worker cannot be deleted': 'यह मज़दूर मिटाया नहीं जा सकता',
+        'On record: %(att)s days of attendance, %(pay)s months of wages, %(txn)s money entries.':
+            'दर्ज है: %(att)s दिन की हाज़िरी, %(pay)s महीने की तनख़्वाह, %(txn)s पैसे की एंट्री।',
+        'Working here: %(n)s': 'काम पर: %(n)s',
+        'Have left: %(n)s': 'काम छोड़ चुके: %(n)s',
+        'Nobody has left yet.': 'अभी किसी ने काम नहीं छोड़ा।',
+        'Deactivate %n worker(s)? They will stop appearing in attendance. Every record stays.':
+            '%n मज़दूरों ने काम छोड़ दिया? वे हाज़िरी में नहीं दिखेंगे। सारा रिकॉर्ड रहेगा।',
+        'Delete %n worker(s)? Only names added by mistake are deleted. Anyone with attendance or money on record stays.':
+            '%n मज़दूर मिटाएँ? सिर्फ़ ग़लती से जुड़े नाम मिटेंगे। जिनकी हाज़िरी या पैसा दर्ज है, वे रहेंगे।',
         # The rule those counts are about. A settled man's delete really
         # does destroy the register: measured, 92 days of muster roll and
         # three paid wage months, kept nowhere afterwards. Rule 26(5) of
@@ -2464,12 +2468,20 @@ _FLASH_PATTERNS_SOURCE = {
         # order, which in Hindi means the verb goes last. The specific
         # shapes come before the general ones — 'Deleted 3 workers and
         # their records.' must not be eaten by 'Deleted 3 workers.'
-        (r'^Deleted (\S+) (.+) and their records\.$',
-         r'\1 \2 और उनके सारे रिकॉर्ड मिटा दिए।'),
+        (r'^(\S+) (.+) not deleted: their attendance or money is on record\. '
+         r'If they have left, mark them inactive\.$',
+         r'\1 \2 नहीं मिटाए: उनकी हाज़िरी या पैसा दर्ज है। काम छोड़ा हो तो '
+         r'“काम छोड़ दिया” लगाएँ।'),
+        (r'^(.+?) cannot be deleted: (\d+) days of attendance, (\d+) months of '
+         r'wages and (\d+) money entries are on record\. If he has left, press '
+         r'"Deactivate Worker"\. Every record stays\.$',
+         r'\1 को मिटाया नहीं जा सकता: \2 दिन की हाज़िरी, \3 महीने की तनख़्वाह और '
+         r'\4 पैसे की एंट्री दर्ज हैं। काम छोड़ा हो तो “मज़दूर ने काम छोड़ दिया” '
+         r'दबाएँ। सारा रिकॉर्ड रहेगा।'),
         (r'^(\S+) (.+) kept: money is still on their account\. Settle it, '
          r'or mark them inactive to keep the records\.$',
          r'\1 \2 नहीं मिटाए: उनके खाते में अभी पैसा बाक़ी है। हिसाब चुका '
-         r'दें, या इनएक्टिव कर दें ताकि रिकॉर्ड बना रहे।'),
+         r'दें, या उन पर “काम छोड़ दिया” लगा दें ताकि रिकॉर्ड बना रहे।'),
         (r'^Deleted (\S+) closure (.+)\.$',
          r'छुट्टी के \1 \2 मिटा दिए।'),
         (r'^Locked attendance on (\S+) closure (.+)\.$',
@@ -2484,7 +2496,7 @@ _FLASH_PATTERNS_SOURCE = {
         # table cannot hold a different case per sentence shape.
         (r'^Deleted (\S+) (.+)\.$', r'\1 \2 मिटा दिए गए।'),
         (r'^Activated (\S+) (.+)\.$', r'\1 \2 चालू कर दिए।'),
-        (r'^Deactivated (\S+) (.+)\.$', r'\1 \2 इनएक्टिव कर दिए।'),
+        (r'^Deactivated (\S+) (.+)\.$', r'\1 \2 पर “काम छोड़ दिया” लगा दिया।'),
         (r'^Enabled (\S+) (.+)\.$', r'\1 \2 चालू कर दिए।'),
         (r'^Disabled (\S+) (.+)\.$', r'\1 \2 बंद कर दिए।'),
         (r'^Archived (\S+) (.+)\.$', r'\1 \2 पुराने में डाल दिए गए।'),
@@ -2508,14 +2520,14 @@ _FLASH_PATTERNS_SOURCE = {
          r'account or mark the worker inactive instead — inactive keeps '
          r'every record\.$',
          r'\1 को मिटाया नहीं जा सकता, क्योंकि \2 अभी देने बाक़ी हैं। हिसाब '
-         r'चुका दें, या मज़दूर को इनएक्टिव कर दें — इनएक्टिव करने पर सारा '
+         r'चुका दें, या मज़दूर पर “काम छोड़ दिया” लगा दें — ऐसा करने पर सारा '
          r'रिकॉर्ड बना रहता है।'),
         (r'^(.+?) cannot be deleted while (\S+) drawn in advance has not '
          r'been earned back\. Recover it or mark the worker inactive '
          r'instead — inactive keeps every record\.$',
          r'\1 को मिटाया नहीं जा सकता, क्योंकि पेशगी के \2 अभी कमाई से पूरे '
-         r'नहीं हुए हैं। वह वसूल कर लें, या मज़दूर को इनएक्टिव कर दें — '
-         r'इनएक्टिव करने पर सारा रिकॉर्ड बना रहता है।'),
+         r'नहीं हुए हैं। वह वसूल कर लें, या मज़दूर पर “काम छोड़ दिया” लगा दें — '
+         r'ऐसा करने पर सारा रिकॉर्ड बना रहता है।'),
         # Marking a day before somebody started. The joining date sits in
         # \2 as "07 January 2027"; the English month word inside it is
         # swapped afterwards by _localise_months, which is why the date can
@@ -2717,6 +2729,8 @@ _FLASH_PATTERNS_SOURCE = {
         # 'state' here is whatever the route chose (enabled, archived,
         # restored...), so this must not insist on a fixed word list.
         (r'^(.+?) (\S+) successfully\.$', r'\1 \2 कर दिया गया।'),
+        (r'^(.+?) has been deactivated\.$', r'\1: काम छोड़ दिया। सारा रिकॉर्ड रखा है।'),
+        (r'^(.+?) has been reactivated\.$', r'\1 फिर से काम पर।'),
         (r'^(.+?) has been permanently deleted\.$', r'\1 हमेशा के लिए हटा दिया गया।'),
         (r'^(.+?) marked as (.+?) — (.+?)\.$',
          r'\1 पर “\2” लगा दिया गया — \3।'),

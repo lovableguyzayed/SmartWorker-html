@@ -1861,8 +1861,11 @@ def dashboard():
 def workers():
     search = request.args.get('search', '')
     department = request.args.get('department', '')
+    # Those who have left. They were on no list at all: "keeps all records",
+    # and nowhere to open them from.
+    left = current_user.is_admin and request.args.get('left') == '1'
     
-    query = Worker.query.filter_by(status='active')
+    query = Worker.query.filter_by(status='inactive' if left else 'active')
     
     if search:
         query = query.filter(
@@ -1916,6 +1919,10 @@ def workers():
                          departments=[d[0] for d in departments],
                          search=search,
                          selected_department=department,
+                         left=left,
+                         here_count=Worker.query.filter_by(status='active').count(),
+                         left_count=(Worker.query.filter_by(status='inactive').count()
+                                     if current_user.is_admin else 0),
                          page=page,
                          has_next=has_next,
                          has_prev=page > 1,
@@ -2348,18 +2355,9 @@ def worker_profile(worker_id):
     # their records" is true and tells an employer nothing he can weigh;
     # 64 attendance rows and 2 paid months is a fact that stops a hand.
     # Three counts on an indexed foreign key, on a screen for one worker.
-    erase_counts = {
-        'attendance': AttendanceRecord.query.filter_by(
-            worker_id=worker.id).count(),
-        'payroll': PayrollRecord.query.filter_by(
-            worker_id=worker.id).count(),
-        'transactions': WorkerTransaction.query.filter_by(
-            worker_id=worker.id).count(),
-    }
-
     return render_template('worker_profile.html',
                          worker=worker,
-                         erase_counts=erase_counts,
+                         history=worker_history(worker),
                          worker_login=User.query.filter_by(
                              worker_id=worker.id, role='worker').first(),
                          salary_override=salary_override,
@@ -3876,6 +3874,38 @@ def deactivate_worker(worker_id):
     flash(msg, 'success')
     return redirect(url_for('worker_profile', worker_id=worker_id))
 
+def worker_history(worker):
+    """What is on record for him: days, months of wages, money entries.
+
+    A month nobody marked and that came to nothing is not a record: "generate
+    payroll" writes one for everybody, also for a name typed by mistake.
+    """
+    return {
+        'attendance': AttendanceRecord.query.filter_by(worker_id=worker.id).count(),
+        'payroll': PayrollRecord.query.filter(
+            PayrollRecord.worker_id == worker.id,
+            db.or_(PayrollRecord.gross_pay != 0, PayrollRecord.net_pay != 0,
+                   PayrollRecord.paid_amount != 0)).count(),
+        'transactions': WorkerTransaction.query.filter_by(worker_id=worker.id).count(),
+    }
+
+
+def erase_worker(worker):
+    """Remove a worker who has no history, and what hangs on him.
+
+    Only after worker_history() said there is none. The caller commits. His
+    salary rule goes too: left behind it lost its worker, and a rule with no
+    worker is the whole company's.
+    """
+    for model in (PayrollRecord, ProjectAssignment, WorkerModification,
+                  LeaveAdjustment, SalaryPolicy):
+        model.query.filter_by(worker_id=worker.id).delete()
+    User.query.filter_by(worker_id=worker.id, role='worker').delete()
+    User.query.filter_by(worker_id=worker.id).update({'worker_id': None})
+    db.session.expire(worker)
+    db.session.delete(worker)
+
+
 @app.route('/worker/<int:worker_id>/delete', methods=['POST'])
 @admin_required
 def delete_worker(worker_id):
@@ -3889,10 +3919,10 @@ def delete_worker(worker_id):
     # than he has earned is a debt the employer wants to keep, and deleting
     # him is how the employer loses it.
     #
-    # Not a general ban on deleting people. A worker created by mistake, with
-    # nothing earned and nothing drawn, is settled at ₹0 and goes. What this
-    # refuses is erasing money, and it points at the button one tap away on
-    # the same screen that keeps everything.
+    # Nor is one who ever worked here, settled or not. His days and his wages
+    # are the register the law wants for three years, and the only answer to
+    # "you never paid me". Only a name typed by mistake can be deleted; for
+    # the rest there is the button above it, which keeps everything.
     balance = worker_ledger(worker)['outstanding']
     if balance > 0.005:
         flash(f'{name} cannot be deleted while ₹{balance:,.2f} is still owed. '
@@ -3905,13 +3935,15 @@ def delete_worker(worker_id):
               f'worker inactive instead — inactive keeps every record.',
               'error')
         return redirect(url_for('worker_profile', worker_id=worker.id))
-    AttendanceRecord.query.filter_by(worker_id=worker_id).delete()
-    PayrollRecord.query.filter_by(worker_id=worker_id).delete()
-    ProjectAssignment.query.filter_by(worker_id=worker_id).delete()
-    WorkerModification.query.filter_by(worker_id=worker_id).delete()
-    LeaveAdjustment.query.filter_by(worker_id=worker_id).delete()
-    WorkerTransaction.query.filter_by(worker_id=worker_id).delete()
-    db.session.delete(worker)
+    history = worker_history(worker)
+    if any(history.values()):
+        flash('%s cannot be deleted: %d days of attendance, %d months of wages and '
+              '%d money entries are on record. If he has left, press "Deactivate '
+              'Worker". Every record stays.'
+              % (name, history['attendance'], history['payroll'],
+                 history['transactions']), 'error')
+        return redirect(url_for('worker_profile', worker_id=worker.id))
+    erase_worker(worker)
     db.session.commit()
     flash(f'{name} has been permanently deleted.', 'success')
     return redirect(url_for('workers'))

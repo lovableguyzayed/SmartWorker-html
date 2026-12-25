@@ -29,6 +29,7 @@
     <!-- Search and Filter -->
     <div class="bg-white/15 backdrop-blur-lg rounded-2xl p-4 border border-white/20">
         <form method="GET" class="space-y-3">
+            {% if left %}<input type="hidden" name="left" value="1">{% endif %}
             <div class="relative">
                 <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-white/90"></i>
                 <input type="text" name="search" value="{{ search }}" 
@@ -51,6 +52,16 @@
 </header>
 
 <main class="p-4 pb-8">
+    {% if left or left_count %}
+    <nav class="grid grid-cols-2 gap-2 mb-4" aria-label="{{ _('Workers') }}">
+        {% for on, address, label in [
+            (not left, url_for('workers'), _('Working here: %(n)s') % {'n': here_count}),
+            (left, url_for('workers', left=1), _('Have left: %(n)s') % {'n': left_count})] %}
+        <a href="{{ address }}" {% if on %}aria-current="page"{% endif %}
+           class="tap-target flex items-center justify-center p-3 rounded-2xl text-sm font-semibold border-2 {{ 'border-accent text-accent bg-white' if on else 'border-gray-200 text-gray-600' }}">{{ label }}</a>
+        {% endfor %}
+    </nav>
+    {% endif %}
     {% if workers %}
     <div class="space-y-4" data-ms-scope="workers" data-ms-noun="worker" data-ms-plural="workers">
         {% for worker in workers %}
@@ -140,7 +151,7 @@
     {% if has_prev or has_next %}
     <nav class="flex items-center justify-between gap-3 mt-4" aria-label="{{ _('Worker list pages') }}">
         {% if has_prev %}
-        <a href="{{ url_for('workers', page=page-1, search=search, department=selected_department) }}"
+        <a href="{{ url_for('workers', page=page-1, search=search, department=selected_department, left=1 if left else none) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             <i class="fa-solid fa-chevron-left mr-2"></i>{{ _('Previous') }}
         </a>
@@ -151,7 +162,7 @@
         <span class="text-xs text-gray-500 shrink-0">{{ shown_from }}&ndash;{{ shown_to }}</span>
 
         {% if has_next %}
-        <a href="{{ url_for('workers', page=page+1, search=search, department=selected_department) }}"
+        <a href="{{ url_for('workers', page=page+1, search=search, department=selected_department, left=1 if left else none) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             {{ _('Next') }}<i class="fa-solid fa-chevron-right ml-2"></i>
         </a>
@@ -167,9 +178,9 @@
             sel_actions = [
                 {'id': 'activate',   'label': 'Activate',   'icon': 'fa-play',   'style': 'good'},
                 {'id': 'deactivate', 'label': 'Deactivate', 'icon': 'fa-pause',  'style': 'warn',
-                 'confirm': 'Deactivate %n %s? They will stop appearing in attendance.'},
+                 'confirm': _('Deactivate %n worker(s)? They will stop appearing in attendance. Every record stays.')},
                 {'id': 'delete',     'label': 'Delete',     'icon': 'fa-trash',  'style': 'danger',
-                 'confirm': 'Permanently delete %n %s and every attendance, payroll and transaction record belonging to them? This cannot be undone.'},
+                 'confirm': _('Delete %n worker(s)? Only names added by mistake are deleted. Anyone with attendance or money on record stays.')},
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}
@@ -182,9 +193,11 @@
         <h2 class="text-xl font-semibold text-gray-800 mb-2">{{ _('No Workers Found') }}</h2>
         <p class="text-gray-600 mb-6">
             {% if search or selected_department %}
-                No workers match your search criteria. Try adjusting your filters.
+                {{ _('No workers match your search criteria. Try adjusting your filters.') }}
+            {% elif left %}
+                {{ _('Nobody has left yet.') }}
             {% else %}
-                Start by adding your first worker to the system.
+                {{ _('Start by adding your first worker to the system.') }}
             {% endif %}
         </p>
         <a href="{{ url_for('add_worker') }}" 

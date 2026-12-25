@@ -17,15 +17,9 @@ and the Payment of Wages Rules say the same for the wage register. So one
 tap on a settled worker can put an employer out of compliance, and the
 dialog said only how many rows would go.
 
-What this does NOT do is change the behaviour. A real archive means a
-soft-delete flag and every query in the app learning about it, which is a
-schema decision and the owner's call, not something to slip in behind a
-test. What it does is put the rule in front of the person pressing the
-button, in his own language, which is the same stance the minimum-wage
-floor takes: say the thing, do not silently decide it.
-
-The measurement is pinned here too, so that if somebody ever does build
-the archive, the number this was worth is on the record.
+The dialog then said so and the delete went ahead. Now it does not: whoever
+has worked here is not deleted, and the screen says what is on record
+instead of offering the button.
 
 Run from the project root:  python3 tests/test_wage_register.py
 """
@@ -149,25 +143,24 @@ try:
     check('so the rows are there', rows(),
           {'attendance_records': 92, 'payroll_records': 3})
 
-    print('\n--- and a settled man can be deleted, taking all of it ---')
+    print('\n--- and a settled man is not deleted ---')
     with app.test_client() as client:
         client.post('/login', data={'username': 'demo@acme.test',
                                     'password': 'demo12345'})
         client.post('/worker/%d/delete' % WID, follow_redirects=True)
-    check('the worker row is gone', exists(), False)
-    check('and the wage register went with him', rows(),
-          {'attendance_records': 0, 'payroll_records': 0})
+    check('he is still there', exists(), True)
+    check('and so is the wage register', rows(),
+          {'attendance_records': 92, 'payroll_records': 3})
 
-    print('\n--- so the dialog now says the rule, with the counts ---')
-    build()
+    print('\n--- and the screen says the rule, with the counts ---')
     with app.test_client() as client:
         client.post('/login', data={'username': 'demo@acme.test',
                                     'password': 'demo12345'})
         client.post('/language/en')
         page = client.get('/worker/%d' % WID).get_data(as_text=True)
-        check('it still names what will be erased',
-              'attendance day(s)' in page, True)
-        check('and now the three-year rule as well',
+        check('it names what is on record',
+              '92 days of attendance, 3 months of wages' in page, True)
+        check('and the three-year rule as well',
               'kept for three years after the last entry' in page, True)
         client.post('/language/hi')
         hindi = client.get('/worker/%d' % WID).get_data(as_text=True)

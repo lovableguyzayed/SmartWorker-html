@@ -291,39 +291,33 @@ def _bulk_workers(action):
         return _reply([_msg(f'Deactivated {touched} {noun}.')])
 
     if action == 'delete':
-        # Mirrors delete_worker() exactly: every table with a NOT NULL
-        # worker_id must be cleared first, or SQLAlchemy tries to null the
-        # foreign key and the whole batch fails. WorkerModification and
-        # LeaveAdjustment were missing here, so deleting any worker who had
-        # ever been promoted or had leave adjusted silently did nothing.
-        # A worker whose account still has money in it is not deleted, the
-        # same rule delete_worker() applies one at a time — and it matters
-        # more here, because this path has no per-worker dialog naming what
-        # goes. Ticking twenty boxes is how a wage debt gets erased twenty
-        # at a time without anybody reading a figure.
+        # The rules of delete_worker(), which matter more here: this path has
+        # no dialog naming what each one holds. Whoever has money on his
+        # account stays, and so does whoever ever worked or was paid. What
+        # goes is a name typed by mistake.
         #
-        # The batch is not refused whole: the settled ones go, the ones with
-        # money stay, and the reply says how many and why. Refusing all
-        # twenty over one unsettled man would teach people to delete them
-        # singly, which is the same erasure with more taps.
-        kept = []
+        # The batch is not refused whole. Refusing twenty over one would
+        # teach people to delete them singly.
+        kept, worked = [], []
         for w in workers:
             if abs(R.worker_ledger(w)['outstanding']) > 0.005:
                 kept.append(w)
-                continue
-            AttendanceRecord.query.filter_by(worker_id=w.id).delete()
-            PayrollRecord.query.filter_by(worker_id=w.id).delete()
-            ProjectAssignment.query.filter_by(worker_id=w.id).delete()
-            WorkerModification.query.filter_by(worker_id=w.id).delete()
-            LeaveAdjustment.query.filter_by(worker_id=w.id).delete()
-            WorkerTransaction.query.filter_by(worker_id=w.id).delete()
-            db.session.delete(w)
+            elif any(R.worker_history(w).values()):
+                worked.append(w)
+            else:
+                R.erase_worker(w)
         db.session.commit()
-        gone = n - len(kept)
+        gone = n - len(kept) - len(worked)
         messages = []
         if gone:
             messages.append(_msg(
-                f'Deleted {gone} {_plural(gone, "worker")} and their records.'))
+                f'Deleted {gone} {_plural(gone, "worker")}.'))
+        if worked:
+            k = len(worked)
+            messages.append(_msg(
+                f'{k} {_plural(k, "worker")} not deleted: their attendance or '
+                f'money is on record. If they have left, mark them inactive.',
+                'warning'))
         if kept:
             k = len(kept)
             messages.append(_msg(

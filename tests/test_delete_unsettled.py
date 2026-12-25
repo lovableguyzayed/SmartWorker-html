@@ -24,9 +24,8 @@ and it names the figure and points at the inactive button, which is one
 tap away on the same screen and keeps everything.
 
 This is not a ban on deleting people. A worker entered by mistake, with
-nothing earned and nothing drawn, is settled at ₹0 and still goes — so
-does one whose months have all been paid. What cannot be done any more
-is erasing money.
+nothing earned and nothing drawn, is settled at ₹0 and still goes. One
+whose months have all been paid went too, until test_history_kept.py.
 
 Run from the project root:  python3 tests/test_delete_unsettled.py
 """
@@ -165,15 +164,14 @@ try:
     check('and the refusal names that figure too',
           '4,000.00 drawn in advance' in html, True)
 
-    print('\n--- while a settled account still deletes ---')
+    print('\n--- while a name typed by mistake still deletes ---')
     press_delete('EMPTY')
     check('the worker entered by mistake is gone',
           still_there('EMPTY'), False)
     press_delete('SQUARE')
-    check('and so is the one who was paid in full',
-          still_there('SQUARE'), False)
-    check('taking his records with him, as it says it will',
-          rows_left('SQUARE'), 0)
+    check('the one who worked and was paid in full is not',
+          still_there('SQUARE'), True)
+    check('nor his records', rows_left('SQUARE'), 6)
 
     print('\n--- and ticking boxes is not a way round it ---')
     with app.test_client() as client:
@@ -191,7 +189,7 @@ try:
     check('and the reply says one was kept and why',
           '1 worker kept: money is still on their account' in said, True)
     check('while still reporting the one it did delete',
-          'Deleted 1 worker and their records.' in said, True)
+          'Deleted 1 worker.' in said, True)
 
     print('\n--- and the alternative it offers really is there ---')
     with app.test_client() as client:
