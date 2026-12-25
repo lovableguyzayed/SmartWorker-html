@@ -212,15 +212,17 @@ let draining = false;
 let drainAgain = false;
 
 async function syncPendingItems() {
-  if (!navigator.onLine) return;
+  if (!navigator.onLine) { await retryLater(); return; }
   if (draining) { drainAgain = true; return; }
   draining = true;
   try {
-    await drainQueue();
-    while (drainAgain) {
-      drainAgain = false;
+    await oneTabSends(async () => {
       await drainQueue();
-    }
+      while (drainAgain) {
+        drainAgain = false;
+        await drainQueue();
+      }
+    });
   } finally {
     draining = false;
     drainAgain = false;
@@ -228,19 +230,31 @@ async function syncPendingItems() {
   await retryLater();
 }
 
+/* Open in two tabs, only one sends. The server turned the second copy away,
+ * but both had read the list, and a mark and its correction could cross. The
+ * browser lets go of the lock by itself if that tab is closed. */
+async function oneTabSends(send) {
+  if (!navigator.locks) { await send(); return; }
+  await navigator.locks.request('smartworker-send', { ifAvailable: true }, async (lock) => {
+    if (lock) await send();
+  });
+}
+
+/* Other tabs draw their bar again when this one has sent something. */
+const otherTabs = window.BroadcastChannel ? new BroadcastChannel('smartworker-entries') : null;
+if (otherTabs) {
+  otherTabs.onmessage = async () => { await updateOfflineUI(); await paintWaiting(); };
+}
+
 /* Weak signal raises no event when it gets better: the phone has said
- * "online" all along. So while anything is waiting, ask again, less and less
- * often. Any success, or the app being opened, starts over. */
-const RETRY_AFTER_S = [15, 30, 60, 120, 300];
-let retryStep = 0;
+ * "online" all along. So while anything is waiting, ask again. */
+const RETRY_AFTER_S = 15;
 let retryTimer = null;
 
 async function retryLater() {
   clearTimeout(retryTimer);
-  if (!(await entriesHere()).waiting.length) { retryStep = 0; weakUntil = 0; return; }
-  const wait = RETRY_AFTER_S[Math.min(retryStep, RETRY_AFTER_S.length - 1)];
-  retryStep += 1;
-  retryTimer = setTimeout(syncPendingItems, wait * 1000);
+  if (!(await entriesHere()).waiting.length) { weakUntil = 0; return; }
+  retryTimer = setTimeout(syncPendingItems, RETRY_AFTER_S * 1000);
 }
 
 /* Longer than the host takes to wake a sleeping server, which is most of a
@@ -251,14 +265,14 @@ const SEND_LIMIT_MS = 90 * 1000;
 /* How long a person is kept waiting before the entry goes into the phone
  * instead. The slowest answer from a server that is awake was well under a
  * second. */
-const TAP_LIMIT_MS = 10 * 1000;
+const TAP_LIMIT_MS = 12 * 1000;
 
 /* The host answering that it could not reach the app. Nobody has looked at
  * the entry, or nobody can say so. */
 const NO_ANSWER = [502, 503, 504];
 
 /* Set when a request gets no answer. Until then, and only while something is
- * waiting, the next man at the gate is not made to stand there ten seconds to
+ * waiting, the next man at the gate is not made to stand there again to
  * find out the same thing again. */
 let weakUntil = 0;
 const WEAK_FOR_MS = 60 * 1000;
@@ -312,8 +326,12 @@ async function drainQueue() {
   if (!token) { await updateOfflineUI(); return; }
   let synced = 0;
   const refused = [];
+  const held = [];      // left for later in this round
 
   for (const item of items) {
+    // Two marks for one man go in the order they were made. If the first has
+    // to wait, so does the second.
+    if (held.some((one) => sameMan(one, item))) { held.push(item); continue; }
     try {
       // The token stored with it may be hours old by now.
       const body = withCsrf(item.body, token);
@@ -338,12 +356,13 @@ async function drainQueue() {
       if (said.saved) {
         await deleteQueuedItem(item.id);
         synced++;
-        retryStep = 0;
         await showArrived(item, said.data);
       } else if (said.refused) {
         item.refused = said.refused;
         await putQueuedItem(item);
         refused.push(item);
+      } else {
+        held.push(item);
       }
     } catch (err) {
       break;
@@ -353,6 +372,8 @@ async function drainQueue() {
   await updateOfflineUI();
 
   await paintWaiting();
+
+  if (otherTabs && (synced || refused.length)) otherTabs.postMessage('changed');
 
   if (synced > 0) {
     showSyncToast(syncText('arrived', 'Uploaded: {n}').replace('{n}', synced), 'success');
@@ -497,6 +518,14 @@ async function keepOnPhone(path, body, ref, tappedAt) {
   return said;
 }
 
+/* Marks that touch the same worker; one for everybody touches them all. */
+function sameMan(one, other) {
+  if (!MARKS.includes(one.url) || !MARKS.includes(other.url)) return false;
+  const a = new URLSearchParams(one.body).get('worker_id');
+  const b = new URLSearchParams(other.body).get('worker_id');
+  return !a || !b || a === b;
+}
+
 /* Whether this entry has to go behind what is already waiting. Two marks for
  * one man must arrive in the order they were made, or the older one wins. */
 async function mustWait(path, body) {
@@ -504,13 +533,8 @@ async function mustWait(path, body) {
   try { items = (await entriesHere()).waiting; } catch (_) { return false; }
   if (!items.length) return false;
   if (Date.now() < weakUntil) return true;
-  if (!MARKS.includes(path)) return false;
-  const who = new URLSearchParams(body).get('worker_id');
-  return items.some((item) => {
-    if (!MARKS.includes(item.url)) return false;
-    const other = new URLSearchParams(item.body).get('worker_id');
-    return !who || !other || who === other;
-  });
+  const mine = { url: path, body: new URLSearchParams(body).toString() };
+  return items.some((item) => sameMan(item, mine));
 }
 
 /* A form whose answer never came (called by NativeShell.visit). */
@@ -617,10 +641,8 @@ async function showEntries() {
         'text-sm mt-1 ' + (item.refused ? 'text-red-700' : 'text-gray-600')));
     const row = document.createElement('div');
     row.className = 'flex gap-2 mt-3';
-    if (item.refused) {
-      row.append(button(syncText('again', 'Send again'), 'sendEntryAgain', item.id,
-        'bg-accent text-white'));
-    }
+    row.append(button(syncText('again', 'Send again'), 'sendEntryAgain', item.id,
+      'bg-accent text-white'));
     row.append(button(syncText('remove', 'Remove'), 'removeEntry', item.id,
       'border border-lightGray text-red-700'));
     box.append(row);
@@ -640,6 +662,11 @@ function closeEntries() {
 async function sendEntryAgain(id) {
   const item = (await getQueuedItems()).find((one) => one.id === id);
   if (!item) return;
+  if (!navigator.onLine) {
+    showSyncToast(syncText('offline', 'No internet') + '. '
+      + syncText('later', 'It will upload by itself.'), 'warning');
+    return;
+  }
   delete item.refused;
   await putQueuedItem(item);
   await updateOfflineUI();
@@ -747,7 +774,13 @@ async function fetchOnce(nativeFetch, url, path, init, headers) {
     if (answer.status < 500) unanswered.delete(key);
     return answer;
   }
-  const res = await nativeFetch(url, Object.assign({}, init, { headers }));
+  // It cannot wait on the phone, so the person is told in the end. A photo on
+  // a weak line may honestly take longer than any limit.
+  const withFile = init.body instanceof FormData
+    && [...init.body.values()].some((v) => v instanceof File && v.size);
+  const sending = Object.assign({}, init, { headers });
+  const res = await (withFile ? nativeFetch(url, sending)
+    : fetchWithin(nativeFetch, url, sending, SEND_LIMIT_MS));
   // A 5xx is often the host answering for a server that did not, which says
   // nothing about whether the entry was saved.
   if (res.status < 500) {
@@ -827,20 +860,12 @@ function interceptOfflineForms() {
       await keepUnsentForm(action, formData, form);
       return;
     }
-    // A password is not kept on the phone, and a file cannot be. "Delete my
-    // account" sent by itself an hour later is worse than not sent.
-    if (form.querySelector('input[type=password], input[type=file]')) {
-      showSyncToast(syncText('notKept', 'No internet. This was not saved. '
-        + 'Do it again when the internet is back.'), 'error');
-      return;
-    }
-    const body = new URLSearchParams(formData).toString();
-    const desc = form.dataset.offlineDesc || `Action: ${action}`;
-
-    await queueRequest(action, method, body, desc);
-    await updateOfflineUI();
-
-    showSyncToast('Saved locally. Will upload when internet returns.', 'warning');
+    // Everything else changes something that is already there, and is decided
+    // against what the screen shows now. It used to be kept as well, said
+    // "saved", and went by itself hours later, over whatever had been changed
+    // since. The form stays as it was filled in.
+    showSyncToast(syncText('notKept', 'No internet. This was not saved. '
+      + 'Do it again when the internet is back.'), 'error');
   });
 }
 
@@ -851,7 +876,8 @@ window.addEventListener('online', async () => {
 
 window.addEventListener('offline', async () => {
   await updateOfflineUI();
-  showSyncToast('You are now offline. Data will be saved locally.', 'warning');
+  showSyncToast(syncText('nowOffline', 'No internet. Attendance and payments stay on this '
+    + 'phone and go by themselves. Other changes will not be saved.'), 'warning');
 });
 
 // Coming back to the app is a chance to drain, and on a phone it is the

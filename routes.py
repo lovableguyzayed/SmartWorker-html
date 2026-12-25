@@ -4243,6 +4243,11 @@ def _waited_on_phone():
     return timedelta(seconds=int(raw))
 
 
+def _pressed_at():
+    """When the button was pressed, for an entry that waited on the phone."""
+    return now_ist() - _waited_on_phone()
+
+
 def _attendance_timestamp(attendance_date):
     """Wall-clock time anchored to the selected attendance date, so backdated
     entries never mix today's date into check-in/out timestamps."""
@@ -5796,7 +5801,7 @@ def supervisor_transaction():
         worker_id=worker.id, txn_type=txn_type, amount=amount, date=on_date,
         description=(request.form.get('description') or '').strip() or label,
         created_by=current_user.id, account_id=worker.account_id,
-        payment_mode=mode, reference_no=reference,
+        payment_mode=mode, reference_no=reference, created_at=_pressed_at(),
     ))
     db.session.commit()
     flash(f'{label} of ₹{amount:,.2f} added for {worker.full_name}.', 'success')
@@ -6825,6 +6830,7 @@ def transactions_save():
     else:
         txn = WorkerTransaction()
         txn.created_by = current_user.id
+        txn.created_at = _pressed_at()
         db.session.add(txn)
 
     txn.worker_id = worker.id
@@ -7969,7 +7975,7 @@ def api_attendance_transaction():
     txn = WorkerTransaction(
         worker_id=worker.id, txn_type=txn_type, amount=amount, date=on_date,
         description=request.form.get('description', '').strip() or None,
-        created_by=current_user.id,
+        created_by=current_user.id, created_at=_pressed_at(),
     )
     db.session.add(txn)
     db.session.commit()
@@ -8196,7 +8202,7 @@ def api_worker_transaction():
         worker_id=worker.id, txn_type=txn_type, amount=amount, date=on_date,
         description=note, created_by=current_user.id,
         account_id=worker.account_id,
-        payment_mode=mode, reference_no=reference,
+        payment_mode=mode, reference_no=reference, created_at=_pressed_at(),
     )
     db.session.add(txn)
 

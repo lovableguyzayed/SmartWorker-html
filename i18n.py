@@ -224,6 +224,19 @@ TRANSLATIONS = {
             '%s: घर गया? अभी का समय लिखा जाएगा।',
         'No internet. This screen is not on this phone yet.':
             'इंटरनेट नहीं है। यह स्क्रीन अभी इस फ़ोन में नहीं है।',
+        'No internet. Attendance and payments stay on this phone and go by themselves. Other changes will not be saved.':
+            'इंटरनेट नहीं है। हाज़िरी और भुगतान इस फ़ोन में रहेंगे और ख़ुद चले जाएँगे। बाक़ी बदलाव सेव नहीं होंगे।',
+        'No answer from the server. Open this screen again and see what changed.':
+            'सर्वर ने जवाब नहीं दिया। यह स्क्रीन फिर से खोलकर देखें कि क्या बदला।',
+        'Something went wrong. Please try again.': 'कुछ गड़बड़ हुई। फिर से करें।',
+        'No connection — could not look that ID up.': 'इंटरनेट नहीं है। यह आईडी नहीं देखी जा सकी।',
+        'No connection — nothing was changed.': 'इंटरनेट नहीं है। कुछ नहीं बदला।',
+        'No connection — nothing was saved.': 'इंटरनेट नहीं है। सेव नहीं हुआ।',
+        'No connection — could not load this day.': 'इंटरनेट नहीं है। यह दिन नहीं खुला।',
+        'No workers available on this date.': 'इस तारीख़ पर कोई मज़दूर नहीं है।',
+        'That worker number is not in the list.': 'यह नंबर सूची में नहीं है।',
+        'The server did not answer in time.': 'सर्वर ने समय पर जवाब नहीं दिया।',
+        'Not saved. The server answered %s.': 'सेव नहीं हुआ। सर्वर का जवाब: %s',
         'as of {t}': '{t} तक की जानकारी',
         'No internet. This was not saved. Do it again when the internet is back.':
             'इंटरनेट नहीं है। यह सेव नहीं हुआ। इंटरनेट आने पर फिर से करें।',

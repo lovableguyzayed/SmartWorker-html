@@ -24,6 +24,12 @@
 (function () {
     'use strict';
 
+    /* In the language of the page (data-texts in base.html). */
+    function say(name, fallback) {
+        return typeof window.syncText === 'function' ? window.syncText(name, fallback) : fallback;
+    }
+
+
     var LONG_PRESS_MS = 450;
     var MOVE_TOLERANCE = 10;   // px of finger drift that still counts as a press
 
@@ -274,7 +280,7 @@
                 .then(function (data) {
                     self.busy = false;
                     if (bar) bar.classList.remove('ms-busy');
-                    if (!data) { self.toast('Something went wrong. Please try again.', 'error'); return; }
+                    if (!data) { self.toast(say('wentWrong', 'Something went wrong. Please try again.'), 'error'); return; }
                     (data.messages || []).forEach(function (m) { self.toast(m.text, m.category); });
                     self.exit();
                     // Re-fetch the screen so every derived figure on it — counts,
@@ -284,7 +290,9 @@
                 .catch(function () {
                     self.busy = false;
                     if (bar) bar.classList.remove('ms-busy');
-                    self.toast('Network error. Nothing was changed.', 'error');
+                    self.toast(navigator.onLine
+                        ? say('unsure', 'No answer from the server. Open this screen again and see what changed.')
+                        : say('notKept', 'No internet. This was not saved. Do it again when the internet is back.'), 'error');
                 });
         },
 

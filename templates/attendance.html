@@ -800,13 +800,13 @@ async function markWorker(workerId, status, btn) {
             // written it on the row. No tick: the server has not agreed yet.
             return;
         }
-        if (!res.ok) { epToast('Could not save (' + res.status + ').', 'error'); return; }
+        if (!res.ok) { epToast({{ _('Not saved. The server answered %s.')|tojson }}.replace('%s', res.status), 'error'); return; }
         epApplyStats(data.stats);
         epApplyRow(data.row);
         dvFollow(data);
         epShowMessages(data, data.success ? 'Attendance updated.' : 'Could not update attendance.');
     } catch (err) {
-        epToast('No connection — attendance was not saved.', 'error');
+        epToast({{ _('No connection — attendance was not saved.')|tojson }}, 'error');
     } finally {
         pills.forEach(function (p) { p.disabled = false; });
     }
@@ -846,7 +846,7 @@ async function quickMark(form, event) {
         input.value = '';
         input.focus();
     } catch (err) {
-        epToast('No connection — could not look that ID up.', 'error');
+        epToast({{ _('No connection — could not look that ID up.')|tojson }}, 'error');
     } finally {
         epSetBusy(btn, false);
     }
@@ -865,7 +865,7 @@ async function markWorkerById(workerId, status) {
     });
     var data = await res.json();
     if (data.queued) return;   // offline-sync.js has kept it and said so
-    if (!res.ok) { epToast('Could not save (' + res.status + ').', 'error'); return; }
+    if (!res.ok) { epToast({{ _('Not saved. The server answered %s.')|tojson }}.replace('%s', res.status), 'error'); return; }
     epApplyStats(data.stats);
     epApplyRow(data.row);
     dvFollow(data);
@@ -891,13 +891,13 @@ async function bulkAction(action, btn) {
         });
         var data = await res.json();
         if (data.queued) return;
-        if (!res.ok) { epToast('Could not apply (' + res.status + ').', 'error'); return; }
+        if (!res.ok) { epToast({{ _('Not saved. The server answered %s.')|tojson }}.replace('%s', res.status), 'error'); return; }
         epApplyStats(data.stats);
         epApplyRows(data.rows);
         dvFollow(data);
         epShowMessages(data, 'Done.');
     } catch (err) {
-        epToast('No connection — nothing was changed.', 'error');
+        epToast({{ _('No connection — nothing was changed.')|tojson }}, 'error');
     } finally {
         epSetBusy(btn, false);
     }
@@ -996,8 +996,8 @@ async function dvLoad(dateStr, opts) {
         // Every failure ends somewhere you can press, including the one
         // that used to end nowhere at all: the request that never answers.
         var why = (err && err.name === 'AbortError')
-            ? 'The server did not answer in time.'
-            : 'No connection — could not load this day.';
+            ? {{ _('The server did not answer in time.')|tojson }}
+            : {{ _('No connection — could not load this day.')|tojson }};
         body.innerHTML = '<div class="dv-empty">' + dvEsc(why) +
             ' <button type="button" class="dv-adjust" style="color:#0062CC;font-weight:600"' +
             ' data-act="dvRetryDay">Try again</button></div>';
@@ -1178,10 +1178,10 @@ async function dvPost(url, fields, btn) {
         body.append('date', DV_SELECTED);
         Object.keys(fields).forEach(function (k) { body.append(k, fields[k]); });
         var res = await fetch(url, { method: 'POST', body: body, credentials: 'same-origin' });
-        if (!res.ok) { epToast('Could not save (' + res.status + ').', 'error'); return; }
+        if (!res.ok) { epToast({{ _('Not saved. The server answered %s.')|tojson }}.replace('%s', res.status), 'error'); return; }
         dvApply(await res.json());
     } catch (err) {
-        epToast('No connection — nothing was saved.', 'error');
+        epToast({{ _('No connection — nothing was saved.')|tojson }}, 'error');
     } finally {
         if (btn) btn.disabled = false;
     }
@@ -1194,12 +1194,12 @@ async function dvPost(url, fields, btn) {
    serve the panel; only this second way in is gone. */
 
 function dvAddTxn() {
-    if (!dvDay || !dvDay.rows.length) { epToast('No workers available on this date.', 'error'); return; }
+    if (!dvDay || !dvDay.rows.length) { epToast({{ _('No workers available on this date.')|tojson }}, 'error'); return; }
     var names = dvDay.rows.map(function (r, i) { return (i + 1) + '. ' + r.name; }).join('\n');
     var pick = prompt('Transaction on ' + dvDay.date_label + '\nWorker number:\n' + names);
     if (!pick) return;
     var row = dvDay.rows[parseInt(pick, 10) - 1];
-    if (!row) { epToast('That worker number is not in the list.', 'error'); return; }
+    if (!row) { epToast({{ _('That worker number is not in the list.')|tojson }}, 'error'); return; }
     var type = prompt('Type: advance, loan, cash_advance, recovery, deduction,\n' +
                       'bonus, extra_payment, incentive, refreshment', 'advance');
     if (!type) return;
@@ -1247,7 +1247,7 @@ async function dvAllowClosure(id) {
     try {
         var res = await fetch('/api/attendance/closure',
                               { method: 'POST', body: body, credentials: 'same-origin' });
-        if (!res.ok) { epToast('Could not unlock (' + res.status + ').', 'error'); return; }
+        if (!res.ok) { epToast({{ _('Not saved. The server answered %s.')|tojson }}.replace('%s', res.status), 'error'); return; }
         var data = await res.json();
         if (!data.success) {
             (data.messages || []).forEach(function (m) { epToast(m.text, m.category); });
@@ -1258,7 +1258,7 @@ async function dvAllowClosure(id) {
         if (window.NativeShell) NativeShell.visit(window.location.href, { push: false });
         else window.location.reload();
     } catch (err) {
-        epToast('No connection — nothing was changed.', 'error');
+        epToast({{ _('No connection — nothing was changed.')|tojson }}, 'error');
     }
 }
 
