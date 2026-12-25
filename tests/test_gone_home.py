@@ -225,12 +225,14 @@ SHOWN = """id => { const e = document.querySelector('[data-gone="' + id + '"]');
                    return !!e && getComputedStyle(e).display !== 'none'; }"""
 QUEUED = 'async n => (await getQueuedItems()).length === n'
 
-def no_signal(ctx, page):
-    """Off, and the bar that says so drawn: it moves the screen down, and a
-    press made in that instant lands on nothing."""
-    ctx.set_offline(True)
-    until(page, "() => !document.getElementById('offline-indicator').classList.contains('hidden')")
-    page.wait_for_timeout(300)
+def press(page, selector):
+    """Press it in the middle of the screen. While the ID box is being typed in
+    the bottom bar is hidden, and the press that leaves the box brings it back.
+    A mouse button let go over the bar was then no press on the button beside
+    it. A finger's is (measured, held for 150 ms), but this test has a mouse."""
+    page.evaluate("s => document.querySelector(s).scrollIntoView({block: 'center'})", selector)
+    page.wait_for_timeout(500)
+    page.click(selector)
 
 
 with sync_playwright() as p:
@@ -261,21 +263,21 @@ with sync_playwright() as p:
     ctx, page, asked = screen(OWNER, '/attendance')
     ek = '.ep-row[data-worker="%d"] ' % IDS['Ek']
     check('nobody marked: no button', page.evaluate(SHOWN, IDS['Ek']), False)
-    page.click(ek + '[data-status=present]')
+    press(page, ek + '[data-status=present]')
     check('present: the button comes', until(page, SHOWN, IDS['Ek']), True)
-    page.click(ek + '[data-status=present]')
+    press(page, ek + '[data-status=present]')
     page.wait_for_timeout(700)
     check('pressed again: he is still here', day('Ek')[:3], ('present', True, False))
     page.answer = False
-    page.click(ek + '.ep-gone')
+    press(page, ek + '.ep-gone')
     page.wait_for_timeout(500)
     check('it asks, with his name', len(asked) == 1 and 'Zz Ek' in asked[0], True)
     check('"no" is no', day('Ek')[2], False)
     page.answer = True
-    page.click(ek + '.ep-gone')
+    press(page, ek + '.ep-gone')
     check('"yes": the button goes', until(page, 'id => !(%s)(id)' % SHOWN, IDS['Ek']), True)
     check('  and he has gone', day('Ek')[:3], ('present', True, True))
-    page.click(ek.strip() + ' [data-status=present]')
+    press(page, ek.strip() + ' [data-status=present]')
     page.wait_for_timeout(600)
     check('present after that changes nothing', day('Ek')[:3], ('present', True, True))
     box = page.evaluate("""s => { const e = document.querySelector(s); e.classList.remove('hidden');
@@ -294,11 +296,11 @@ with sync_playwright() as p:
 
     print('Without a signal')
     page.answer = True
-    no_signal(ctx, page)
+    ctx.set_offline(True)
     chaar = '.ep-row[data-worker="%d"] ' % IDS['Chaar']
-    page.click(chaar + '[data-status=present]')
+    press(page, chaar + '[data-status=present]')
     check('marked on the phone: the button comes', until(page, SHOWN, IDS['Chaar']), True)
-    page.click(chaar + '.ep-gone')
+    press(page, chaar + '.ep-gone')
     check('gone home: kept, and the button goes',
           until(page, QUEUED, 2) and until(page, 'id => !(%s)(id)' % SHOWN, IDS['Chaar']), True)
     page.evaluate('() => showEntries()')
@@ -312,7 +314,7 @@ with sync_playwright() as p:
 
     page.goto(B + '/account/delete')
     page.wait_for_timeout(500)
-    no_signal(ctx, page)
+    ctx.set_offline(True)
     page.fill('#del-number', '1234')
     page.fill('#del-password', 'malik12345')
     page.click('main form button[type=submit]')
@@ -326,15 +328,15 @@ with sync_playwright() as p:
     page.goto(B + '/me/team')
     card = 'section[data-worker-name="Zz Teen"] '
     check('the mukadam: no button yet', page.evaluate(SHOWN, IDS['Teen']), False)
-    no_signal(ctx, page)
-    page.click(card + 'form:has([value=present]) button')
+    ctx.set_offline(True)
+    press(page, card + 'form:has([value=present]) button')
     check('  marked with no signal: the button comes', until(page, SHOWN, IDS['Teen']), True)
     page.answer = False
-    page.click(card + '[data-gone] button')
+    press(page, card + '[data-gone] button')
     page.wait_for_timeout(500)
     check('  "no" keeps nothing', page.evaluate(QUEUED, 1), True)
     page.answer = True
-    page.click(card + '[data-gone] button')
+    press(page, card + '[data-gone] button')
     check('  "yes" is kept', until(page, QUEUED, 2), True)
     check('  and the button goes', until(page, 'id => !(%s)(id)' % SHOWN, IDS['Teen']), True)
     ctx.set_offline(False)
