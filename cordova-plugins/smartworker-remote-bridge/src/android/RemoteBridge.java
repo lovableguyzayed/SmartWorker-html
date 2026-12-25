@@ -15,6 +15,7 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 import androidx.core.content.FileProvider;
@@ -66,6 +67,18 @@ public class RemoteBridge extends CordovaPlugin {
         }
         // "https://example.com" must not also match "https://example.com.evil.net".
         return origin.endsWith("/") ? origin : origin + "/";
+    }
+
+    /** Two fingers make the page bigger. An Android WebView does not, unless
+     *  it is told to; the +/- buttons it would draw for it stay off. */
+    @Override
+    protected void pluginInitialize() {
+        cordova.getActivity().runOnUiThread(() -> {
+            WebSettings page = ((WebView) webView.getView()).getSettings();
+            page.setSupportZoom(true);
+            page.setBuiltInZoomControls(true);
+            page.setDisplayZoomControls(false);
+        });
     }
 
     @Override
