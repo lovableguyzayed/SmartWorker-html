@@ -229,6 +229,8 @@ try:
             from datetime import timedelta
             admin = m.User.query.filter_by(username='demo').first()
             now = now_ist()
+            # Signing in just now left a note of its own among them.
+            m.Notification.query.filter_by(category='security').delete()
             for i, who in enumerate(['Ravi Kumar', 'Suresh Patel', 'Anil Sharma']):
                 n = m.Notification(
                     title='%s (W-%03d) — present' % (who, 900 + i),

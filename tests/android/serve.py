@@ -14,7 +14,8 @@ import main  # noqa: E402,F401
 import bulk  # noqa: E402,F401
 import models as m  # noqa: E402
 import routes as R  # noqa: E402
-from app import app, db  # noqa: E402
+from flask import request  # noqa: E402
+from app import app, db, in_native_shell  # noqa: E402
 from timeutil import now_ist, today_ist  # noqa: E402
 
 TODAY = today_ist()
@@ -44,4 +45,14 @@ with app.app_context():
     db.session.commit()
 
 app.config['WTF_CSRF_ENABLED'] = True
+
+
+@app.after_request
+def told(res):
+    if res.mimetype == 'text/html':
+        print('page', request.path, res.status_code, 'from the app' if in_native_shell() else 'NOT from the app: '
+              + request.headers.get('User-Agent', ''), flush=True)
+    return res
+
+
 app.run(host='127.0.0.1', port=5000, threaded=True)

@@ -79,11 +79,32 @@ def js(code, wait=20):
                     said = json.loads(line.recv())
                     if said.get('id') == 1:
                         line.close()
+                        if 'exceptionDetails' in said.get('result', {}):
+                            print('    page said:', code[:60], said['result']['exceptionDetails'].get('exception', {}).get('description', '')[:200])
                         return said['result']['result'].get('value')
-            except Exception:
+            except (OSError, KeyError, ValueError, websocket.WebSocketException):
                 pass
         time.sleep(1)
     return None
+
+
+def why():
+    """What there is to know when the page and the app do not talk."""
+    print('    pages:', [(p['url'], p['title']) for p in pages()])
+    print('    page:', js("""(async () => {
+        const at = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r('no answer'), ms))]);
+        const c = document.getElementById('remind-card'), ask = (a) => at(new Promise((r) =>
+            window.cordova ? cordova.exec((x) => r(['ok', x]), (x) => r(['error', x]), 'RemoteBridge', a, []) : r('no cordova')), 4000);
+        return JSON.stringify({ at: location.href, agent: navigator.userAgent, cordova: typeof window.cordova,
+            scripts: [...document.scripts].map((s) => s.src).filter((s) => /cordova|remind/.test(s)),
+            user: (document.getElementById('offline-indicator') || {dataset: {}}).dataset.user, card: c && c.className,
+            kept: Object.keys(localStorage), worker: !!navigator.serviceWorker.controller,
+            state: await ask('remindState') });
+    })()"""))
+    print(''.join('    ' + line + '\n' for line in sh('logcat -d -t 4000').splitlines()
+                  if re.search(r'chromium|Cordova|PluginManager|RemoteBridge|AndroidRuntime|Reminder', line))[-6000:], flush=True)
+    if os.path.exists('server.log'):
+        print(open('server.log').read()[-2500:], flush=True)
 
 
 def where():
@@ -181,8 +202,11 @@ launch()
 check('signed in', bool(sign_in('9811101501', 'namuna12345')))
 js("fetch('/language/hi',{method:'POST',body:new URLSearchParams({csrf_token:document.querySelector('meta[name=csrf-token]').content})}).then(()=>0)")
 js("location.href='/dashboard'")
-check('Home asks, with a card', bool(until(lambda: js(
-    "(() => { const c = document.getElementById('remind-card'); return !!c && !c.classList.contains('hidden'); })()", 3), 40)))
+if not check('Home asks, with a card', bool(until(lambda: js(
+        "(() => { const c = document.getElementById('remind-card'); return !!c && !c.classList.contains('hidden'); })()", 3), 40))):
+    photo('01-no-card')
+    why()
+    sys.exit('nothing after this can work without it')
 check('and the phone has not been asked anything yet', 'granted=true' in re.sub(
     r'(?s).*?(POST_NOTIFICATIONS: granted=\w+).*', r'\1', sh('dumpsys package ' + PKG)), False)
 js("document.getElementById('remind-card').scrollIntoView({block: 'center'})")
