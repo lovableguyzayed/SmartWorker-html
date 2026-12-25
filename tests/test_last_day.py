@@ -184,13 +184,9 @@ owed = account(RAM)[0]
 post('/worker/%d/deactivate' % RAM, day=back.isoformat())
 check('he is here, and what was owed is the old balance', get(RAM), ('active', None, back, 35000.0))
 check('the weeks away are not paid', account(RAM), (owed + 15000.0, [15000.0]))
-SHORT = worker('Galti')
-post('/worker/%d/deactivate' % SHORT, day=TODAY.isoformat())
-before = account(SHORT)
-with app.app_context():
-    db.session.get(m.Worker, SHORT).left_on = TODAY - timedelta(days=1)
-    db.session.commit()
-post('/worker/%d/deactivate' % SHORT, day=TODAY.isoformat())
+SHORT = worker('Galti', marks=[TODAY])
+for _ in ('he has left', 'no, he has not'):
+    post('/worker/%d/deactivate' % SHORT, day=TODAY.isoformat())
 check('pressed by mistake and undone: nothing is moved', get(SHORT), ('active', None, None, None))
 
 print('\n== by the day, and several at once ==')

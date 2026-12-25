@@ -2133,8 +2133,8 @@ FLASH_MESSAGES = {
         'Last day saved.': 'आख़िरी दिन सेव हो गया।',
         'Write his last day first, or his salary will be paid for the time he was away.':
             'पहले आख़िरी दिन लिखें, वरना जितने दिन वे नहीं थे उनकी भी तनख़्वाह जुड़ेगी।',
-        'Enter the day he came back. It must be after his last day and not in the future.':
-            'वापस आने का दिन लिखें। वह आख़िरी दिन के बाद का हो, और आगे का न हो।',
+        'Enter the day he came back. It must not be before his last day, nor in the future.':
+            'वापस आने का दिन लिखें। वह आख़िरी दिन से पहले का या आगे की तारीख़ का न हो।',
         'Only the owner can delete the account.': 'खाता सिर्फ़ मालिक मिटा सकता है।',
         'The number did not match. Nothing was deleted.':
             'नंबर नहीं मिला। कुछ नहीं मिटाया गया।',

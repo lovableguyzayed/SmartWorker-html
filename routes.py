@@ -2547,7 +2547,7 @@ def count_unmarked_days(worker, records, period_start, period_end):
     start = period_start
     if worker.pay_start and worker.pay_start > start:
         start = worker.pay_start
-    end = min(period_end, today_ist(), worker.left_on or period_end)
+    end = min(period_end, today_ist(), getattr(worker, 'left_on', None) or period_end)
     if end < start:
         return 0
 
@@ -2671,7 +2671,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     # clamping here as well would charge him for it twice.
     if worker is not None and getattr(worker, 'join_date', None):
         attendance_records = [r for r in (attendance_records or [])
-                              if not r.date or worker.pay_start <= r.date <= (worker.left_on or r.date)]
+                              if not r.date or worker.pay_start <= r.date <= (getattr(worker, 'left_on', None) or r.date)]
 
     # Derive the payroll month when the caller doesn't pass it explicitly.
     if period_start is None or period_end is None:
@@ -3960,8 +3960,9 @@ def deactivate_worker(worker_id):
             flash('Write his last day first, or his salary will be paid for the time he was away.',
                   'error')
             return here
-        if not back or back > today_ist() or (worker.left_on and back <= worker.left_on):
-            flash('Enter the day he came back. It must be after his last day and not in the future.',
+        # The same day is a button pressed by mistake.
+        if not back or back > today_ist() or (worker.left_on and back < worker.left_on):
+            flash('Enter the day he came back. It must not be before his last day, nor in the future.',
                   'error')
             return here
         take_back(worker, back)

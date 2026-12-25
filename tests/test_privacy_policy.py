@@ -68,6 +68,7 @@ DECLARED = {
     'position':            ('position', 'पद'),
     'department':          ('department', 'विभाग'),
     'join_date':           ('joining date', 'जुड़ने की तारीख़'),
+    'left_on':             ('last day at work', 'काम का आख़िरी दिन'),
     'opening_balance':     ('old balance', 'पुराना बाक़ी'),
     'profile_image':       ('photograph', 'तस्वीर'),
     'qr_code':             ('QR code', 'QR कोड'),
