@@ -405,6 +405,7 @@ def _bulk_payroll(action):
                 gross_pay=row['gross_pay'],
                 deductions=row['deductions'],
                 net_pay=row['net_pay'],
+                **R.rules_to_keep(pay),
             )
             if record:
                 # Re-generating must not silently un-pay a record money has

@@ -2637,6 +2637,8 @@ def _rules_when_paid(worker, on, now):
         # sentence kept with it says "x 16 / 31".
         said = db.session.query(PayrollRecord.breakdown_json).filter_by(id=hit[0]).scalar()
         rules['part_month'] = 'share' if re.search(r' x \d+ / \d+ = ', said or '') else 'rate'
+    if not kept or 'closure_half' not in kept:
+        rules['closure_half'] = 'whole'     # as it was paid
     return rules
 
 
@@ -2986,23 +2988,29 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             _hourly_base = _daily_base / swh if swh else 0.0
             _minute_base = _hourly_base / 60.0
 
+            # Half a day of a monthly worker: marked so, or by the hours, the
+            # way a daily worker's is told. The form has always said the extra
+            # is then on half a day; it was on the whole of it.
+            halves = bool(salary_breakdown and salary_breakdown['policy'].get('closure_half') == 'half')
+
             for record in attendance_records:
                 if record.date not in closure_day_info:
                     continue
                 if record.status not in ('present', 'late'):
                     continue
                 day_bonus = 0.0
+                half = halves and calculate_daily_wage_for_record(worker, record)[1] == 'half_day'
                 if method == 'daily_percent':
                     if worker.pay_type == 'daily':
                         day_pay, _ = calculate_daily_wage_for_record(worker, record)
                     else:
-                        day_pay = _daily_base
+                        day_pay = _daily_base / 2 if half else _daily_base
                     day_bonus = day_pay * pct
                 else:
                     if record.check_in_time and record.check_out_time and record.check_out_time > record.check_in_time:
                         rec_mins = int((record.check_out_time - record.check_in_time).total_seconds() // 60)
                     else:
-                        rec_mins = swh * 60
+                        rec_mins = swh * 30 if half else swh * 60
                     if method == 'hourly_percent':
                         day_bonus = (rec_mins / 60.0) * _hourly_base * pct
                     else:
@@ -3013,6 +3021,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
                         'date': record.date,
                         'reason': closure_day_info[record.date],
                         'amount': round(day_bonus, 2),
+                        'half': half,
                     })
 
             if closure_extra_pay > 0:
@@ -5336,6 +5345,17 @@ def payroll():
     )
 
 
+def rules_to_keep(pay):
+    """How the figure was reached, kept with the figure itself: a payslip
+    reprinted next year shows the rules in force then, and once the month is
+    paid the account goes by them (_rules_when_paid)."""
+    breakdown = pay.get('salary_breakdown')
+    if not breakdown:
+        return {}
+    return {'breakdown_json': json.dumps(breakdown, default=str),
+            'policy_json': json.dumps(breakdown['policy'], default=str)}
+
+
 @app.route('/payroll/save', methods=['POST'])
 @admin_required
 def payroll_save():
@@ -5387,13 +5407,7 @@ def payroll_save():
             deductions=row['deductions'],
             net_pay=row['net_pay'],
         )
-
-        # Freeze how the figure was reached alongside the figure itself, so a
-        # payslip reprinted next year shows the rules that were in force then.
-        breakdown = pay.get('salary_breakdown')
-        if breakdown:
-            fields['breakdown_json'] = json.dumps(breakdown, default=str)
-            fields['policy_json'] = json.dumps(breakdown['policy'], default=str)
+        fields.update(rules_to_keep(pay))
 
         if existing:
             for k, v in fields.items():

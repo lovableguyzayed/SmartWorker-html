@@ -176,11 +176,14 @@ def normalise_policy(raw) -> dict:
 
     for flag in ('paid_leave_enabled', 'leave_carry_forward', 'absence_deduction_enabled'):
         policy[flag] = bool(policy[flag])
-    # Neither is a setting, so neither is in POLICY_FIELDS. They travel with
+    # None of these is a setting, so none is in POLICY_FIELDS. They travel with
     # the policy into the copy that is kept with a month once it is paid.
     # How a part month is priced under 28 working days: a share of the salary,
     # or as it was until 25 December 2026, each calendar day at the full rate.
     policy['part_month'] = 'rate' if get('part_month', None) == 'rate' else 'share'
+    # The extra for half a day worked on a closure: half of a day's, or as it
+    # was until 26 December 2026, the whole day's.
+    policy['closure_half'] = 'whole' if get('closure_half', None) == 'whole' else 'half'
     # The free days are the owner's answer and not the worker's own quota.
     policy['house_absence'] = bool(get('house_absence', None))
     return policy

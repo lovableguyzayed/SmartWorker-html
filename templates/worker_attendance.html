@@ -222,7 +222,7 @@
                     </div>
                     <div>
                         <div class="font-medium text-gray-800">{{ entry.date|ldate('%d %B %Y') }}</div>
-                        <div class="text-sm text-orange-700">{{ entry.reason }}</div>
+                        <div class="text-sm text-orange-700">{{ entry.reason }}{% if entry.half %} · {{ _('Half Day') }}{% endif %}</div>
                     </div>
                 </div>
                 <div class="text-right">
