@@ -121,10 +121,17 @@ final class Reminders {
         if (read(ctx, "plan") == null) {
             return;
         }
-        boolean fresh = askAgain(ctx);
+        // Whatever happens to the question, the kept list is shown: Android
+        // stops a receiver that takes longer than ten seconds.
+        final boolean[] fresh = {false};
+        Thread question = new Thread(() -> fresh[0] = askAgain(ctx));
+        question.start();
+        try {
+            question.join(7000);
+        } catch (InterruptedException e) { /* shown from the kept list */ }
         synchronized (Reminders.class) {
             if (read(ctx, "plan") != null) {
-                show(ctx, false, fresh);
+                show(ctx, false, fresh[0]);
             }
         }
     }
@@ -155,7 +162,7 @@ final class Reminders {
             }
             line = (HttpURLConnection) new URL(origin + kept.getString("address", "")).openConnection();
             line.setConnectTimeout(4000);
-            line.setReadTimeout(4000);      // a receiver is stopped after ten seconds
+            line.setReadTimeout(5000);
             line.setInstanceFollowRedirects(false);
             line.setRequestProperty("Cookie", cookie);
             line.setRequestProperty("Accept", "application/json");
@@ -171,8 +178,10 @@ final class Reminders {
             }
             kept.edit().putString("plan", said.toString()).apply();
             return true;
-        } catch (Exception e) {
-            return false;                   // no signal, or the server is asleep
+        } catch (Throwable e) {
+            // No signal, the server is asleep, or the phone is just now
+            // updating its WebView, where the sign-in is kept.
+            return false;
         } finally {
             if (line != null) {
                 line.disconnect();
