@@ -130,7 +130,7 @@ check('later: all of it', pays(date(2026, 11, 5)), 15000.0)
 check('the month before: nothing', pays(date(2026, 9, 30)), 0.0)
 check('came on the 6th and left on the 15th', pays(date(2026, 10, 15), join_date=date(2026, 10, 6),
                                                     pay_start=date(2026, 10, 6)), 5000.0)
-check('26 days to a month: never more than the month', pays(date(2026, 10, 30), {'basis_days': 26}), 15000.0)
+check('26 days to a month: his share of it', pays(date(2026, 10, 30), {'basis_days': 26}), 14516.0)
 
 print('\n== somebody already marked as left ==')
 if 'sqlite' in os.environ['DATABASE_URL']:

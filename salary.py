@@ -36,6 +36,9 @@ from money import money as _rupees   # one way to write an amount
 
 SALARY_BASIS = ('fixed', 'calendar')          # fixed N days, or the real month length
 ROUNDING = ('none', 'nearest', 'up', 'down')
+#: A fixed basis shorter than any month counts working days, not calendar days.
+WORKING_DAYS_BASIS = 28
+
 JOINING_MODE = ('calendar', 'attendance')     # spec's Method B and Method A
 CALC_METHOD = ('salary_minus_deductions', 'rate_times_payable_days')
 
@@ -410,7 +413,8 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     elif policy['joining_mode'] == 'attendance' and part_month:
         # Method A: pay only for days actually worked since joining.
         payable_days = _dec(counts['payable_present'])
-        gross = calc_rate * payable_days
+        # Every day of the month attended is the month's salary, not more.
+        gross = min(calc_rate * payable_days, monthly_salary)
         explanation.append(
             'Left on %s. Paid for %g attended day(s) until then at %s/day.'
             % (left_on.strftime('%d %b %Y'), float(payable_days), _rupees(calc_rate))
@@ -424,25 +428,30 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         # Absences are already excluded by only paying attended days; charging
         # them again would deduct the same day twice.
         deduction_days = Decimal('0')
-    elif left_midway:
-        # The same rule as a joining month. Never more than the whole month:
-        # with 26 days to a month, 30 of 31 days come to more than the salary.
-        gross = min(calc_rate * Decimal(eligible_days), monthly_salary)
-        explanation.append(
-            'Left on %s, so %d of %d day(s) are eligible: %d x %s = %s.'
-            % (left_on.strftime('%d %b %Y'), eligible_days, total_calendar_days,
-               eligible_days, _rupees(calc_rate), _rupees(gross)))
-    elif joined_midway:
+    elif part_month:
         # Method B: pro-rate the month by eligible calendar days, then deduct.
-        gross = calc_rate * Decimal(eligible_days)
-        explanation.append(
-            ('The account starts on %s, so %d of %d day(s) are counted: %d x %s = %s.'
-             if from_account else
-             'Joined %s, so %d of %d day(s) are eligible: %d x %s = %s.')
-            % (join_date.strftime('%d %b %Y'), eligible_days, total_calendar_days,
-               eligible_days, _rupees(calc_rate),
-               _rupees(calc_rate * Decimal(eligible_days)))
-        )
+        if left_midway:
+            why, seen = 'Left on %s, so %d of %d day(s) are eligible: ', left_on
+        elif from_account:
+            why, seen = 'The account starts on %s, so %d of %d day(s) are counted: ', join_date
+        else:
+            why, seen = 'Joined %s, so %d of %d day(s) are eligible: ', join_date
+        why %= (seen.strftime('%d %b %Y'), eligible_days, total_calendar_days)
+        if basis < WORKING_DAYS_BASIS:
+            # 26 is the days a man works in a month. The days counted here are
+            # calendar days, his weekly off among them, and paying each at a
+            # 26th gave ₹17,310 of a ₹15,000 salary to one who came on the
+            # 2nd. So he gets the same share of the salary as of the month.
+            gross = monthly_salary * Decimal(eligible_days) / Decimal(total_calendar_days)
+            if not round_total:
+                gross = apply_rounding(gross, policy['rounding'])
+            explanation.append(why + '%s x %d / %d = %s.' % (
+                _rupees(monthly_salary), eligible_days, total_calendar_days, _rupees(gross)))
+        else:
+            # A rate rounded up, times 30 days, can come to more than the month.
+            gross = min(calc_rate * Decimal(eligible_days), monthly_salary)
+            explanation.append(why + '%d x %s = %s.' % (
+                eligible_days, _rupees(calc_rate), _rupees(gross)))
     elif policy['calculation_method'] == 'rate_times_payable_days':
         payable_days = Decimal(basis) - deduction_days
         gross = calc_rate * Decimal(basis)
