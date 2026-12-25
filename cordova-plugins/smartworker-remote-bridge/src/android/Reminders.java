@@ -82,6 +82,9 @@ final class Reminders {
         }
         kept(ctx).edit().putString("plan", plan.toString())
                 .putString("origin", origin).putString("address", address).apply();
+        // The sign-in is written to the phone every half minute only. An app
+        // closed before that would wake up signed out, and forget the plan.
+        CookieManager.getInstance().flush();
         show(ctx, true, true);
     }
 

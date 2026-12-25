@@ -110,9 +110,14 @@ def why():
 def why_not():
     """No reminder came: what Android says about it."""
     def lines(command, want, most=60):
-        got = [line for line in sh(command, ok=True).splitlines() if re.search(want, line)]
+        got = [line for line in sh(command, ok=True).splitlines() if re.search(want, line) and 'AppsFilter' not in line]
         print('    == %s (%d)\n%s' % (command, len(got), '\n'.join('    ' + line[:260] for line in got[:most])), flush=True)
     print('    date:', sh('date').strip(), '| pid:', sh('pidof ' + PKG, ok=True).strip())
+    print('    kept:', len(sh('run-as %s cat shared_prefs/reminders.xml' % PKG, ok=True)), 'letters')
+    print('    cookies:', sh('run-as %s ls -l app_webview/Default' % PKG, ok=True))
+    print('    asked:', [line[-90:] for line in open('server.log') if 'api/reminders' in line][-6:])
+    out = sh('dumpsys notification --noredact')
+    print('    raw:', [out[m.start():m.start() + 300] for m in re.finditer('NotificationRecord\\(', out) if PKG in out[m.start():m.start() + 200]][:4])
     lines('logcat -d', r'smartworker|AndroidRuntime|DEBUG   :|libc    :')
     print(sh('dumpsys activity exit-info ' + PKG)[:2500])
     lines('dumpsys activity broadcasts history', r'smartworker', 20)
@@ -254,7 +259,7 @@ sh('cmd statusbar collapse')
 print('\n== the app is closed, and the clock goes on ==', flush=True)
 day = morning + timedelta(days=1)
 out = sh('dumpsys alarm')
-print('    set before:', re.findall(r'(?s)(RTC\w* #\d+: Alarm\{[^}]*' + re.escape(PKG) + r'\}.{0,400})', out)[:2], flush=True)
+print('    alarms set before:', len(re.findall(r'(?s)(RTC\w* #\d+: Alarm\{[^}]*' + re.escape(PKG) + r'\}.{0,400})', out)), flush=True)
 check('the app is closed', closed())
 sh('logcat -G 16M')
 sh('logcat -c')
@@ -267,10 +272,10 @@ for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-ev
     for n in notes():
         seen.setdefault(n[0], n)
     print('   ', when.strftime('%d %b %H:%M'), [(n[0], n[1]) for n in notes()], flush=True)
+    shade(label)
     if len(seen) < 2:
         why_not()
         sys.exit('no reminder came by itself')
-    shade(label)
     sh('cmd statusbar collapse')
 got = {k.split(':')[0] for k in seen}
 check('attendance came by itself', 'attendance' in got)
