@@ -70,7 +70,15 @@
       document.getElementById('spinner').style.display = 'block';
       document.getElementById('err-msg').style.display = 'none';
       document.getElementById('retry-btn').style.display = 'none';
-      window.location.replace(APP_URL);
+      // Opened by pressing a reminder: straight to what it is about.
+      var go = function (path) {
+        window.location.replace(APP_URL + (/^\/[^\/\\]/.test(path || '') ? path : ''));
+      };
+      if (window.cordova && window.cordova.exec) {
+        window.cordova.exec(go, function () { go(''); }, 'RemoteBridge', 'remindOpened', []);
+      } else {
+        go('');
+      }
     }
 
     function showFailed() {

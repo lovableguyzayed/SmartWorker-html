@@ -12,10 +12,13 @@
      It also shares a file the app has saved (action "share"), through the
      FileProvider cordova-plugin-file-opener2 declares, so a payslip can go
      to WhatsApp: an Android WebView has no Web Share API. And it copies a
-     saved file into the phone's Downloads (action "saveToDownloads"). -->
+     saved file into the phone's Downloads (action "saveToDownloads").
+
+     And it reminds: Reminders.java keeps the plan the page hands over and
+     shows it by the phone's own alarms, with the app closed. -->
 <plugin xmlns="http://apache.org/cordova/ns/plugins/1.0"
         xmlns:android="http://schemas.android.com/apk/res/android"
-        id="smartworker-remote-bridge" version="1.1.0">
+        id="smartworker-remote-bridge" version="1.2.0">
     <name>SmartWorker remote bridge</name>
     <engines>
         <engine name="cordova-android" version=">=12.0.0" />
@@ -33,6 +36,28 @@
         <config-file target="AndroidManifest.xml" parent="/manifest">
             <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
         </config-file>
+        <config-file target="AndroidManifest.xml" parent="/manifest">
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+            <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+        </config-file>
+        <config-file target="AndroidManifest.xml" parent="/manifest/application">
+            <!-- Alarms are gone after each of these, so they are set again. -->
+            <receiver android:name="com.smartworker.bridge.ReminderReceiver" android:exported="false">
+                <intent-filter>
+                    <action android:name="android.intent.action.BOOT_COMPLETED" />
+                    <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                    <action android:name="android.intent.action.TIME_SET" />
+                    <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                </intent-filter>
+            </receiver>
+            <service android:name="com.smartworker.bridge.ReminderJob" android:exported="false"
+                     android:permission="android.permission.BIND_JOB_SERVICE" />
+        </config-file>
         <source-file src="src/android/RemoteBridge.java" target-dir="src/com/smartworker/bridge" />
+        <source-file src="src/android/Reminders.java" target-dir="src/com/smartworker/bridge" />
+        <source-file src="src/android/ReminderReceiver.java" target-dir="src/com/smartworker/bridge" />
+        <source-file src="src/android/ReminderJob.java" target-dir="src/com/smartworker/bridge" />
+        <resource-file src="res/drawable/ic_reminder.xml" target="res/drawable/ic_reminder.xml" />
     </platform>
 </plugin>

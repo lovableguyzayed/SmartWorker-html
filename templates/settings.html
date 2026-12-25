@@ -141,6 +141,11 @@
             </button>
             <a href="{{ url_for('settings_restore') }}" class="tap-target flex items-center justify-center mt-2 text-sm font-medium text-accent">{{ _('Load a backup back in') }}</a>
         </div>
+
+        <a href="{{ url_for('reminders_page') }}" class="flex items-center justify-between bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+            <span class="text-lg font-semibold text-gray-800"><i class="fa-solid fa-bell text-accent mr-3"></i>{{ _('Reminders on the phone') }}</span>
+            <i class="fa-solid fa-chevron-right text-gray-500"></i>
+        </a>
     </section>
 
     <!-- ══════════ Sites Section ══════════ -->
@@ -921,6 +926,9 @@ function editAttendanceUser(id, name, mobile, siteIds, projectIds) {
 document.addEventListener('DOMContentLoaded', () => {
     let tab = 'company';
     try { tab = sessionStorage.getItem('settings_tab') || 'company'; } catch (e) {}
+    // Opened from a reminder about one part of it.
+    const asked = new URLSearchParams(location.search).get('tab');
+    if (asked && document.getElementById('section-' + asked)) tab = asked;
     showSection(tab);
 });
 </script>

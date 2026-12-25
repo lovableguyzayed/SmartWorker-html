@@ -1010,6 +1010,8 @@ WORKER_ENDPOINTS = frozenset({
     'logout',
     'set_language',
     'session_state',        # who is signed in, for entries kept on the phone
+    'api_reminders',        # what their own phone reminds them of
+    'reminders_page',
     'static',
 })
 
@@ -1400,6 +1402,7 @@ def login():
             return render_template('login.html')
         authguard.clear('pw_fail_id', id_key)
         login_user(user, remember=True)
+        reminders.signed_in_here(user)
         clear_login_otp_session()
         next_page = safe_redirect_target(request.args.get('next'), home_for(user))
         return redirect(next_page, code=303)
@@ -1491,6 +1494,8 @@ def login_verify_otp():
 
     login_user(user, remember=True)
 
+    reminders.signed_in_here(user)
+
     return jsonify({
         'success': True,
         'message': _say('OTP verified. Login successful.'),
@@ -1527,6 +1532,7 @@ def register_details():
     user = create_owner(full_name[:100], mobile, business[:120] or None, email or None)
     clear_register_otp_session()
     login_user(user, remember=True)
+    reminders.signed_in_here(user)
     return jsonify({'success': True, 'redirect_url': home_for(user)})
 
 
@@ -1585,6 +1591,7 @@ def register():
 
         clear_register_otp_session()
         login_user(user, remember=True)
+        reminders.signed_in_here(user)
         return redirect(home_for(user), code=303)
 
     return render_template('register.html', form={})
@@ -1679,7 +1686,7 @@ def recover_with_code():
     user.recovery_made_at = None
     # Seen by whoever runs the business, should it not have been them.
     db.session.add(Notification(
-        account_id=user.account_id, category='system',
+        account_id=user.account_id, category='security',
         title='Password changed with the recovery code', body=user.full_name))
     db.session.commit()
     for bucket in ('rc_fail_id', 'pw_fail_id'):
@@ -1820,7 +1827,7 @@ def backup_due():
     return {'days': days if account.last_backup_at else None}
 
 
-def reminders():
+def bell_notices():
     """What the owner should do some day, kept behind the bell and off Home."""
     return {'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
@@ -1831,7 +1838,7 @@ def waiting_behind_the_bell():
     if not current_user.is_admin:
         return 0
     return (Notification.query.filter_by(is_read=False).count()
-            + sum(1 for due in reminders().values() if due))
+            + sum(1 for due in bell_notices().values() if due))
 
 
 @app.route('/dashboard')
@@ -4204,11 +4211,14 @@ def profile():
                     result = supabase_auth.update_password(
                         verify['session']['access_token'], new_password)
                     if result['ok']:
+                        reminders.note_security('Password changed', current_user)
+                        db.session.commit()
                         flash('Password changed successfully', 'success')
                     else:
                         flash(result.get('error') or 'Could not change password. Please try again.', 'error')
             elif current_user.check_password(current_password):
                 current_user.set_password(new_password)
+                reminders.note_security('Password changed', current_user)
                 db.session.commit()
                 flash('Password changed successfully', 'success')
             else:
@@ -8585,7 +8595,7 @@ def group_notifications(items, today):
 def notifications():
     items = Notification.query.order_by(Notification.created_at.desc()).limit(100).all()
     return render_template('notifications.html',
-                           notifications=items, **reminders(),
+                           notifications=items, **bell_notices(),
                            groups=group_notifications(items, today_ist()))
 
 @app.route('/notifications/mark_read', methods=['POST'])
@@ -9886,3 +9896,7 @@ def settings_minimum_wage_save():
     flash('Minimum wage saved for %s. A wage below it is flagged when you '
           'save a worker, never refused.' % label, 'success')
     return redirect(url_for('settings') + '#section-salary')
+
+
+# Last, because it is built on everything above.
+import reminders  # noqa: E402,F401

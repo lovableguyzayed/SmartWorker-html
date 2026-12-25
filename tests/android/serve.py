@@ -1,0 +1,47 @@
+"""The app on the emulator talks to this: a business made up for the test."""
+import os
+import sys
+import tempfile
+from datetime import datetime, timedelta
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+sys.path.insert(0, ROOT)
+os.environ['DATABASE_URL'] = 'sqlite:///' + os.path.join(tempfile.mkdtemp(), 't.db')
+os.environ['SESSION_SECRET'] = 'test'
+os.environ['ADMIN_DEFAULT_PASSWORD'] = 'seed-pass-123'
+
+import main  # noqa: E402,F401
+import bulk  # noqa: E402,F401
+import models as m  # noqa: E402
+import routes as R  # noqa: E402
+from app import app, db  # noqa: E402
+from timeutil import now_ist, today_ist  # noqa: E402
+
+TODAY = today_ist()
+with app.app_context():
+    owner = R.create_owner('Namuna Malik', '9811101501', 'Namuna Crusher', None, 'namuna12345')
+    other = R.create_owner('Doosra Malik', '9811101502', 'Doosra', None, 'doosra12345')
+    A = owner.account_id
+    db.session.get(m.Account, A).created_at = datetime.now() - timedelta(days=60)
+    old = TODAY.replace(day=1) - timedelta(days=40)
+    for n, name in enumerate(('Ramesh Kumar', 'Suresh', 'Mohan Lal', 'Gopal Das', 'Imtiyaz')):
+        w = m.Worker(account_id=A, worker_id='CO%03d' % (n + 1), full_name=name, phone='900000000%d' % n,
+                     department='Crusher', position='Helper', pay_type='daily', daily_rate=500, status='active',
+                     employee_type='Daily Wage', overtime_enabled=False, join_date=old)
+        db.session.add(w)
+        db.session.flush()
+        for d in range(12):
+            db.session.add(m.AttendanceRecord(account_id=A, worker_id=w.id, date=old + timedelta(days=d), status='present'))
+    db.session.add(m.Project(account_id=A, name='Sadak Kaam', status='active', deadline=TODAY + timedelta(days=2)))
+    db.session.add(m.ClosureDay(account_id=A, date=TODAY + timedelta(days=4), reason='Mela', type='holiday',
+                                scope='company', allow_attendance=False))
+    login = m.User(username='ramesh', email='ramesh@x.test', phone='9811101503', full_name='Ramesh Kumar', role='worker',
+                   account_id=A, worker_id=1)
+    login.set_password('namuna12345')
+    db.session.add(login)
+    db.session.add(m.WorkerTransaction(account_id=A, worker_id=1, txn_type='advance', amount=700, date=TODAY,
+                                       created_at=now_ist()))
+    db.session.commit()
+
+app.config['WTF_CSRF_ENABLED'] = True
+app.run(host='127.0.0.1', port=5000, threaded=True)

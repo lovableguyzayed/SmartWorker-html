@@ -14,6 +14,7 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.webkit.WebView;
 
 import androidx.core.content.FileProvider;
@@ -22,6 +23,7 @@ import org.apache.cordova.CallbackContext;
 import org.apache.cordova.CordovaPlugin;
 import org.json.JSONArray;
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -52,6 +54,8 @@ import java.io.OutputStream;
  *    Downloads. The app's own folder, where cordova-plugin-file writes, has
  *    been hidden from file managers since Android 11, so a payslip or an ID
  *    card was saved where its owner could never find it.
+ *
+ * 5. "remind…": reminders with the app closed. See Reminders.java.
  */
 public class RemoteBridge extends CordovaPlugin {
 
@@ -97,6 +101,9 @@ public class RemoteBridge extends CordovaPlugin {
         if ("saveToDownloads".equals(action)) {
             saveToDownloads(args, callback);
             return true;
+        }
+        if (action.startsWith("remind")) {
+            return remind(action, args, callback);
         }
         if (!"share".equals(action)) {
             return false;
@@ -149,6 +156,142 @@ public class RemoteBridge extends CordovaPlugin {
         return true;
     }
 
+    // ── Reminders (Reminders.java) ─────────────────────────────────────────
+
+    private static final int ASK_NOTIFY = 72;
+    private CallbackContext waitingAnswer;
+
+    /** Where a pressed reminder leads, until a page has taken it. */
+    private String opened;
+
+    private boolean remind(String action, JSONArray args, CallbackContext callback) throws JSONException {
+        final Context ctx = cordova.getContext().getApplicationContext();
+        switch (action) {
+            case "remindState":
+                callback.success(state(ctx));
+                return true;
+            case "remindAsk":
+                if (Build.VERSION.SDK_INT >= 33
+                        && !cordova.hasPermission(Manifest.permission.POST_NOTIFICATIONS)) {
+                    waitingAnswer = callback;
+                    cordova.requestPermission(this, ASK_NOTIFY, Manifest.permission.POST_NOTIFICATIONS);
+                } else {
+                    callback.success(state(ctx));
+                }
+                return true;
+            case "remindPlan": {
+                // The plan names only paths; the origin has to be ours.
+                String origin = args.getString(1);
+                String address = args.getString(2);
+                if (!(origin + "/").equals(allowedPrefix()) || !isPath(address)) {
+                    callback.error("not this app's address");
+                    return true;
+                }
+                final JSONObject plan = args.getJSONObject(0);
+                cordova.getThreadPool().execute(() -> {
+                    Reminders.plan(ctx, plan, origin, address);
+                    callback.success();
+                });
+                return true;
+            }
+            case "remindWaiting": {
+                final JSONObject waiting = args.optJSONObject(0);
+                cordova.getThreadPool().execute(() -> {
+                    Reminders.waiting(ctx, waiting);
+                    callback.success();
+                });
+                return true;
+            }
+            case "remindForget":
+                Reminders.forget(ctx);
+                opened = null;
+                callback.success();
+                return true;
+            case "remindShow": {
+                JSONObject item = args.getJSONObject(0);
+                item.put("id", "test:" + System.currentTimeMillis());
+                Reminders.put(ctx, item, null, true);
+                callback.success();
+                return true;
+            }
+            case "remindSettings": {
+                Intent phone = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                        ? new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName())
+                        : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", ctx.getPackageName(), null));
+                cordova.getActivity().startActivity(phone);
+                callback.success();
+                return true;
+            }
+            case "remindOpened":
+                callback.success(opened == null ? "" : opened);
+                opened = null;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static JSONObject state(Context ctx) throws JSONException {
+        return new JSONObject().put("allowed", Reminders.allowed(ctx));
+    }
+
+    private static boolean isPath(String path) {
+        return path != null && path.startsWith("/") && !path.startsWith("//") && !path.contains("\\");
+    }
+
+    /** The address inside a pressed reminder, once. */
+    private String take(Intent intent) {
+        String path = intent == null ? null : intent.getStringExtra("reminder_url");
+        if (path != null) {
+            intent.removeExtra("reminder_url");     // or a turned phone would open it again
+        }
+        return isPath(path) ? path : null;
+    }
+
+    @Override
+    protected void pluginInitialize() {
+        opened = take(cordova.getActivity().getIntent());
+    }
+
+    /** Pressed while the app was open or behind: go there at once. */
+    @Override
+    public void onNewIntent(Intent intent) {
+        String path = take(intent);
+        if (path == null) {
+            return;
+        }
+        opened = path;
+        final String prefix = allowedPrefix();
+        cordova.getActivity().runOnUiThread(() -> {
+            WebView view = (WebView) webView.getView();
+            if (prefix != null && view.getUrl() != null && view.getUrl().startsWith(prefix)) {
+                view.evaluateJavascript("window.openReminder ? (openReminder(" + JSONObject.quote(path)
+                        + "), 1) : 0", done -> {
+                    if ("1".equals(done)) {
+                        opened = null;
+                    }
+                });
+            }
+        });
+    }
+
+    @Override
+    public void onResume(boolean multitasking) {
+        Reminders.inFront = true;
+    }
+
+    @Override
+    public void onPause(boolean multitasking) {
+        Reminders.inFront = false;
+    }
+
+    @Override
+    public void onStart() {
+        Reminders.inFront = true;
+    }
+
     private static final int ASK_STORAGE = 71;
     private JSONArray waitingArgs;
     private CallbackContext waitingCallback;
@@ -189,6 +332,16 @@ public class RemoteBridge extends CordovaPlugin {
 
     @Override
     public void onRequestPermissionResult(int request, String[] permissions, int[] results) {
+        if (request == ASK_NOTIFY && waitingAnswer != null) {
+            CallbackContext answer = waitingAnswer;
+            waitingAnswer = null;
+            try {
+                answer.success(state(cordova.getContext()));
+            } catch (JSONException e) {
+                answer.error("no answer");
+            }
+            return;
+        }
         if (request != ASK_STORAGE || waitingCallback == null) {
             return;
         }

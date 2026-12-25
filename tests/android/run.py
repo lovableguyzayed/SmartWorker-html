@@ -1,0 +1,358 @@
+"""The app on a real Android, closed, and its reminders.
+
+Run by .github/workflows/reminders.yml on an emulator, with serve.py behind it.
+Every picture is what the emulator's screen showed. What cannot be looked at
+is read from Android itself (dumpsys), never from the app.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+
+import websocket
+
+OUT = os.path.abspath(sys.argv[1])
+os.makedirs(OUT, exist_ok=True)
+PKG = 'com.smartworker.app'
+IST = timezone(timedelta(hours=5, minutes=30))
+results = []
+
+
+def adb(*args, ok=False):
+    run = subprocess.run(('adb',) + args, capture_output=True, text=True, timeout=90)
+    if run.returncode and not ok:
+        print('adb', args, run.stdout[-300:], run.stderr[-300:])
+    return run.stdout
+
+
+def sh(command, ok=False):
+    return adb('shell', command, ok=ok)
+
+
+def check(label, got, want=True):
+    good = got == want
+    results.append((label, good))
+    print(('  PASS ' if good else '  FAIL ') + label + ('' if good else '   got=%r want=%r' % (got, want)), flush=True)
+    return good
+
+
+def photo(name):
+    with open(os.path.join(OUT, name + '.png'), 'wb') as fh:
+        fh.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+
+
+def until(found, seconds=30, step=1.0):
+    end = time.time() + seconds
+    while time.time() < end:
+        got = found()
+        if got:
+            return got
+        time.sleep(step)
+    return None
+
+
+# ── The page inside the app ──────────────────────────────────────────────────
+
+def pages():
+    pid = sh('pidof ' + PKG).strip()
+    if not pid:
+        return []
+    adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid.split()[0])
+    try:
+        import urllib.request
+        return [p for p in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5)) if p['type'] == 'page']
+    except Exception:
+        return []
+
+
+def js(code, wait=20):
+    for _ in range(wait):
+        for page in pages():
+            try:
+                line = websocket.create_connection(page['webSocketDebuggerUrl'], timeout=20, suppress_origin=True)
+                line.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {
+                    'expression': code, 'awaitPromise': True, 'returnByValue': True}}))
+                while True:
+                    said = json.loads(line.recv())
+                    if said.get('id') == 1:
+                        line.close()
+                        return said['result']['result'].get('value')
+            except Exception:
+                pass
+        time.sleep(1)
+    return None
+
+
+def where():
+    return (js('location.pathname + location.search', 3) or '')
+
+
+# ── Android itself ───────────────────────────────────────────────────────────
+
+def notes():
+    """[(id, title, text)] that Android is showing for the app."""
+    out, found = sh('dumpsys notification --noredact'), []
+    active = out.split('Notification List:')[-1].split('mSoundNotificationKey')[0]
+    for part in active.split('NotificationRecord(')[1:]:
+        if 'pkg=' + PKG not in part[:200]:
+            continue
+        tag = re.search(r'\btag=(\S+)', part)
+        title = re.search(r'android\.title=\w+ \((.*?)\)\n', part)
+        text = re.search(r'(?s)android\.bigText=\w+ \((.*?)\)\n\s+android\.', part) or re.search(
+            r'android\.text=\w+ \((.*?)\)\n', part)
+        key = tag.group(1) if tag else ''
+        if key and key != 'null' and 'ranker' not in key and key not in [f[0] for f in found]:
+            found.append((key, title.group(1) if title else '', text.group(1) if text else ''))
+    return found
+
+
+def kinds():
+    return sorted({n[0].split(':')[0] for n in notes()})
+
+
+def alarms():
+    return len(re.findall(r'(?m)^\s+(?:RTC_WAKEUP|\S+).*' + re.escape(PKG), sh('dumpsys alarm').split('Past-due')[0]))
+
+
+def clock(when):
+    """Move the phone's clock. Android tells the app, as when a person does it."""
+    sh('settings put global auto_time 0')
+    sh('su 0 date @%d' % when.timestamp())
+    sh('su 0 am broadcast -a android.intent.action.TIME_SET', ok=True)
+
+
+def shade(name, open_first=True):
+    sh('cmd statusbar expand-notifications')
+    time.sleep(2.5)
+    photo(name)
+    return True
+
+
+def closed():
+    """Swiped away, not "force stopped": that would silence any app."""
+    sh('input keyevent KEYCODE_HOME')
+    time.sleep(1)
+    sh('am kill ' + PKG)
+    time.sleep(1)
+    if sh('pidof ' + PKG).strip():
+        sh('su 0 kill -9 ' + sh('pidof ' + PKG).strip())
+    return until(lambda: not sh('pidof ' + PKG).strip(), 15) is not None
+
+
+def launch():
+    sh('monkey -p %s -c android.intent.category.LAUNCHER 1' % PKG)
+
+
+def sign_in(mobile, password):
+    until(lambda: '/login' in where() or js("!!document.querySelector('#signin-form')", 2), 60)
+    js("location.pathname === '/login' || (location.href = '/login')")
+    until(lambda: js("!!document.querySelector('#signin-form')", 2), 30)
+    js("""(() => { const f = document.querySelector('#signin-form'); f.querySelector('[name=username]').value = '%s';
+          f.querySelector('[name=password]').value = '%s'; f.requestSubmit(); })()""" % (mobile, password))
+    return until(lambda: '/login' not in where() and where() != '', 40)
+
+
+def tap_text(*texts):
+    """Press something on the phone's own screen by its words."""
+    for _ in range(12):
+        sh('uiautomator dump /sdcard/ui.xml', ok=True)
+        ui = sh('cat /sdcard/ui.xml')
+        for text in texts:
+            m = re.search(r'text="[^"]*%s[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui)
+            if m:
+                x1, y1, x2, y2 = map(int, m.groups())
+                sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
+                return True
+        time.sleep(1)
+    return False
+
+
+real = datetime.now(IST)
+sh('service call alarm 3 s16 Asia/Kolkata', ok=True)
+sh('su 0 setprop persist.sys.timezone Asia/Kolkata')
+adb('reverse', 'tcp:5000', 'tcp:5000')
+morning = real.replace(hour=9, minute=0, second=0, microsecond=0)
+
+print('== turned on ==', flush=True)
+launch()
+check('signed in', bool(sign_in('9811101501', 'namuna12345')))
+js("fetch('/language/hi',{method:'POST',body:new URLSearchParams({csrf_token:document.querySelector('meta[name=csrf-token]').content})}).then(()=>0)")
+js("location.href='/dashboard'")
+check('Home asks, with a card', bool(until(lambda: js(
+    "(() => { const c = document.getElementById('remind-card'); return !!c && !c.classList.contains('hidden'); })()", 3), 40)))
+check('and the phone has not been asked anything yet', 'granted=true' in re.sub(
+    r'(?s).*?(POST_NOTIFICATIONS: granted=\w+).*', r'\1', sh('dumpsys package ' + PKG)), False)
+js("document.getElementById('remind-card').scrollIntoView({block: 'center'})")
+time.sleep(1.5)
+photo('01-home-card')
+js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
+time.sleep(3)
+photo('02-android-asks')
+check('then Android asks, and it is allowed', tap_text('Allow', 'ALLOW'))
+check('an alarm is set', bool(until(lambda: alarms() > 0, 40)))
+js("location.href='/reminders'")
+time.sleep(4)
+photo('03-switches')
+js("document.querySelector('[data-act=remindShowOne]').click()")
+check('"show one now" shows one', bool(until(lambda: 'test' in kinds(), 20)))
+shade('04-show-one')
+sh('cmd statusbar collapse')
+
+print('\n== the app is closed, and the clock goes on ==', flush=True)
+day = morning + timedelta(days=1)
+check('the app is closed', closed())
+seen = {}
+for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-evening', day.replace(hour=18, minute=5)),
+                    ('07-day-after', (day + timedelta(days=1)).replace(hour=10, minute=35))):
+    clock(when)
+    until(lambda: any(n[0] not in seen for n in notes()), 45)
+    time.sleep(3)
+    for n in notes():
+        seen.setdefault(n[0], n)
+    print('   ', when.strftime('%d %b %H:%M'), [(n[0], n[1]) for n in notes()], flush=True)
+    shade(label)
+    sh('cmd statusbar collapse')
+got = {k.split(':')[0] for k in seen}
+check('attendance came by itself', 'attendance' in got)
+check('the backup too', 'backup' in got)
+check('and the project', 'projects' in got)
+check('the closed day', 'holidays' in got)
+check('in Hindi', any('हाज़िरी' in n[1] for n in seen.values()))
+
+print('\n== a real alarm, not a moved clock ==', flush=True)
+sh('cmd statusbar collapse')
+clock((day + timedelta(days=1)).replace(hour=17, minute=58, second=30))
+time.sleep(4)
+before = {n[0] for n in notes()}
+came = until(lambda: {n[0] for n in notes()} - before, 420, 5)
+check('at six the phone wakes the app by itself', any(x.endswith(':pm') for x in came or ()))
+print('   ', came, flush=True)
+
+print('\n== each is on its own, and opens its own screen ==', flush=True)
+out = sh('dumpsys notification --noredact').split('Notification List:')[-1]
+check('Android has not bundled them', 'ranker_group' in out and PKG in out.split('ranker_group')[0][-400:], False)
+want = {'attendance': '/attendance', 'backup': '/notifications', 'projects': '/settings', 'holidays': '/closures'}
+for kind, path in want.items():
+    here = [n for n in notes() if n[0].startswith(kind)]
+    if not here:
+        print('    (%s is not up just now)' % kind)
+        continue
+    closed()
+    sh('cmd statusbar expand-notifications')
+    time.sleep(2)
+    hit = tap_text(here[0][1][:18])
+    landed = until(lambda: path in where(), 45)
+    check('%s, pressed with the app closed: %s' % (kind, path), (hit, bool(landed)), (True, True))
+    photo('08-opens-' + kind)
+
+print('\n== not twice, and gone when it is done ==', flush=True)
+sh('input keyevent KEYCODE_HOME')
+gone = {n[0] for n in notes()}
+clock((day + timedelta(days=1)).replace(hour=18, minute=20))
+time.sleep(8)
+again = [n[0] for n in notes() if n[0] in seen and n[0] not in gone]
+check('nothing pressed or past comes back', again, [])
+
+print('\n== the phone is restarted ==', flush=True)
+closed()
+adb('reboot')
+adb('wait-for-device')
+until(lambda: sh('getprop sys.boot_completed', ok=True).strip() == '1', 240, 3)
+time.sleep(25)
+sh('input keyevent 82')
+adb('root', ok=True)
+time.sleep(5)
+adb('reverse', 'tcp:5000', 'tcp:5000')
+check('the alarm is set again without the app being opened', bool(until(lambda: alarms() > 0, 90, 3)))
+next_day = (day + timedelta(days=2)).replace(hour=11, minute=5)
+known = {n[0] for n in notes()}
+clock(next_day)
+check('and the next morning it reminds', bool(until(lambda: any(
+    n[0].startswith('attendance') and n[0] not in known for n in notes()), 60)))
+shade('09-after-restart')
+sh('cmd statusbar collapse')
+
+print('\n== on a locked phone ==', flush=True)
+sh('locksettings set-pin 1234')
+sh('settings put secure lock_screen_show_notifications 1')
+sh('settings put secure lock_screen_allow_private_notifications 0')
+sh('input keyevent KEYCODE_SLEEP')
+time.sleep(2)
+sh('input keyevent KEYCODE_WAKEUP')
+time.sleep(3)
+photo('10-locked')
+sh('uiautomator dump /sdcard/ui.xml', ok=True)
+locked = sh('cat /sdcard/ui.xml')
+titles = [n[1] for n in notes() if n[1]]
+check('no name and no sum on it', [t for t in titles if t in locked], [])
+sh('locksettings clear --old 1234')
+sh('input keyevent 82')
+time.sleep(2)
+
+print('\n== entries on this phone, and the internet ==', flush=True)
+clock(datetime.now(IST).replace(hour=12, minute=0))
+launch()
+until(lambda: where() != '', 60)
+js("location.href='/attendance'")
+until(lambda: js("!!document.querySelector('.ep-row')", 2), 30)
+sh('svc wifi disable')
+sh('svc data disable')
+adb('reverse', '--remove-all')
+time.sleep(5)
+print('    online as the page sees it:', js('navigator.onLine'), flush=True)
+js("document.querySelectorAll('.ep-row [data-status=present]').forEach((b, i) => i < 3 && setTimeout(() => b.click(), i * 700))")
+time.sleep(16)
+print('    waiting on the phone:', js("entriesHere().then((h) => h.waiting.length)"), flush=True)
+js("location.href='/dashboard'")
+time.sleep(6)
+photo('11-no-internet')
+check('the app opens with no internet and says what waits', bool(js("document.getElementById('offline-status-text').textContent")))
+closed()
+clock(datetime.now(IST).replace(hour=13, minute=5))
+check('with the app closed it says so', bool(until(lambda: 'on_phone' in kinds(), 60)))
+shade('12-waiting-entries')
+sh('cmd statusbar collapse')
+adb('reverse', 'tcp:5000', 'tcp:5000')
+sh('svc wifi enable')
+sh('svc data enable')
+back = until(lambda: any(n[0] == 'on_phone:back' for n in notes()), 180, 3)
+check('and at once when the internet is back', bool(back))
+shade('13-internet-back')
+sh('cmd statusbar collapse')
+launch()
+check('opened, they go', bool(until(lambda: js("entriesHere().then((h) => h.waiting.length === 0)", 2), 60)))
+check('and that message goes too', bool(until(lambda: 'on_phone' not in kinds(), 30)))
+
+print('\n== signing out ==', flush=True)
+js("location.href='/profile'")
+until(lambda: js("!!document.getElementById('logout-form')", 2), 30)
+js("remindSigningOut(); document.getElementById('logout-form').submit()")
+check('the page after it really is the sign-in page', bool(until(lambda: where().startswith('/login'), 40)))
+print('    address:', js('location.href'), flush=True)
+time.sleep(4)
+check('every message is gone', notes(), [])
+check('and every alarm', alarms(), 0)
+photo('14-signed-out')
+
+print('\n== somebody else on the same phone ==', flush=True)
+check('a worker signs in', bool(sign_in('9811101503', 'namuna12345')))
+until(lambda: js("!!document.getElementById('remind-card')", 2), 30)
+check('nothing of the owner is there', kinds(), [])
+js("remindTurnOn()")
+check('his own money comes', bool(until(lambda: 'money_for_me' in kinds(), 60)))
+shade('15-worker')
+sh('cmd statusbar collapse')
+check('and only his own', kinds(), ['money_for_me'])
+clock((real + timedelta(days=1)).replace(hour=11, minute=10))
+time.sleep(12)
+check('still only his own the next morning', [k for k in kinds() if k != 'money_for_me'], [])
+
+bad = [label for label, good in results if not good]
+with open(os.path.join(OUT, 'RESULT.txt'), 'w', encoding='utf-8') as fh:
+    fh.write('\n'.join(('PASS ' if good else 'FAIL ') + label for label, good in results))
+    fh.write('\n\nShown while the app was closed:\n' + '\n'.join('%s | %s | %s' % (a, b, c.replace('\n', ' / ')) for a, b, c in seen.values()))
+print('\n%d of %d passed' % (len(results) - len(bad), len(results)))
+sys.exit(1 if bad else 0)

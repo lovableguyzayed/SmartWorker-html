@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('Reminders on the phone') }} - SmartWorker{% endblock %}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 rounded-b-3xl shadow-xl">
+    <div class="flex items-center space-x-4">
+        <a aria-label="{{ _('Back') }}" href="{{ url_for('worker_home') if current_user.is_worker else url_for('profile') }}" class="icon-btn bg-white/10 backdrop-blur-sm">
+            <i class="fa-solid fa-arrow-left text-lg"></i>
+        </a>
+        <h1 class="text-xl font-semibold">{{ _('Reminders on the phone') }}</h1>
+    </div>
+</header>
+
+{# reminders.js shows one of these, by what this phone can do. #}
+<main class="p-4 pb-8 space-y-4" id="remind-screen">
+    <section data-remind="browser" class="hidden bg-white rounded-3xl shadow-lg border border-gray-100 p-4 text-sm text-gray-800">
+        {{ _('This works only in the Android app. A browser cannot remind you when it is closed.') }}
+    </section>
+    <section data-remind="old" class="hidden bg-white rounded-3xl shadow-lg border border-gray-100 p-4 text-sm text-gray-800">
+        {{ _('This app is old. Install the new one, then reminders will work.') }}
+    </section>
+
+    <section data-remind="blocked" class="hidden bg-white rounded-3xl shadow-lg border border-red-200 p-4">
+        <p class="text-base font-semibold text-gray-800">{{ _('The phone does not allow this app to show messages.') }}</p>
+        <button type="button" data-act="remindPhoneSettings" class="tap-target w-full p-3 mt-3 bg-accent text-white rounded-xl text-sm font-medium">{{ _('Open the phone settings') }}</button>
+    </section>
+
+    <section data-remind="off" class="hidden bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <p class="text-base font-semibold text-gray-800">{{ _('Reminders are off') }}</p>
+        <button type="button" data-act="remindTurnOn" class="tap-target w-full p-3 mt-3 bg-accent text-white rounded-xl text-sm font-medium">{{ _('Turn on') }}</button>
+    </section>
+
+    <section data-remind="on" class="hidden bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <p class="text-base font-semibold text-gray-800"><i class="fa-solid fa-check text-green-700 mr-2"></i>{{ _('Reminders are on') }}</p>
+        <div class="grid grid-cols-2 gap-3 mt-3">
+            <button type="button" data-act="remindTurnOff" class="tap-target p-3 border-2 border-gray-200 text-gray-800 rounded-xl text-sm font-medium">{{ _('Turn off all') }}</button>
+            <button type="button" data-act="remindShowOne" class="tap-target p-3 border-2 border-accent text-accent rounded-xl text-sm font-medium">{{ _('Show one now') }}</button>
+        </div>
+    </section>
+
+    <section data-remind="on" class="hidden bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-lg font-semibold text-gray-800">{{ _('What to remind of') }}</h2>
+        {% for channel, label in channels.items() %}
+        {% for kind in kinds if kind.channel == channel %}
+        {% if loop.first %}<h3 class="text-sm font-semibold text-gray-600 mt-4">{{ _(label) }}</h3>{% endif %}
+        <label class="flex items-center justify-between gap-3 text-sm text-gray-800" style="min-height: 48px">
+            <span>{{ _(kind.label) }}</span>
+            <input type="checkbox" checked data-remind-kind="{{ kind.key }}" class="w-6 h-6 shrink-0">
+        </label>
+        {% endfor %}
+        {% endfor %}
+        <p class="text-xs text-gray-600 mt-3">{{ _('Quiet from 9 at night to 8 in the morning. Only the day\'s account comes at 9.') }}</p>
+    </section>
+</main>
+{% endblock %}

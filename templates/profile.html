@@ -280,6 +280,9 @@
 
     <!-- Logout Section -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <a href="{{ url_for('reminders_page') }}" class="w-full flex items-center justify-center p-4 bg-blue-50 text-accent rounded-2xl mb-3">
+            <i class="fa-solid fa-bell mr-2"></i>{{ _('Reminders on the phone') }}
+        </a>
         <button data-act="confirmLogout" class="w-full flex items-center justify-center p-4 bg-red-50 text-red-700 rounded-2xl hover:bg-red-100 transition-colors">
             <i class="fa-solid fa-sign-out-alt mr-2"></i>
             {{ _('Sign Out') }}
@@ -433,6 +436,7 @@ function exportData() {
 
 function confirmLogout() {
     if (confirm(signOutQuestion('Are you sure you want to sign out?'))) {
+        if (window.remindSigningOut) remindSigningOut();
         document.getElementById('logout-form').submit();
     }
 }

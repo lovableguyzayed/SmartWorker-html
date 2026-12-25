@@ -1,6 +1,6 @@
 {
   "name": "smartworker",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "SmartWorker Employee Management App (Cordova wrapper)",
   "devDependencies": {
     "cordova": "^13.0.0"
