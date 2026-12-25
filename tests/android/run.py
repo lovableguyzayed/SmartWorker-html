@@ -107,6 +107,16 @@ def why():
         print(open('server.log').read()[-2500:], flush=True)
 
 
+def why_not():
+    """No reminder came: what the phone kept, and what it says about it."""
+    print('    date:', sh('date').strip(), '| pid:', sh('pidof ' + PKG, ok=True).strip())
+    print('    kept:', re.sub(r'&quot;', '"', sh('run-as %s cat shared_prefs/reminders.xml' % PKG))[:1500])
+    out = sh('dumpsys alarm')
+    print('    alarms:', [out[max(0, m.start() - 200):m.start() + 500] for m in re.finditer(r'ReminderReceiver|reminders\.due', out)][:2])
+    print('\n'.join('    ' + line for line in sh('logcat -d -t 6000').splitlines()
+                    if re.search(r'smartworker|AndroidRuntime|TIME_SET|BroadcastQueue|cr_|chromium', line))[-7000:], flush=True)
+
+
 def where():
     return (js('location.pathname + location.search', 3) or '')
 
@@ -240,7 +250,8 @@ sh('cmd statusbar collapse')
 print('\n== the app is closed, and the clock goes on ==', flush=True)
 day = morning + timedelta(days=1)
 check('the app is closed', closed())
-seen = {}
+sh('logcat -c')
+seen = {n[0]: n for n in notes()}
 for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-evening', day.replace(hour=18, minute=5)),
                     ('07-day-after', (day + timedelta(days=1)).replace(hour=10, minute=35))):
     clock(when)
@@ -252,6 +263,9 @@ for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-ev
     shade(label)
     sh('cmd statusbar collapse')
 got = {k.split(':')[0] for k in seen}
+if got == {'test'}:
+    why_not()
+    sys.exit('no reminder came by itself')
 check('attendance came by itself', 'attendance' in got)
 check('the backup too', 'backup' in got)
 check('and the project', 'projects' in got)
@@ -333,25 +347,27 @@ sh('input keyevent 82')
 time.sleep(2)
 
 print('\n== entries on this phone, and the internet ==', flush=True)
-clock(datetime.now(IST).replace(hour=12, minute=0))
+noon = datetime.now(IST).replace(hour=12, minute=0)
+clock(noon)
 launch()
 until(lambda: where() != '', 60)
 js("location.href='/attendance'")
-until(lambda: js("!!document.querySelector('.ep-row')", 2), 30)
+until(lambda: js("location.pathname === '/attendance' && !!document.querySelector('.ep-row') && !!window.entriesHere", 2), 40)
+time.sleep(4)
 sh('svc wifi disable')
 sh('svc data disable')
 adb('reverse', '--remove-all')
 time.sleep(5)
 print('    online as the page sees it:', js('navigator.onLine'), flush=True)
 js("document.querySelectorAll('.ep-row [data-status=present]').forEach((b, i) => i < 3 && setTimeout(() => b.click(), i * 700))")
-time.sleep(16)
-print('    waiting on the phone:', js("entriesHere().then((h) => h.waiting.length)"), flush=True)
+check('three marks wait on the phone', bool(until(lambda: js("entriesHere().then((h) => h.waiting.length)", 3) == 3, 40)))
+time.sleep(3)
 js("location.href='/dashboard'")
 time.sleep(6)
 photo('11-no-internet')
 check('the app opens with no internet and says what waits', bool(js("document.getElementById('offline-status-text').textContent")))
 closed()
-clock(datetime.now(IST).replace(hour=13, minute=5))
+clock(noon.replace(hour=13, minute=5))
 check('with the app closed it says so', bool(until(lambda: 'on_phone' in kinds(), 60)))
 shade('12-waiting-entries')
 sh('cmd statusbar collapse')
@@ -381,6 +397,8 @@ print('\n== somebody else on the same phone ==', flush=True)
 check('a worker signs in', bool(sign_in('9811101503', 'namuna12345')))
 until(lambda: js("!!document.getElementById('remind-card')", 2), 30)
 check('nothing of the owner is there', kinds(), [])
+# What was written today is told at once, by a phone whose clock is past it, in the day.
+clock((real + timedelta(days=1)).replace(hour=10, minute=0))
 js("remindTurnOn()")
 check('his own money comes', bool(until(lambda: 'money_for_me' in kinds(), 60)))
 shade('15-worker')
