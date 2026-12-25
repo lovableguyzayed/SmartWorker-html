@@ -1807,9 +1807,12 @@ def still_to_mark(on_date):
     day. Those who have not joined yet, and those whose site is shut, are not
     waiting to be marked. A munshi is told of his own workers.
     """
-    workers = _visible_active_workers(on_date)
     marked = {worker_id for (worker_id,) in db.session.query(
         AttendanceRecord.worker_id).filter(AttendanceRecord.date == on_date)}
+    return _waiting_for_a_mark(_visible_active_workers(on_date), marked, on_date)
+
+
+def _waiting_for_a_mark(workers, marked, on_date):
     closures = ClosureDay.query.filter_by(date=on_date).all()
     count = 0
     for worker in workers:
@@ -7638,11 +7641,13 @@ def _scan_stats(on_date, marks=None):
     """Live counters for the scanner header, over the workers this user may see.
 
     'open' is the count of shifts checked in but not yet checked out. Workers
-    with no record at all count as absent, matching the attendance screen.
+    nobody has marked are 'unmarked', as on Home. They were added to the
+    absent: fourteen absent here, before anybody was marked, and none there.
     """
     # Same worker set as the day panel and bulk actions, so site/project
     # scoping and the join-date rule apply to the counters as well.
-    worker_ids = [w.id for w in _visible_active_workers(on_date)]
+    workers = _visible_active_workers(on_date)
+    worker_ids = [w.id for w in workers]
 
     records = []
     if worker_ids:
@@ -7663,8 +7668,9 @@ def _scan_stats(on_date, marks=None):
     return {
         'present': counts.get('present', 0),
         'late': counts.get('late', 0),
-        # Explicitly-absent plus everyone not marked yet.
-        'absent': counts.get('absent', 0) + (len(worker_ids) - len(records)),
+        'absent': counts.get('absent', 0),
+        'leave': counts.get('leave', 0),
+        'unmarked': _waiting_for_a_mark(workers, {r.worker_id for r in records}, on_date),
         'open': open_shifts,
     }
 

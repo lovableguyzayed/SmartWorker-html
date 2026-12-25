@@ -435,10 +435,12 @@
         <div class="ep-hint">{{ _('When a worker leaves, press Gone home under the name. Overtime is added then.') }}</div>
 
         <div class="ep-stats">
-            <div class="ep-stat"><b id="ep-stat-present" data-count="present" data-base="{{ stats.present }}">{{ stats.present }}</b><span>{{ _('Present') }}</span></div>
-            <div class="ep-stat"><b id="ep-stat-late" data-count="late" data-base="{{ stats.late }}">{{ stats.late }}</b><span>{{ _('Late') }}</span></div>
-            <div class="ep-stat"><b id="ep-stat-absent" data-count="absent" data-base="{{ stats.absent }}">{{ stats.absent }}</b><span>{{ _('Absent') }}</span></div>
-            <div class="ep-stat"><b id="ep-stat-open" data-count="open" data-base="{{ stats.open }}">{{ stats.open }}</b><span>{{ _('Shift open') }}</span></div>
+            {# Whom nobody has marked is not absent. Leave shows when there is any. #}
+            {% for key, label in [('present', _('Present')), ('late', _('Late')), ('absent', _('Absent')),
+                                  ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('Shift open'))] %}
+            <div id="ep-box-{{ key }}" class="ep-stat{{ ' hidden' if key == 'leave' and not stats.leave }}"><b id="ep-stat-{{ key }}" data-count="{{ key }}" data-base="{{ stats[key] }}"
+                {%- if key == 'leave' %} data-hide-at-zero="#ep-box-leave"{% endif %}>{{ stats[key] }}</b><span>{{ label }}</span></div>
+            {% endfor %}
         </div>
     </section>
     {% endif %}
@@ -743,9 +745,11 @@ function epShowMessages(data, fallback) {
 
 function epApplyStats(stats) {
     if (!stats) return;
-    ['present', 'late', 'absent', 'open'].forEach(function (key) {
+    ['present', 'late', 'absent', 'leave', 'unmarked', 'open'].forEach(function (key) {
         var el = document.getElementById('ep-stat-' + key);
-        if (el && typeof stats[key] === 'number') el.textContent = el.dataset.base = stats[key];
+        if (!el || typeof stats[key] !== 'number') return;
+        el.textContent = el.dataset.base = stats[key];
+        if (key === 'leave') el.parentNode.classList.toggle('hidden', !stats[key]);
     });
 }
 

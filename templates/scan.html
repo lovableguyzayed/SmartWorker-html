@@ -28,8 +28,9 @@
 
 .scan-stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.5rem;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0.4rem;
     margin-top: 1.1rem;
 }
 .scan-stat {
@@ -240,22 +241,14 @@
 
     <!-- Live counts for today, refreshed in place after every mark -->
     <div class="scan-stats">
-        <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-present" data-count="present" data-base="{{ stats.present }}">{{ stats.present }}</div>
-            <div class="scan-stat-label">{{ _('Present') }}</div>
+        {% for key, label in [('present', _('Present')), ('late', _('Late')), ('absent', _('Absent')),
+                              ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('Shift open'))] %}
+        <div id="box-{{ key }}" class="scan-stat{{ ' hidden' if key == 'leave' and not stats.leave }}">
+            <div class="scan-stat-num" id="stat-{{ key }}" data-count="{{ key }}" data-base="{{ stats[key] }}"
+                {%- if key == 'leave' %} data-hide-at-zero="#box-leave"{% endif %}>{{ stats[key] }}</div>
+            <div class="scan-stat-label">{{ label }}</div>
         </div>
-        <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-late" data-count="late" data-base="{{ stats.late }}">{{ stats.late }}</div>
-            <div class="scan-stat-label">{{ _('Late') }}</div>
-        </div>
-        <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-absent" data-count="absent" data-base="{{ stats.absent }}">{{ stats.absent }}</div>
-            <div class="scan-stat-label">{{ _('Absent') }}</div>
-        </div>
-        <div class="scan-stat">
-            <div class="scan-stat-num" id="stat-open" data-count="open" data-base="{{ stats.open }}">{{ stats.open }}</div>
-            <div class="scan-stat-label">{{ _('Open') }}</div>
-        </div>
+        {% endfor %}
     </div>
 </header>
 
@@ -874,9 +867,11 @@ function applyAttendance(a) {
 
 function applyStats(stats) {
     if (!stats) return;
-    ['present', 'late', 'absent', 'open'].forEach(function (key) {
+    ['present', 'late', 'absent', 'leave', 'unmarked', 'open'].forEach(function (key) {
         var el = document.getElementById('stat-' + key);
-        if (el && typeof stats[key] === 'number') el.textContent = el.dataset.base = stats[key];
+        if (!el || typeof stats[key] !== 'number') return;
+        el.textContent = el.dataset.base = stats[key];
+        if (key === 'leave') el.parentNode.classList.toggle('hidden', !stats[key]);
     });
 }
 

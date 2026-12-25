@@ -185,8 +185,7 @@
             if (marks[id].slice(-1) === '+') n.open += 1;
         });
         n.came = n.present + n.late;
-        n.away = n.absent;                    // marked absent (Home)
-        n.absent += n.unmarked;               // and with nobody's mark (Attendance, Scan)
+        n.away = n.absent;
         return n;
     }
 

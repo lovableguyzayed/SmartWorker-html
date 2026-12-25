@@ -115,7 +115,7 @@ with sync_playwright() as p:
                 left.inner_text().split()[-1] if left.is_visible() else None)
 
     def day():
-        return [pg.inner_text('#ep-stat-' + k) for k in ('present', 'late', 'absent', 'open')]
+        return [pg.inner_text('#ep-stat-' + k) for k in ('present', 'late', 'absent', 'unmarked', 'open')]
 
     pg.goto(B + '/login')
     pg.fill('input[name=username]', OWNER)
@@ -171,14 +171,14 @@ with sync_playwright() as p:
     go('/dashboard')
     check('Home before', home(), ('2', '40.0%', '1', '2'))
     go('/attendance')
-    check('Attendance before', day(), ['2', '0', '3', '2'])
+    check('Attendance before', day(), ['2', '0', '1', '2', '2'])
     row = pg.locator('.ep-row[data-worker="%d"]' % W[1])
     row.locator('[data-status=present]').tap()
     check('the button stays pressed, and the row says it waits', until(lambda: row.locator(
         '.ep-pill-on').get_attribute('data-status') == 'present' and WAITS in row.inner_text()), True)
     mark(2, 'late')
     mark(0, 'gone')
-    check('the counts follow', until(lambda: day() == ['3', '1', '1', '3']) or day(), True)
+    check('the counts follow', until(lambda: day() == ['3', '1', '1', '0', '3']) or day(), True)
     go('/scan')
     check('on the scanner as well', [pg.inner_text('#stat-' + k) for k in
           ('present', 'late', 'absent', 'open')], ['3', '1', '1', '3'])
@@ -192,7 +192,7 @@ with sync_playwright() as p:
     box = pg.locator('#entries-list > div', has_text='Zz M1').filter(has_text='Present')
     box.locator('[data-act=removeEntry]').tap()
     check('the row and the counts go back', until(lambda: (day(), row.locator('.ep-pill-on').count(),
-          WAITS in row.inner_text()) == (['2', '1', '2', '2'], 0, False)) or day(), True)
+          WAITS in row.inner_text()) == (['2', '1', '1', '1', '2'], 0, False)) or day(), True)
     pg.evaluate('() => closeEntries()')
 
     print('\n== the signal is back ==')
@@ -212,7 +212,7 @@ with sync_playwright() as p:
     check('the account', until(lambda: pg.inner_text('[data-owed]') == '₹150'
           and not pg.locator('[data-owed-note]').is_visible()), True)
     go('/attendance')
-    check('Attendance', until(lambda: day() == ['2', '1', '2', '2']) or day(), True)
+    check('Attendance', until(lambda: day() == ['2', '1', '1', '1', '2']) or day(), True)
 
     print('\n== one the server will not have ==')
     ctx.set_offline(True)
