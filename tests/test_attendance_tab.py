@@ -392,7 +392,8 @@ try:
                      '.ep-row [data-act="markWorker"]').length,
         })""")
         check('it lands on that worker alone', landed['names'], [VICTIM_NAME])
-        check('with the marking pills right there', landed['pills'], 4)
+        # Four, and "half day" for the owner this signs in as.
+        check('with the marking pills right there', landed['pills'], 5)
 
         # ----------------------------------------------------------------
         print('\n--- the day panel gives up rather than waiting for ever ---')
