@@ -128,6 +128,13 @@
     {# Notices do not go here. Three had gathered above the figures and the
        owner could not tell what the screen was asking him for. They are
        behind the bell (bell_notices() in routes.py). #}
+    {# One thing, for a business with nobody in it, where all below is noughts.
+       It goes with the first worker, and then Home is what it always was. #}
+    {% if nobody_yet and current_user.is_admin %}
+    <a id="first-worker" href="{{ url_for('add_worker') }}" class="tap-target flex items-center justify-center w-full p-4 bg-accent text-white rounded-2xl shadow-lg text-base font-semibold">
+        <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
+    </a>
+    {% endif %}
     <!-- Quick Stats -->
     <section class="grid grid-cols-2 gap-4">
         <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-2xl shadow-lg">
@@ -183,7 +190,9 @@
         </div>
     </section>
 
-    {# Shown by reminders.js: in the app only, and only until it is answered. #}
+    {# Shown by reminders.js: in the app only, and only until it is answered.
+       Not before there is anybody to be reminded of. #}
+    {% if not nobody_yet %}
     <section id="remind-card" class="hidden bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <h2 class="text-base font-semibold text-gray-800">{{ _('Shall the phone remind you?') }}</h2>
         <p class="text-sm text-gray-600 mt-1">{{ _('Attendance not marked, wages owed, backup: also when the app is closed.') }}</p>
@@ -192,6 +201,7 @@
             <button type="button" data-act="remindTurnOn" class="tap-target p-3 bg-accent text-white rounded-xl text-sm font-medium">{{ _('Turn on') }}</button>
         </div>
     </section>
+    {% endif %}
     {% if current_user.is_admin %}
     <!-- Payroll Shortcut -->
     <a href="{{ url_for('payroll') }}" class="block bg-gradient-to-br from-primary to-accent text-white p-4 rounded-2xl shadow-lg hover:shadow-xl transition-all">

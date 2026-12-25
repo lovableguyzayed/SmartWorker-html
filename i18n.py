@@ -242,6 +242,10 @@ TRANSLATIONS = {
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
         'Left to mark: %(n)s': 'बाक़ी: %(n)s',
         'Left to mark': 'बाक़ी',
+        'Attendance, advances and wages in one place': 'हाज़िरी, एडवांस और मज़दूरी का हिसाब एक जगह',
+        'For anybody who has workers to look after.': 'जिसके पास मज़दूर काम करते हैं, उसके लिए।',
+        'Make a new account': 'नया खाता बनाएँ',
+        'I already have an account': 'मेरा खाता पहले से है',
         'Archive the %n chosen? Old records keep the name.':
             'चुने हुए %n संग्रह में डालें? पुराने रिकॉर्ड में नाम बना रहेगा।',
         'Delete the %n chosen for ever? Those already used will stay.':

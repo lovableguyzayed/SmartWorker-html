@@ -1747,7 +1747,8 @@ def logout():
 def splash():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'), code=303)
-    return render_template('splash.html')
+    return render_template('splash.html', language_chosen=(
+        session.get('lang') in i18n.LANGUAGES or request.cookies.get(LANGUAGE_COOKIE) in i18n.LANGUAGES))
 
 
 @app.route('/privacy')
@@ -1884,6 +1885,7 @@ def dashboard():
     return render_template('dashboard.html',
                          bell_count=waiting_behind_the_bell(),
                          total_workers=total_workers,
+                         nobody_yet=not total_workers and Worker.query.first() is None,
                          present_today=present_today,
                          absent_today=by_status.get('absent', 0),
                          leave_today=by_status.get('leave', 0),
