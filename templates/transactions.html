@@ -161,7 +161,7 @@
                 <h2 class="text-xl font-semibold text-gray-800" id="txn-modal-title">{{ _('Add Transaction') }}</h2>
                 <p class="text-gray-600 text-sm">{{ _('Payroll updates automatically') }}</p>
             </div>
-            <form method="POST" action="{{ url_for('transactions_save') }}" class="space-y-3">
+            <form method="POST" action="{{ url_for('transactions_save') }}" data-ask-sum="month" class="space-y-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="id" id="txn-id" value="">
                 <input type="hidden" name="redirect_to" value="{{ request.full_path }}">
@@ -170,7 +170,7 @@
                     <select name="worker_id" id="txn-worker" required class="w-full p-3 border border-lightGray rounded-xl">
                         <option value="">{{ _('Select worker…') }}</option>
                         {% for w in workers %}
-                        <option value="{{ w.id }}">{{ w.full_name }} ({{ w.worker_id }})</option>
+                        <option value="{{ w.id }}" data-ask-above="{{ ask_above_for(w) }}">{{ w.full_name }} ({{ w.worker_id }})</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -253,7 +253,7 @@
 
 <script nonce="{{ csp_nonce }}">
 function openTxnModal() {
-    document.getElementById('txn-modal-title').textContent = 'Add Transaction';
+    document.getElementById('txn-modal-title').textContent = {{ _('Add Transaction')|tojson }};
     document.getElementById('txn-id').value = '';
     // Left over from a previous edit otherwise, and a stale UTR on a new
     // payment is worse than none.
@@ -265,7 +265,7 @@ function closeTxnModal() {
     document.getElementById('txn-modal').classList.add('hidden');
 }
 function editTxn(id, workerId, type, amount, date, description, mode, reference) {
-    document.getElementById('txn-modal-title').textContent = 'Edit Transaction';
+    document.getElementById('txn-modal-title').textContent = {{ _('Edit Transaction')|tojson }};
     document.getElementById('txn-id').value = id;
     document.getElementById('txn-worker').value = workerId;
     document.getElementById('txn-type').value = type;

@@ -1157,7 +1157,7 @@ def inject_globals():
         company = CompanySetting.query.first()
         if current_user.is_admin:
             unread = Notification.query.filter_by(is_read=False).count()
-    return dict(company=company, unread_notifications=unread)
+    return dict(company=company, unread_notifications=unread, ask_above_for=ask_above)
 
 def roster_query(status='active'):
     """Workers with their assignments (and each assignment's site/project/task)
@@ -2408,7 +2408,7 @@ def worker_profile(worker_id):
                          month_attendance=month_attendance,
                          leave_balance=leave_balance,
                          recent_transactions=recent_transactions,
-                         see_pay=may_see_pay(worker),
+                         see_pay=may_see_pay(worker), ask_above=ask_above(worker),
                          projects=projects,
                          sites=sites,
                          tasks=tasks,
@@ -6000,6 +6000,9 @@ def supervisor_transaction():
     if amount <= 0:
         flash('Transaction amount must be greater than zero.', 'error')
         return redirect(back)
+    if amount > MAX_PAY_RATE:
+        flash(TOO_MUCH, 'error')
+        return redirect(back)
     # Same guard as transactions_save: see the note there for what a future
     # date does to the account. A mukadam picks the date off the team screen,
     # so this is less likely here, but the hole is the same hole.
@@ -7021,6 +7024,9 @@ def transactions_save():
     if amount <= 0:
         flash('Transaction amount must be greater than zero.', 'error')
         return redirect(redirect_to)
+    if amount > MAX_PAY_RATE:
+        flash(TOO_MUCH, 'error')
+        return redirect(redirect_to)
     try:
         txn_date = datetime.strptime(txn_date_raw, '%Y-%m-%d').date()
     except (TypeError, ValueError):
@@ -7309,6 +7315,9 @@ def worker_modify(worker_id):
         amount = parse_float(request.form.get('amount'), 0.0)
         if amount <= 0:
             flash('Please enter the payment amount.', 'error')
+            return redirect(url_for('worker_profile', worker_id=worker.id))
+        if amount > MAX_PAY_RATE:
+            flash(TOO_MUCH, 'error')
             return redirect(url_for('worker_profile', worker_id=worker.id))
         too_early = before_account_start(worker, effective_date)
         if too_early:
@@ -7738,6 +7747,8 @@ def api_worker_lookup():
             # not per user: a mukadam may book money for their own list and
             # nobody else's, so the answer can differ between two scans.
             'can_pay': may_record_transaction_for(current_user, worker),
+            'ask_above': (ask_above(worker) if may_record_transaction_for(current_user, worker) else None),
+            'sees_pay': may_see_pay(worker),
         },
         'attendance': _attendance_state(record),
         'closure': {
@@ -8000,6 +8011,7 @@ def _day_payload(on_date):
             'late_minutes': (record.late_minutes or 0) if record else 0,
             'where': where,
             'locked': locked,
+            'ask_above': ask_above(worker) if current_user.is_admin else None,
             'meta': attendance_row_meta(worker, record),
         })
 
@@ -8186,6 +8198,9 @@ def api_attendance_transaction():
         return jsonify({'success': False,
                         'messages': [{'category': 'error', 'text': 'Amount must be greater than zero.'}],
                         'day': _day_payload(on_date)}), 200
+    if amount > MAX_PAY_RATE:
+        return jsonify({'success': False, 'messages': [{'category': 'error', 'text': TOO_MUCH}],
+                        'day': _day_payload(on_date)}), 200
 
     # The same rule the two browser money routes enforce, in the same
     # words, so the one Hindi sentence already written covers all three.
@@ -8366,6 +8381,26 @@ def api_attendance_bulk():
     })
 
 
+#: Above this a mukadam is asked whether the sum is right. Not the worker's own
+#: month, as for the owner: that would tell him what the man earns.
+ASK_ABOVE = 10_000
+
+TOO_MUCH = 'That sum is too large. Check it and type it again.'
+
+
+def ask_above(worker):
+    """A sum above this is probably a nought too many, so the screen asks.
+
+    A month of his pay. Asked on the phone before it is sent, and not refused
+    here: with no internet nobody would be there to answer."""
+    if not may_see_pay(worker):
+        return ASK_ABOVE
+    month = {'monthly': worker.monthly_salary, 'daily': (worker.daily_rate or 0) * 30,
+             'hourly': (worker.hourly_rate or 0) * 30 * float(worker.standard_working_hours or 8),
+             'project': worker.project_rate}.get(worker.pay_type)
+    return int(round(month or 0)) or ASK_ABOVE
+
+
 def may_record_transaction_for(user, worker):
     """Who may book money against this worker, and on what terms.
 
@@ -8423,6 +8458,8 @@ def api_worker_transaction():
     if amount <= 0:
         messages.append({'category': 'error',
                          'text': 'Amount must be greater than zero.'})
+    elif amount > MAX_PAY_RATE:
+        messages.append({'category': 'error', 'text': TOO_MUCH})
 
     on_date = parse_date_or(request.form.get('date')) or today_ist()
     if on_date > today_ist():

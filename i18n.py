@@ -242,6 +242,9 @@ TRANSLATIONS = {
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
         'Left to mark: %(n)s': 'बाक़ी: %(n)s',
         'Left to mark': 'बाक़ी',
+        '{who}: {sum}. This is more than one month of pay ({month}). Is the sum right?':
+            '{who}: {sum}। यह एक महीने की कमाई ({month}) से ज़्यादा है। रक़म सही है?',
+        '{who}: {sum}. Is the sum right?': '{who}: {sum}। रक़म सही है?',
         'It is the only copy if the server is lost.': 'सर्वर ख़राब हुआ तो यही कॉपी काम आएगी।',
         'It lets you back in if you forget your password. Write it on paper.':
             'पासवर्ड भूल जाएँ तो इससे वापस आ सकेंगे। काग़ज़ पर लिख लें।',
@@ -1149,6 +1152,7 @@ TRANSLATIONS = {
             'एक साथ कई चुनने के लिए किसी लेन-देन को दबाकर रखें।',
         'No Transactions': 'कोई लेन-देन नहीं',
         'Add Transaction': 'लेन-देन जोड़ें',
+        'Edit Transaction': 'लेन-देन बदलें',
         'Payroll updates automatically': 'वेतन अपने-आप बदल जाएगा',
         'All transactions automatically update': 'सभी लेन-देन अपने-आप',
         'payroll — extra payments are added, advances and deductions are '
@@ -2264,6 +2268,7 @@ def translate_notes(text, lang):
 FLASH_MESSAGES = {
     'hi': {
         'Enter a valid last day.': 'सही आख़िरी दिन लिखें।',
+        'That sum is too large. Check it and type it again.': 'रक़म बहुत बड़ी है। देखकर दोबारा लिखें।',
         'Choose one: cut the day, or pay the full salary.': 'एक चुनें: दिन काटें, या पूरी तनख़्वाह दें।',
         'Saved: a day absent is cut from the monthly salary.':
             'सेव हो गया: न आने वाले दिन का पैसा महीने की तनख़्वाह से कटेगा।',

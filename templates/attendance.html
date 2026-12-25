@@ -1216,7 +1216,7 @@ function dvAddTxn() {
                       'bonus, extra_payment, incentive, refreshment', 'advance');
     if (!type) return;
     var amount = prompt('Amount (₹)');
-    if (!amount) return;
+    if (!amount || !sureOfSum(amount, row.ask_above, row.name, true)) return;
     dvPost('/api/attendance/transaction',
            { worker_id: row.id, txn_type: type.trim(), amount: amount.trim(),
              description: 'Added from the day view' }, null);

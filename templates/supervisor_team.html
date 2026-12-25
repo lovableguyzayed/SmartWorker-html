@@ -100,7 +100,7 @@
             <summary class="tap-target inline-flex items-center text-xs font-medium text-accent cursor-pointer">
                 {{ _('Add Transaction') }}
             </summary>
-            <form method="POST" action="{{ url_for('supervisor_transaction') }}" class="mt-3 space-y-2">
+            <form method="POST" action="{{ url_for('supervisor_transaction') }}" data-ask-sum="only" data-ask-above="{{ ask_above_for(worker) }}" data-who="{{ worker.full_name }}" class="mt-3 space-y-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="worker_id" value="{{ worker.id }}">
                 <input type="hidden" name="date" value="{{ on_date.isoformat() }}">

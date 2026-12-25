@@ -134,6 +134,29 @@
         return !question || window.confirm(question);
     }
 
+    /* A nought too many. Asked here, where it is typed, so that it is asked
+     * without a signal as well. `above` is a month of the worker's pay, or a
+     * round sum for a mukadam, who is not told what anybody earns. */
+    window.sureOfSum = function (sum, above, who, seesPay) {
+        sum = parseFloat(sum);
+        above = Number(above);
+        if (!(sum > above) || !above) return true;
+        var rupees = function (n) { return '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+        return window.confirm(syncText(seesPay ? 'bigSum' : 'bigSumOnly', '{who}: {sum}?')
+            .replace('{who}', (who || '').trim()).replace('{sum}', rupees(sum)).replace('{month}', rupees(above)));
+    };
+
+    /* <form data-ask-sum>: the figures are on the form, or on the worker
+     * chosen in it. */
+    function sureOfForm(form) {
+        var field = form.querySelector('[name=amount]');
+        if (!form.hasAttribute('data-ask-sum') || !field || !field.offsetParent) return true;
+        var chosen = form.querySelector('select[name=worker_id]');
+        var from = chosen ? chosen.options[chosen.selectedIndex] : form;
+        return window.sureOfSum(field.value, from && from.dataset.askAbove,
+            chosen ? from.textContent.replace(/\s*\([^)]*\)\s*$/, '') : form.dataset.who, form.dataset.askSum === 'month');
+    }
+
     function closest(target, selector) {
         return target && target.closest ? target.closest(selector) : null;
     }
@@ -156,7 +179,7 @@
     document.addEventListener('submit', function (event) {
         var form = closest(event.target, 'form');
         if (!form) return;
-        if (!confirmed(form)) { event.preventDefault(); return; }
+        if (!confirmed(form) || !sureOfForm(form)) { event.preventDefault(); return; }
         if (form.hasAttribute('data-act')) run(form, event);
     }, true);   // capture, so the question is asked before anything else submits
 
