@@ -2385,7 +2385,10 @@ def generate_worker_id(department):
     hold a CI001. Malformed legacy IDs are skipped rather than resetting the
     sequence to 1 and colliding.
     """
-    dept_prefix = (department or 'GN')[:2].upper()
+    # English letters and digits only: the ID is typed at the gate, where the
+    # keyboard has nothing else. निर्माण used to give नि001.
+    letters = re.sub('[^A-Za-z0-9]', '', department or '')
+    dept_prefix = letters[:2].upper() if len(letters) > 1 else 'GN'
     taken = {
         w.worker_id for w in
         Worker.query.filter(Worker.worker_id.like(f'{dept_prefix}%')).all()
@@ -3159,6 +3162,37 @@ def _wage_category_label(category):
     return i18n.translate('every worker', _current_lang())
 
 
+#: What the worker form offers until the owner makes his own in Settings.
+USUAL_DEPARTMENTS = ('Construction', 'Administration', 'Security',
+                     'Maintenance', 'Cleaning', 'Other')
+
+
+def department_choices(worker=None):
+    """[(name kept, name shown)] for the worker form.
+
+    His own departments from Settings, and any that a worker is already in.
+    Six usual names if he has made none. An archived one is not offered. The
+    department of the worker being edited always is, letter for letter:
+    without it the box opened empty, and he had to be put somewhere else
+    before anything about him could be saved.
+    """
+    made = Department.query.all()
+    hidden = {d.name.casefold() for d in made if d.status == 'archived'}
+    names = [d.name for d in made if d.status != 'archived']
+    if not names:
+        names = [n for n in USUAL_DEPARTMENTS if n.casefold() not in hidden]
+    used = db.session.query(Worker.department).distinct()
+    names += sorted(n for (n,) in used if n and n.casefold() not in hidden)
+
+    found = {}
+    if worker is not None and worker.department:
+        found[worker.department.casefold()] = worker.department
+    for name in names:
+        found.setdefault(name.casefold(), name)
+    return [(n, i18n.translate(n, _current_lang()) if n in USUAL_DEPARTMENTS else n)
+            for n in sorted(found.values(), key=lambda n: (n == 'Other', n.casefold()))]
+
+
 @app.route('/add_worker', methods=['GET', 'POST'])
 @admin_required
 def add_worker():
@@ -3326,6 +3360,7 @@ def add_worker():
     # Counting from the first of this month suits a business that pays by the
     # month. Whoever wants another day, or the joining date, changes it.
     return render_template('edit_worker.html', worker=None,
+                           departments=department_choices(),
                            first_of_month=today_ist().replace(day=1))
 
 def read_account_start(worker, form):
@@ -3570,7 +3605,8 @@ def edit_worker(worker_id):
 
         return redirect(url_for('worker_profile', worker_id=worker_id))
 
-    return render_template('edit_worker.html', worker=worker)
+    return render_template('edit_worker.html', worker=worker,
+                           departments=department_choices(worker))
 
 @app.route('/attendance')
 @login_required
@@ -6348,6 +6384,20 @@ def _save_entity(model, entity_label):
             entity.status = requested_status
         if entity.completion_date and entity.status == 'active':
             entity.status = 'completed'
+    elif model is Department:
+        # As long as the box on the worker it is copied into.
+        entity.name = clean_text(entity.name, 'department')
+        with db.session.no_autoflush:
+            same = next((d for d in Department.query.all() if d is not entity
+                         and d.name.casefold() == entity.name.casefold()), None)
+        if same:
+            name, archived = same.name, same.status == 'archived'
+            db.session.rollback()
+            if archived:
+                flash('%s is already here, but archived. Restore it below.' % name, 'info')
+            else:
+                flash('%s is already here.' % name, 'info')
+            return redirect(url_for('settings') + '#section-departments')
     elif model is WorkTask:
         entity.project_id = parse_int(request.form.get('project_id'), 0) or None
         entity.category = request.form.get('category', '').strip() or None

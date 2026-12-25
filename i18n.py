@@ -1690,8 +1690,8 @@ TRANSLATIONS = {
         'No attendance allowed': 'हाज़िरी नहीं लग सकती',
         'No attendance users yet.': 'अभी कोई हाज़िरी वाला उपयोगकर्ता नहीं।',
         'No change': 'कोई बदलाव नहीं',
-        'No departments yet. Worker forms also accept free-text departments.':
-            'अभी कोई विभाग नहीं। मज़दूर के फ़ॉर्म में विभाग सीधे लिखा भी जा सकता है।',
+        'No departments yet. The worker form shows six common names until you add your own here.':
+            'अभी कोई विभाग नहीं। जब तक आप यहाँ अपने नहीं जोड़ते, मज़दूर के फ़ॉर्म में छह आम नाम दिखते हैं।',
         'No modifications yet. Promotions, salary changes and category changes are recorded here.':
             'अभी कोई बदलाव नहीं। पदोन्नति, तनख़्वाह और श्रेणी के बदलाव यहाँ दर्ज होते हैं।',
         'No penalty': 'कोई जुर्माना नहीं',
@@ -2710,6 +2710,9 @@ _FLASH_PATTERNS_SOURCE = {
          _hi_money('{2} के लिए {0} ₹{1} सेव हुआ।')),
         (r'^(.+?) deleted successfully\.$', r'\1 हटा दिया गया।'),
         (r'^(.+?) name is required\.$', r'\1 का नाम ज़रूरी है।'),
+        (r'^(.+?) is already here\.$', r'\1 पहले से है।'),
+        (r'^(.+?) is already here, but archived\. Restore it below\.$',
+         r'\1 पहले से है, पर संग्रह में है। नीचे से वापस लाएँ।'),
         (r'^(.+?) saved successfully\.$', r'\1 सेव हो गया।'),
         # 'state' here is whatever the route chose (enabled, archived,
         # restored...), so this must not insist on a fixed word list.

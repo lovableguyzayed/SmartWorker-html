@@ -194,12 +194,9 @@
                     <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Department') }}</label>
                     <select name="department" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                         <option value="">{{ _('Select Department') }}</option>
-                        <option value="Construction" {{ 'selected' if worker and worker.department == 'Construction' }}>{{ _('Construction') }}</option>
-                        <option value="Administration" {{ 'selected' if worker and worker.department == 'Administration' }}>{{ _('Administration') }}</option>
-                        <option value="Security" {{ 'selected' if worker and worker.department == 'Security' }}>{{ _('Security') }}</option>
-                        <option value="Maintenance" {{ 'selected' if worker and worker.department == 'Maintenance' }}>{{ _('Maintenance') }}</option>
-                        <option value="Cleaning" {{ 'selected' if worker and worker.department == 'Cleaning' }}>{{ _('Cleaning') }}</option>
-                        <option value="Other" {{ 'selected' if worker and worker.department == 'Other' }}>{{ _('Other') }}</option>
+                        {% for name, shown in departments %}
+                        <option value="{{ name }}" {{ 'selected' if worker and worker.department == name }}>{{ shown }}</option>
+                        {% endfor %}
                     </select>
                 </div>
                 
