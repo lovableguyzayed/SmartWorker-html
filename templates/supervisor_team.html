@@ -52,7 +52,7 @@
                 <div class="text-xs text-gray-500">{{ worker.worker_id }}</div>
                 <div class="text-xs mt-1 {{ 'text-green-700' if rec else 'text-gray-500' }}">
                     {% if rec %}
-                        {{ _(rec.status|capitalize) }}
+                        {{ _(rec.day_name) }}
                         {% if rec.check_in_time %}· {{ rec.check_in_time.strftime('%H:%M') }}{% endif %}
                         {% if rec.check_out_time %}→ {{ rec.check_out_time.strftime('%H:%M') }}{% endif %}
                     {% else %}

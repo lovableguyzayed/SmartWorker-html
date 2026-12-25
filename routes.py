@@ -13,6 +13,7 @@ import time
 import calendar as _cal
 from datetime import datetime, date, timedelta
 from functools import wraps
+from types import SimpleNamespace
 from urllib.parse import urlparse
 from flask import render_template, request, redirect, url_for, flash, session, jsonify, make_response, g, get_flashed_messages, has_app_context, abort
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
@@ -399,6 +400,11 @@ def calculate_daily_wage_for_record(worker, attendance_record):
     # half-day rate their short hours would otherwise earn.
     if on_half_day_closure(worker, attendance_record.date):
         return daily_rate, 'full_day'
+
+    # Somebody said so. The hours are only a guess at it, and there are none
+    # to go by for a worker whose shift was never written.
+    if getattr(attendance_record, 'is_half_day', False):
+        return half_day_rate, 'half_day'
 
     scheduled_minutes = calculate_scheduled_minutes_for_day(worker, attendance_record.date)
     worked_minutes = calculate_worked_minutes_for_record(attendance_record)
@@ -2759,7 +2765,10 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         # Absent on a day the office shut at half day is not an absence to
         # charge for: those rows are left out of the salary calculation.
         half_days = half_day_closure_dates(worker, period_start, period_end)
-        salary_records = [r for r in attendance_records
+        # A half day marked then is the office's half day, not the worker's.
+        salary_records = [SimpleNamespace(date=r.date, status=r.status)
+                          if r.date in half_days else r
+                          for r in attendance_records
                           if not (r.status == 'absent' and r.date in half_days)]
         excused = len(attendance_records) - len(salary_records)
         salary_breakdown = salary.compute(
@@ -4266,6 +4275,40 @@ def _go_home(worker, record, at):
     return message
 
 
+#: What the "Half day" button sends.
+HALF_DAY = 'half'
+
+
+def write_half_day(worker, record, on_date):
+    """Half his shift, from its start, and the word of whoever said so."""
+    scheduled = calculate_scheduled_minutes_for_day(worker, on_date) or 480
+    begin = _shift_hours(worker, on_date)[0] or _attendance_timestamp(on_date)
+    record.status = 'present'
+    record.leave_type = AttendanceRecord.HALF
+    record.check_in_time = begin
+    record.check_out_time = begin + timedelta(minutes=int(scheduled / 2))
+    record.late_minutes = 0
+    record.overtime_minutes = 0
+
+
+def _said_of_half_day(worker, record):
+    """What the half day does to his pay, as flash() takes it. On a monthly
+    salary it may do nothing, and a button that quietly does nothing is how
+    somebody is paid for a day he was not there."""
+    name = worker.full_name
+    if worker.pay_type == 'daily':
+        pay = calculate_daily_wage_for_record(worker, record)[0]
+        return f'{name}: half day written, {money.money(pay)}.', 'success'
+    if worker.pay_type == 'monthly':
+        if resolve_salary_policy(worker)['absence_deduction_enabled']:
+            return f'{name}: half day written. It counts as half a day absent.', 'success'
+        return (f'{name}: half day written, but no pay is cut. The cut for absence is '
+                f'switched off in Settings.', 'warning')
+    if worker.pay_type == 'project':
+        return f'{name}: half day written. The contract amount does not change.', 'success'
+    return f'{name}: half day written.', 'success'
+
+
 @app.route('/mark_attendance', methods=['POST'])
 @login_required
 def mark_attendance():
@@ -4277,8 +4320,9 @@ def mark_attendance():
     marked_via = request.form.get('marked_via', 'manual')
     redirect_target = safe_redirect_target(request.form.get('redirect_to'), url_for('attendance', date=attendance_date.isoformat()))
 
-    going_home = request.form.get('status') == GONE_HOME and 'bulk_action' not in request.form
-    if request.form.get('status') not in VALID_ATTENDANCE_STATUSES and not going_home:
+    one_worker = 'bulk_action' not in request.form
+    if request.form.get('status') not in VALID_ATTENDANCE_STATUSES and not (
+            one_worker and request.form.get('status') in (GONE_HOME, HALF_DAY)):
         flash('Invalid attendance status.', 'error')
         return redirect(redirect_target)
 
@@ -4410,7 +4454,22 @@ def mark_attendance():
             feedback_message = _go_home(worker, existing, _attendance_timestamp(attendance_date))
             existing.marked_by = current_user.id
             existing.marked_via = marked_via
-        elif _at_work(existing):
+        elif status == HALF_DAY:
+            # The owner only: refused above to everybody else.
+            record = existing
+            if record is None:
+                assignment = next((a for a in worker.assignments
+                                   if assignment_active_on(a, attendance_date)), None)
+                record = AttendanceRecord(worker_id=worker_id, date=attendance_date,
+                                          site_id=assignment.site_id if assignment else None)
+                db.session.add(record)
+            write_half_day(worker, record, attendance_date)
+            record.marked_by = current_user.id
+            record.marked_via = marked_via
+            db.session.flush()
+            feedback_message, feedback_category = _said_of_half_day(worker, record)
+        elif _at_work(existing) and not (existing.is_half_day and current_user.is_admin):
+            # A half day the owner marks present is a correction: see below.
             # Pressing "present" again on a man who is here used to send him
             # home, at half a day's pay if it was still morning. Now the mark
             # stands. Late for a man marked present is a real change.
@@ -7089,6 +7148,9 @@ def worker_assignment_end(worker_id, assignment_id):
 def attendance_adjust(record_id):
     record = tenant_get_or_404(AttendanceRecord, record_id)
     worker = tenant_get_or_404(Worker, record.worker_id)
+    was_half = record.is_half_day and (record.check_in_time, record.check_out_time)
+    if was_half:
+        record.leave_type = None
 
     status = request.form.get('status', record.status)
     if status in ('present', 'absent', 'late', 'leave'):
@@ -7112,6 +7174,11 @@ def attendance_adjust(record_id):
         if check_in and check_out and check_out <= check_in:
             # Overnight shift — checkout lands on the next day
             record.check_out_time = check_out + timedelta(days=1)
+        # Saved with the same hours, say to add a note, it is still half a
+        # day. With other hours, the hours speak.
+        if was_half and [t and t.strftime('%H:%M') for t in was_half] == [
+                t and t.strftime('%H:%M') for t in (record.check_in_time, record.check_out_time)]:
+            record.leave_type = AttendanceRecord.HALF
         if record.status == 'present' and check_in and is_late_check_in(worker, record.date, check_in):
             record.status = 'late'
         record.late_minutes = calculate_late_minutes_for_record(worker, record)
@@ -7203,6 +7270,8 @@ def attendance_row_meta(worker, record):
         if record.check_out_time:
             clock += ' → ' + _fmt_clock(record.check_out_time)
         parts.append(clock)
+        if record.is_half_day:
+            parts.append(word('Half Day'))
         if record.late_minutes and record.late_minutes > 0:
             parts.append(word('%(count)sm late')
                          % {'count': record.late_minutes})
@@ -7359,6 +7428,7 @@ def _attendance_rows(on_date):
         rows.append({
             'id': worker.id,
             'status': record.status if record else None,
+            'half': bool(record and record.is_half_day),
             'open': _shift_is_open(record),
             'meta': attendance_row_meta(worker, record),
             'locked': bool(closure and not closure.allow_attendance),
@@ -7561,6 +7631,7 @@ def _day_payload(on_date):
             'worker_id': worker.worker_id,
             'department': worker.department,
             'status': record.status if record else None,
+            'half': bool(record and record.is_half_day),
             'check_in': _fmt_clock(record.check_in_time) if record else None,
             'check_out': _fmt_clock(record.check_out_time) if record else None,
             # 24h values for the time inputs, which need HH:MM
@@ -7715,6 +7786,8 @@ def api_attendance_times():
     _log_attendance_edit(worker, on_date, 'check_out',
                          _fmt_clock(record.check_out_time), _fmt_clock(check_out))
 
+    if record.is_half_day:
+        record.leave_type = None      # the hours speak now
     record.check_in_time = check_in
     record.check_out_time = check_out
     record.marked_by = current_user.id
@@ -8121,6 +8194,7 @@ def api_mark_attendance():
         'row': {
             'id': worker_id,
             'status': record.status if record else None,
+            'half': bool(record and record.is_half_day),
             'open': _shift_is_open(record),
             'meta': attendance_row_meta(worker, record) if worker else None,
         },
@@ -8616,6 +8690,10 @@ class CalendarDay:
 
     def __init__(self, status):
         self.status = status
+
+    @property
+    def day_name(self):
+        return (self.status or '').capitalize()
 
 
 # ============================================================

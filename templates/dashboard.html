@@ -307,6 +307,7 @@
                     'leave':   ('#3b82f6', '#2563eb', _('Leave')),
                 } %}
                 {% set dot, color, label = status_style.get(attendance.status, ('#9ca3af', '#6b7280', _(attendance.status|capitalize))) %}
+                {% if attendance.is_half_day %}{% set label = _(attendance.day_name) %}{% endif %}
                 <span class="att-status" style="color: {{ color }}">
                     <span class="att-dot" style="background: {{ dot }}"></span>{{ label }}
                 </span>

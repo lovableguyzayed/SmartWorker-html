@@ -307,7 +307,7 @@
                     <td>{{ a.start_date|ldate('%d %b %y') }}</td>
                     <td>{{ a.end_date|ldate('%d %b %y') if a.end_date else _('Ongoing') }}</td>
                     <td>{{ a.worked_days() }}</td>
-                    <td class="capitalize">{{ _(a.status|capitalize) }}</td>
+                    <td class="capitalize">{{ _(a.day_name) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

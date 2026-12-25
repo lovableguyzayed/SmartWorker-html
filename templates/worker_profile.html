@@ -620,7 +620,7 @@
                     </div>
                 </div>
                 <div class="{% if record.status == 'present' %}bg-green-100 text-green-800{% elif record.status == 'absent' %}bg-red-100 text-red-800{% else %}bg-yellow-100 text-yellow-800{% endif %} px-3 py-1 rounded-full text-xs font-medium">
-                    {{ record.status|lterm }}
+                    {{ _(record.day_name) }}
                 </div>
             </div>
             {% endfor %}

@@ -175,7 +175,8 @@ def _bulk_attendance(action):
             continue
 
         previous = record.status if record else None
-        here = R._at_work(record)
+        # A half day marked present is a correction to a whole one.
+        here = R._at_work(record) and not record.is_half_day
         if not record:
             record = AttendanceRecord(worker_id=worker.id, date=on_date, status=action)
             db.session.add(record)
@@ -189,22 +190,7 @@ def _bulk_attendance(action):
             record.late_minutes = record.late_minutes or 0
             record.leave_type = None
         elif action == 'half_day':
-            # Half day is not a stored status — it is derived from how long the
-            # shift ran (see calculate_daily_wage_for_record). So write a shift
-            # of exactly half the scheduled minutes and let the pay engine
-            # classify it, instead of inventing a status the rest of the app
-            # would not understand.
-            scheduled = R.calculate_scheduled_minutes_for_day(worker, on_date) or 480
-            if worker.start_time:
-                begin = datetime.combine(on_date, worker.start_time)
-            else:
-                begin = R._attendance_timestamp(on_date)
-            record.status = 'present'
-            record.check_in_time = begin
-            record.check_out_time = begin + timedelta(minutes=int(scheduled / 2))
-            record.late_minutes = 0
-            record.leave_type = None
-            record.overtime_minutes = 0
+            R.write_half_day(worker, record, on_date)
         elif action in ('absent', 'leave'):
             record.check_in_time = None
             record.check_out_time = None

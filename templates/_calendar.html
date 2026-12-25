@@ -55,7 +55,7 @@
            after this one in custom.css so somebody who did work that day is
            still coloured by what they did. #}
         {% set closed = clo and not clo.allow_attendance %}
-        {% set state = _(status|capitalize) if status else (_('Closed') if closed else _('Not marked')) %}
+        {% set state = _(rec.day_name) if status else (_('Closed') if closed else _('Not marked')) %}
         {% set linked = cal_link_search is defined and cal_link_search and in_month %}
         {% set tag = 'a' if linked else 'div' %}
         <{{ tag }} class="cal-cell{{ ' other' if not in_month }}{{ ' closed' if closed }}{{ ' ' ~ status if status }}{{ ' cal-selected' if is_selected }}{{ ' cal-today' if is_today and not is_selected }}"

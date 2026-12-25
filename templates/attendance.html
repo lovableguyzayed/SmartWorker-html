@@ -112,12 +112,14 @@
 }
 .ep-group i { color: #6b7280; font-size: 0.8rem; }
 .ep-row {
-    display: flex; align-items: center; gap: 0.6rem;
+    /* The name, then the buttons under it. Beside them the name had 94px of a
+       360px phone, and a fifth button would have left it 45. */
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;
     padding: 0.85rem 0;
     border-bottom: 1px solid #f1f3f5;
 }
 .ep-row:last-child { border-bottom: 0; }
-.ep-row-main { flex: 1; min-width: 0; }
+.ep-row-main { flex: 1 1 100%; min-width: 0; }
 .ep-name {
     display: -webkit-box; font-size: 0.98rem; font-weight: 700; color: #111827;
     line-height: 1.3;
@@ -141,7 +143,7 @@
     white-space: nowrap;
 }
 
-.ep-pills { display: flex; gap: 0.3rem; flex-shrink: 0; }
+.ep-pills { display: flex; gap: 0.3rem; flex: 1 1 100%; min-width: 0; }
 .ep-pill {
     /* The ::after overlay below was meant to buy a 44px hit area from a 36px
        button, but neighbouring pills are only 0.3rem apart, so the overlays
@@ -149,23 +151,27 @@
        hit-testing, not by box size. On a touch screen the button itself is
        now 44px and the overlay only rounds off the gap. */
     position: relative;
-    width: 2.25rem; height: 2.25rem;
+    flex: 1 1 0; min-width: 0; min-height: 3rem; padding: 0.25rem 0;
     border: 0; border-radius: 0.65rem;
-    display: flex; align-items: center; justify-content: center;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-size: 0.85rem;
     transition: filter 0.12s ease;
 }
 .ep-pill::after { content: ''; position: absolute; inset: -0.25rem; }
 .ep-pill:active:not(:disabled) { filter: brightness(0.92); }
 .ep-pill:disabled { opacity: 0.4; }
-.ep-pill-present { background: #dcfce7; color: #16a34a; }
-.ep-pill-absent  { background: #fee2e2; color: #dc2626; }
-.ep-pill-late    { background: #fef3c7; color: #b45309; }
-.ep-pill-leave   { background: #dbeafe; color: #2563eb; }
-.ep-pill-on.ep-pill-present { background: #22c55e; color: #fff; }
-.ep-pill-on.ep-pill-absent  { background: #ef4444; color: #fff; }
-.ep-pill-on.ep-pill-late    { background: #eab308; color: #fff; }
-.ep-pill-on.ep-pill-leave   { background: #3b82f6; color: #fff; }
+.ep-pill span { font-size: 0.72rem; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.ep-pill-present { background: #dcfce7; color: #166534; }
+.ep-pill-absent  { background: #fee2e2; color: #991b1b; }
+.ep-pill-late    { background: #fef3c7; color: #92400e; }
+.ep-pill-leave   { background: #dbeafe; color: #1e40af; }
+.ep-pill-half    { background: #f3e8ff; color: #6b21a8; }
+/* Dark enough for white letters to be read on them in the sun. */
+.ep-pill-on.ep-pill-present { background: #15803d; color: #fff; }
+.ep-pill-on.ep-pill-absent  { background: #b91c1c; color: #fff; }
+.ep-pill-on.ep-pill-late    { background: #a16207; color: #fff; }
+.ep-pill-on.ep-pill-leave   { background: #1d4ed8; color: #fff; }
+.ep-pill-on.ep-pill-half    { background: #7e22ce; color: #fff; }
 .ep-locked { font-size: 0.7rem; color: #6b7280; background: #f3f4f6; padding: 0.35rem 0.6rem; border-radius: 0.6rem; }
 
 /* Day detail panel ------------------------------------------------------ */
@@ -247,11 +253,12 @@
    at 44px plus the 0.3rem gaps come to 190px of a 390px screen, and the
    worker name beside them already wraps to two lines. */
 @media (pointer: coarse) {
-    .ep-pill { width: 2.75rem; height: 2.75rem; }
     .ep-pill::after { inset: 0; }
     /* Padding, not line-height: a name that wraps to two lines would get
        44px between the lines and fall apart. */
     .ep-name, .dv-name { display: inline-block; min-height: 2.75rem; padding-block: 0.4rem; }
+    /* The name's room for a thumb left a gap above the line under it. */
+    .ep-row .ep-meta { margin-top: -0.6rem; }
     .ep-adjust { min-height: 2.75rem; padding-left: 0.75rem; padding-right: 0.75rem; }
     .ep-tab { min-height: 2.75rem; display: inline-flex; align-items: center; }
 }
@@ -496,17 +503,20 @@
             {% if not row_locked %}
             <div class="ep-pills" data-role="pills">
                 {# No record is NOT the same as marked absent — leave every pill pale. #}
-                {% set current_status = data.attendance.status if data.attendance else none %}
-                {% for value, cls, icon in [
-                    ('present', 'present', 'fa-check'),
-                    ('absent',  'absent',  'fa-xmark'),
-                    ('late',    'late',    'fa-clock'),
-                    ('leave',   'leave',   'fa-house')] %}
+                {% set current_status = ('half' if data.attendance.is_half_day else data.attendance.status) if data.attendance else none %}
+                {# Half a day cuts pay, so only the owner is offered it. #}
+                {% for value, cls, icon, label in [
+                    ('present', 'present', 'fa-check',  _('Present')),
+                    ('absent',  'absent',  'fa-xmark',  _('Absent')),
+                    ('late',    'late',    'fa-clock',  _('Late')),
+                    ('leave',   'leave',   'fa-house',  _('Leave'))]
+                    + ([('half', 'half', 'fa-adjust', _('Half Day'))] if current_user.is_admin else []) %}
                 <button type="button" data-status="{{ value }}"
                         class="ep-pill ep-pill-{{ cls }}{{ ' ep-pill-on' if current_status == value else '' }}"
-                        aria-label="{{ _('Mark') }} {{ value|lterm }}"
+                        aria-label="{{ _('Mark') }} {{ label }}"
                         data-act="markWorker" data-act-args='[{{ data.worker.id }}, "{{ value }}"]'>
                     <i class="fa-solid {{ icon }}"></i>
+                    <span>{{ label }}</span>
                 </button>
                 {% endfor %}
             </div>
@@ -745,7 +755,7 @@ function epApplyRow(row) {
         if (meta) meta.textContent = row.meta;
     }
     el.querySelectorAll('.ep-pill').forEach(function (pill) {
-        pill.classList.toggle('ep-pill-on', pill.dataset.status === row.status);
+        pill.classList.toggle('ep-pill-on', pill.dataset.status === (row.half ? 'half' : row.status));
     });
     var gone = el.querySelector('.ep-gone');
     if (gone) gone.classList.toggle('hidden', !row.open);
@@ -1111,7 +1121,7 @@ function dvRender(day) {
         // not offer to change it.
         if (r.status) {
             h += '<span class="dv-state dv-state-' + r.status + '">' +
-                 dvEsc(DV_STATUS_LABEL[r.status] || r.status) + '</span>';
+                 dvEsc(DV_STATUS_LABEL[r.half ? 'half_day' : r.status] || r.status) + '</span>';
         } else if (r.locked) {
             // Nobody was expected: the plant was shut and attendance is
             // locked for this date. "Not marked" here read as an omission

@@ -1968,6 +1968,10 @@ _NOTE_PATTERNS_SOURCE = {
          r'कटौती: \1 दिन × ₹\2 = ₹\3।'),
         (r'^Paid leave allowance (\S+) day\(s\) covered (\S+) absence\(s\) and (\S+) leave\(s\)\.$',
          r'\1 दिन की मिलने वाली छुट्टी से \2 ग़ैरहाज़िरी और \3 छुट्टी भर गई।'),
+        (r'^(\d+) half day\(s\) count as (\S+) day\(s\) absent\.$',
+         r'\1 आधे दिन, यानी \2 दिन की ग़ैरहाज़िरी।'),
+        (r'^Absence deduction is switched off, so (\d+) half day\(s\) were not charged\.$',
+         r'ग़ैरहाज़िरी पर कटौती बंद है, इसलिए \1 आधे दिन की कटौती नहीं हुई।'),
         (r'^Absence deduction is switched off, so (\d+) absent day\(s\) were not charged\.$',
          r'ग़ैरहाज़िरी पर कटौती बंद है, इसलिए \1 ग़ैरहाज़िर दिन की कटौती नहीं हुई।'),
         (r'^(\d+) attendance record\(s\) before the joining date were ignored\.$',
@@ -2416,6 +2420,14 @@ def bulk_noun(word, lang):
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
+        (r'^(.+): half day written, (₹\S+)\.$', r'\1: आधा दिन लिखा गया, \2।'),
+        (r'^(.+): half day written\. It counts as half a day absent\.$',
+         r'\1: आधा दिन लिखा गया। यह आधे दिन की ग़ैरहाज़िरी गिना जाएगा।'),
+        (r'^(.+): half day written, but no pay is cut\. The cut for absence is switched off in Settings\.$',
+         r'\1: आधा दिन लिखा गया, पर पैसा नहीं कटेगा। सेटिंग्स में ग़ैरहाज़िरी की कटौती बंद है।'),
+        (r'^(.+): half day written\. The contract amount does not change\.$',
+         r'\1: आधा दिन लिखा गया। ठेके की रक़म नहीं बदलती।'),
+        (r'^(.+): half day written\.$', r'\1: आधा दिन लिखा गया।'),
         (r'^(.+): the whole shift was written, (.+) to (.+)\. If that is not right, use Adjust times\.$',
          r'\1: पूरी शिफ़्ट लिखी गई, \2 से \3। ग़लत हो तो “समय बदलें” दबाएँ।'),
         (r'^(.+): the whole shift was written, (.+) to (.+)\. If that is not right, tell the Administrator\.$',

@@ -241,7 +241,7 @@ def split_attendance(records, window_start: date, window_end: date) -> dict:
     Anything dated before the worker joined is ignored outright, which is the
     single rule that stops a pre-joining absence from being deducted.
     """
-    counts = {'present': 0, 'late': 0, 'absent': 0, 'leave': 0,
+    counts = {'present': 0, 'late': 0, 'absent': 0, 'leave': 0, 'half': 0,
               'before_joining': 0, 'outside_period': 0}
     for rec in records:
         if rec.date < window_start:
@@ -255,7 +255,9 @@ def split_attendance(records, window_start: date, window_end: date) -> dict:
             continue
         if rec.status in counts:
             counts[rec.status] += 1
-    counts['payable_present'] = counts['present'] + counts['late']
+        counts['half'] += bool(getattr(rec, 'is_half_day', False))
+    # A half day is one of the present or late ones, and half of it is not.
+    counts['payable_present'] = counts['present'] + counts['late'] - counts['half'] / 2
     return counts
 
 
@@ -365,7 +367,10 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     charge_unmarked = (policy['unmarked_days'] == 'absent'
                        and unmarked_days > 0
                        and not (policy['joining_mode'] == 'attendance' and joined_midway))
-    absent_for_allowance = counts['absent'] + (unmarked_days if charge_unmarked else 0)
+    # Half a day is half an absence: covered by the paid leave, charged or not
+    # charged, by the same rule the employer chose for a whole one.
+    absent_for_allowance = (counts['absent'] + counts['half'] / 2
+                            + (unmarked_days if charge_unmarked else 0))
 
     leave_info = apply_leave_allowance(absent_for_allowance, counts['leave'], policy,
                                        carried_leave_balance)
@@ -456,6 +461,12 @@ def compute(worker, policy, records, period_start: date, period_end: date,
             'Absence deduction is switched off, so %d absent day(s) were not charged.'
             % counts['absent']
         )
+    # Only when somebody marked one, so an ordinary month keeps its lines.
+    if counts['half']:
+        explanation.append(
+            ('%d half day(s) count as %g day(s) absent.' % (counts['half'], counts['half'] / 2))
+            if policy['absence_deduction_enabled'] else
+            'Absence deduction is switched off, so %d half day(s) were not charged.' % counts['half'])
     # Only when it changed the money.
     #
     # This said it both ways round at first — the paid case too, so that a
@@ -551,6 +562,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         'late_days': counts['late'],
         'payable_present_days': counts['payable_present'],
         'absent_days': counts['absent'],
+        'half_days': counts['half'],
         'leave_days': counts['leave'],
         # Days of this period with no attendance row at all, and how many of
         # them this policy charged for. Both are reported whatever the

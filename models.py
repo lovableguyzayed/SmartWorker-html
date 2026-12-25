@@ -616,6 +616,20 @@ class AttendanceRecord(db.Model):
     notes = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime, default=now_ist)
 
+    #: In leave_type, on a day that is not leave: somebody said "half a day".
+    #: Worked out from the hours alone it was lost on a worker with no shift
+    #: written, who was paid the whole day, and on every monthly one.
+    HALF = 'half'
+
+    @property
+    def is_half_day(self):
+        return self.leave_type == self.HALF and self.status in ('present', 'late')
+
+    @property
+    def day_name(self):
+        """The day in a word, for a screen to translate."""
+        return 'Half Day' if self.is_half_day else (self.status or '').capitalize()
+
     @property
     def worked_minutes(self):
         if not self.check_in_time or not self.check_out_time:

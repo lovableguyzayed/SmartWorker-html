@@ -557,7 +557,7 @@ function paintGoneHome(waiting) {
     if (!MARKS.includes(item.url)) return;
     const said = new URLSearchParams(item.body);
     const what = said.get('status') || said.get('action');
-    if (!['present', 'late', 'absent', 'leave', 'gone', 'close'].includes(what)) return;
+    if (!['present', 'late', 'absent', 'leave', 'half', 'gone', 'close'].includes(what)) return;
     const who = said.get('worker_id');
     document.querySelectorAll('[data-gone]').forEach((el) => {
       if (el.dataset.date !== said.get('date') || (who && el.dataset.gone !== who)) return;
