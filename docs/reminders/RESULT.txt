@@ -23,11 +23,13 @@ PASS three marks wait on the phone
 PASS the app opens with no internet and says what waits
 PASS with the app closed it says so
 PASS and at once when the internet is back
+PASS in place of the other one
 PASS opened, they go
 PASS and that message goes too
 PASS old_dues, 30 Dec 10:42
 PASS   pressed: /dues
-FAIL security, 30 Dec 10:42
+PASS security, 30 Dec 10:42
+PASS   pressed: /notifications
 PASS still_here, 30 Dec 20:12
 PASS   pressed: /attendance
 PASS day_account, 30 Dec 21:12
@@ -54,18 +56,21 @@ PASS nothing of the owner is there
 PASS his own money comes
 PASS and only his own
 PASS still only his own the next morning
+PASS the screen says so
+PASS and opens the phone's own settings
 PASS all of them in Hindi, months later too
 
 Shown while the app was closed:
-test:1798208727734 | याद दिलाने वाला संदेश ऐसा दिखेगा | इसे दबाएँ, यही स्क्रीन खुलेगी।
-attendance:20261226:am | 6 मज़दूरों की हाज़िरी बाक़ी | दबाकर अभी लगाएँ। / Dec 25, 2026 7:55 PM तक की जानकारी
-backup:20261226 | अभी तक कोई बैकअप नहीं लिया | सर्वर ख़राब हुआ तो यही कॉपी काम आएगी। दबाकर डाउनलोड करें। / Dec 25, 2026 7:55 PM तक की जानकारी
-projects:20261226:tomorrow | कल आख़िरी दिन: Sadak Kaam | काम पूरा हो गया हो तो पूरा होने की तारीख़ लिख दें। / Dec 25, 2026 7:55 PM तक की जानकारी
-holidays:20261226:1-3 | 29 दिसंबर को छुट्टी: Mela | उस दिन हाज़िरी नहीं लगेगी। / Dec 25, 2026 7:55 PM तक की जानकारी
-attendance:20261226:pm | 6 मज़दूरों की हाज़िरी बाक़ी | दिन ख़त्म होने वाला है। भूलने से पहले लगा दें। / Dec 25, 2026 7:55 PM तक की जानकारी
-backup:20261227 | अभी तक कोई बैकअप नहीं लिया | सर्वर ख़राब हुआ तो यही कॉपी काम आएगी। दबाकर डाउनलोड करें। / Dec 25, 2026 7:55 PM तक की जानकारी
-projects:20261227:today | आज आख़िरी दिन: Sadak Kaam | काम पूरा हो गया हो तो पूरा होने की तारीख़ लिख दें। / Dec 25, 2026 7:55 PM तक की जानकारी
+test:1798209634991 | याद दिलाने वाला संदेश ऐसा दिखेगा | इसे दबाएँ, यही स्क्रीन खुलेगी।
+attendance:20261226:am | 6 मज़दूरों की हाज़िरी बाक़ी | दबाकर अभी लगाएँ। / Dec 25, 2026 8:10 PM तक की जानकारी
+backup:20261226 | अभी तक कोई बैकअप नहीं लिया | सर्वर ख़राब हुआ तो यही कॉपी काम आएगी। दबाकर डाउनलोड करें। / Dec 25, 2026 8:10 PM तक की जानकारी
+projects:20261226:tomorrow | कल आख़िरी दिन: Sadak Kaam | काम पूरा हो गया हो तो पूरा होने की तारीख़ लिख दें। / Dec 25, 2026 8:10 PM तक की जानकारी
+holidays:20261226:1-3 | 29 दिसंबर को छुट्टी: Mela | उस दिन हाज़िरी नहीं लगेगी। / Dec 25, 2026 8:10 PM तक की जानकारी
+attendance:20261226:pm | 6 मज़दूरों की हाज़िरी बाक़ी | दिन ख़त्म होने वाला है। भूलने से पहले लगा दें। / Dec 25, 2026 8:10 PM तक की जानकारी
+backup:20261227 | अभी तक कोई बैकअप नहीं लिया | सर्वर ख़राब हुआ तो यही कॉपी काम आएगी। दबाकर डाउनलोड करें। / Dec 25, 2026 8:10 PM तक की जानकारी
+projects:20261227:today | आज आख़िरी दिन: Sadak Kaam | काम पूरा हो गया हो तो पूरा होने की तारीख़ लिख दें। / Dec 25, 2026 8:10 PM तक की जानकारी
 old_dues:20261230 | ₹27,680 30 दिन या ज़्यादा से बाक़ी | 60 दिन: ₹25,700 · Ramesh Kumar, Suresh, Mohan Lal, Gopal Das और 1 / 30 दिन: ₹1,980 · Kamla Devi
+security:20261230:2 | नए फ़ोन से लॉगिन हुआ | Namuna Malik · 25 Dec, 08:16 PM और 1 / यह आप नहीं थे तो अभी पासवर्ड बदलें।
 still_here:20261230 | “घर गया” नहीं दबा: 1 | Suresh. ओवरटाइम तभी जुड़ेगा।
 day_account:20261230 | आज: 1 हाज़िर, 0 ग़ैरहाज़िर | ₹0 दिया। हाज़िरी बाक़ी: 5।
 week_account:20270103 | इस हफ़्ते ₹0 दिया | कुल 1 दिन की हाज़िरी।
