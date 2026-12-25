@@ -250,24 +250,48 @@ check('and the phone has not been asked anything yet', 'granted=true' in re.sub(
 until(lambda: js("(() => { const c = document.getElementById('remind-card'); c && c.scrollIntoView({block: 'center'}); return !!c; })()", 2), 20)
 time.sleep(1.5)
 photo('01-home-card')
-# Two fingers, sent through the phone's own view: it is the shell that lets
-# them, whatever the page says.
-def pinch(by):
-    for page in pages():
-        line = websocket.create_connection(page['webSocketDebuggerUrl'], timeout=30, suppress_origin=True)
-        line.send(json.dumps({'id': 1, 'method': 'Input.synthesizePinchGesture', 'params': {
-            'x': 180, 'y': 300, 'scaleFactor': by, 'relativeSpeed': 400}}))
-        while json.loads(line.recv()).get('id') != 1:
-            pass
-        line.close()
-    time.sleep(1)
+# Two real fingers on the glass, written to the touch screen itself. A pinch
+# sent through the page's debugger goes round the shell, and worked even when
+# the shell let nobody zoom.
+def pinch(start, end, steps=12):
+    glass = next((block.split('\n')[0].split()[-1] for block in sh('su 0 getevent -lp').split('add device')
+                  if 'ABS_MT_SLOT' in block and 'ABS_MT_TRACKING_ID' in block), None)
+    if not glass:
+        print('    no touch screen found', flush=True)
+        return None
+    wide = 32767
+    lines = []
+
+    def put(kind, code, value):
+        lines.append('sendevent %s %d %d %d' % (glass, kind, code, value))
+    for step in range(steps + 1):
+        apart = start + (end - start) * step / steps
+        for finger, side in ((0, -1), (1, 1)):
+            put(3, 47, finger)                                  # which finger
+            if not step:
+                put(3, 57, 700 + finger)                        # it comes down
+                put(1, 330, 1)
+            put(3, 53, wide // 2)
+            put(3, 54, int(wide * (0.45 + side * apart / 2)))
+            put(3, 58, 100)
+        put(0, 0, 0)
+    for finger in (0, 1):
+        put(3, 47, finger)
+        put(3, 57, 4294967295)                                  # and goes up
+    put(1, 330, 0)
+    put(0, 0, 0)
+    with open('/tmp/pinch.sh', 'w') as fh:
+        fh.write('\n'.join(lines) + '\n')
+    adb('push', '/tmp/pinch.sh', '/data/local/tmp/pinch.sh')
+    sh('su 0 sh /data/local/tmp/pinch.sh')
+    time.sleep(1.5)
     return js('visualViewport.scale')
 
 
-big = pinch(2)
+big = pinch(0.12, 0.45)
 photo('01-two-fingers')
 check('two fingers make the page bigger', (big or 0) > 1.4)
-print('    scale', big, '->', pinch(0.3), flush=True)
+print('    scale', big, '->', pinch(0.5, 0.08), flush=True)
 js("document.getElementById('remind-card').scrollIntoView({block: 'center'})")
 
 js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
