@@ -415,15 +415,7 @@ const SmartWorker = {
                 }
             }
         });
-        
-        // Handle network status
-        window.addEventListener('online', () => {
-            this.utils.showToast('Connection restored', 'success');
-        });
-        
-        window.addEventListener('offline', () => {
-            this.utils.showToast('Connection lost', 'warning');
-        });
+        // No internet, and internet again, are said by the bar of offline-sync.js.
     },
     
     loadUserPreferences() {

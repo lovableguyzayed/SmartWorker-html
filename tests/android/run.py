@@ -177,12 +177,12 @@ def sign_in(mobile, password):
 
 
 def tap_text(*texts):
-    """Press something on the phone's own screen by its words."""
+    """Press something on the phone's own screen by how its words begin."""
     for _ in range(12):
         sh('uiautomator dump /sdcard/ui.xml', ok=True)
         ui = sh('cat /sdcard/ui.xml')
         for text in texts:
-            m = re.search(r'text="[^"]*%s[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui)
+            m = re.search(r'text="%s[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui)
             if m:
                 x1, y1, x2, y2 = map(int, m.groups())
                 sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
@@ -192,6 +192,8 @@ def tap_text(*texts):
 
 
 real = datetime.now(IST)
+# The emulator's own launcher is slow, and says so on top of everything.
+sh('settings put global hide_error_dialogs 1')
 sh('service call alarm 3 s16 Asia/Kolkata', ok=True)
 sh('su 0 setprop persist.sys.timezone Asia/Kolkata')
 adb('reverse', 'tcp:5000', 'tcp:5000')
@@ -215,7 +217,17 @@ photo('01-home-card')
 js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
 time.sleep(3)
 photo('02-android-asks')
-check('then Android asks, and it is allowed', tap_text('Allow', 'ALLOW'))
+# "Allow" is also how the question itself begins.
+sh('uiautomator dump /sdcard/ui.xml', ok=True)
+button = re.search(r'permission_allow_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh('cat /sdcard/ui.xml'))
+if button:
+    x1, y1, x2, y2 = map(int, button.groups())
+    sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
+if not check('then Android asks, and it is allowed', bool(button) and bool(until(
+        lambda: 'POST_NOTIFICATIONS: granted=true' in sh('dumpsys package ' + PKG), 15))):
+    photo('02-stuck')
+    why()
+    sys.exit('nothing after this can work without it')
 check('an alarm is set', bool(until(lambda: alarms() > 0, 40)))
 js("location.href='/reminders'")
 time.sleep(4)
@@ -256,8 +268,11 @@ check('at six the phone wakes the app by itself', any(x.endswith(':pm') for x in
 print('   ', came, flush=True)
 
 print('\n== each is on its own, and opens its own screen ==', flush=True)
-out = sh('dumpsys notification --noredact').split('Notification List:')[-1]
-check('Android has not bundled them', 'ranker_group' in out and PKG in out.split('ranker_group')[0][-400:], False)
+ours = [part[:600] for part in sh('dumpsys notification --noredact').split('NotificationRecord(')[1:]
+        if 'pkg=' + PKG in part[:200]]
+print('    showing:', [n[0] for n in notes()], flush=True)
+check('several are up, and Android has not bundled them',
+      (len(notes()) > 1, any('ranker' in part.split('\n')[0] for part in ours)), (True, False))
 want = {'attendance': '/attendance', 'backup': '/notifications', 'projects': '/settings', 'holidays': '/closures'}
 for kind, path in want.items():
     here = [n for n in notes() if n[0].startswith(kind)]
@@ -278,7 +293,7 @@ gone = {n[0] for n in notes()}
 clock((day + timedelta(days=1)).replace(hour=18, minute=20))
 time.sleep(8)
 again = [n[0] for n in notes() if n[0] in seen and n[0] not in gone]
-check('nothing pressed or past comes back', again, [])
+check('nothing pressed or past comes back', (bool(seen), again), (True, []))
 
 print('\n== the phone is restarted ==', flush=True)
 closed()
@@ -311,7 +326,8 @@ photo('10-locked')
 sh('uiautomator dump /sdcard/ui.xml', ok=True)
 locked = sh('cat /sdcard/ui.xml')
 titles = [n[1] for n in notes() if n[1]]
-check('no name and no sum on it', [t for t in titles if t in locked], [])
+check('messages are there, with no name and no sum on it', (bool(titles), [t for t in titles if t in locked]), (True, []))
+print('    it says:', re.findall(r'text="([^"]+)"', locked), flush=True)
 sh('locksettings clear --old 1234')
 sh('input keyevent 82')
 time.sleep(2)

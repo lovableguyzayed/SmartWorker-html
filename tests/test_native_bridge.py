@@ -59,10 +59,10 @@ with app.test_client() as c:
     check('cordova.js comes before app.js',
           html.find('localhost/cordova.js') < html.find('js/app.js'), True)
 
-    page = c.get('/login', headers={'User-Agent': BROWSER_UA})
+    page = app.test_client().get('/login', headers={'User-Agent': BROWSER_UA})   # its own cookies
     html = page.get_data(as_text=True)
     csp = page.headers.get('Content-Security-Policy', '')
-    check('in a browser, no cordova.js', 'cordova.js' in html, False)
+    check('in a browser, no cordova.js', 'localhost/cordova.js' in html, False)
     check('and the policy does not mention localhost', 'localhost' in csp, False)
     check('responses say they depend on the user agent',
           'User-Agent' in page.headers.get('Vary', ''), True)
