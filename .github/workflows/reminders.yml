@@ -47,6 +47,8 @@ jobs:
           grep -n "localhost:5000\|usesCleartext" config.xml www/index.html
           cordova platform add android@15 --no-telemetry
           cordova build android --debug --no-telemetry
+          grep -q ReminderReceiver platforms/android/app/src/main/AndroidManifest.xml
+          grep -q ReminderJob platforms/android/app/src/main/AndroidManifest.xml
           cp $(find platforms/android -name "*.apk" | head -1) app.apk
           git checkout config.xml www/index.html
       - name: Let the emulator use the processor

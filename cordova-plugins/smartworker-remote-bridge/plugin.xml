@@ -41,19 +41,8 @@
             <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
             <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
         </config-file>
-        <config-file target="AndroidManifest.xml" parent="/manifest/application">
-            <!-- Alarms are gone after each of these, so they are set again. -->
-            <receiver android:name="com.smartworker.bridge.ReminderReceiver" android:exported="false">
-                <intent-filter>
-                    <action android:name="android.intent.action.BOOT_COMPLETED" />
-                    <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                    <action android:name="android.intent.action.TIME_SET" />
-                    <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                </intent-filter>
-            </receiver>
-            <service android:name="com.smartworker.bridge.ReminderJob" android:exported="false"
-                     android:permission="android.permission.BIND_JOB_SERVICE" />
-        </config-file>
+        <!-- ReminderReceiver and ReminderJob are declared in config.xml: from here
+             they are taken out again by the edit-config that is there. -->
         <source-file src="src/android/RemoteBridge.java" target-dir="src/com/smartworker/bridge" />
         <source-file src="src/android/Reminders.java" target-dir="src/com/smartworker/bridge" />
         <source-file src="src/android/ReminderReceiver.java" target-dir="src/com/smartworker/bridge" />

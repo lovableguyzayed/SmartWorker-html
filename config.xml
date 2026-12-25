@@ -52,6 +52,22 @@
             <uses-permission android:name="android.permission.CAMERA" />
             <uses-feature android:name="android.hardware.camera" android:required="false" />
         </config-file>
+        <config-file target="AndroidManifest.xml" parent="/manifest/application">
+            <!-- The reminders of smartworker-remote-bridge. Not in its plugin.xml:
+                 "cordova build" removes whatever a plugin adds here, without a
+                 word, because of the edit-config below. Alarms are gone after
+                 each of these actions, so they are set again. -->
+            <receiver android:name="com.smartworker.bridge.ReminderReceiver" android:exported="false">
+                <intent-filter>
+                    <action android:name="android.intent.action.BOOT_COMPLETED" />
+                    <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                    <action android:name="android.intent.action.TIME_SET" />
+                    <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                </intent-filter>
+            </receiver>
+            <service android:name="com.smartworker.bridge.ReminderJob" android:exported="false"
+                     android:permission="android.permission.BIND_JOB_SERVICE" />
+        </config-file>
         <!-- GPU rendering + large heap for html2canvas/jsPDF capture buffers -->
         <edit-config file="AndroidManifest.xml" target="/manifest/application" mode="merge">
             <application android:hardwareAccelerated="true" android:largeHeap="true" />

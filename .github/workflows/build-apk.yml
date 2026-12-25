@@ -125,7 +125,11 @@ jobs:
         run: cordova platform add android@15 --no-telemetry --verbose
 
       - name: Build debug APK
-        run: cordova build android --debug --no-telemetry
+        run: |
+          cordova build android --debug --no-telemetry
+          # Cordova once left these out without a word, and no reminder came.
+          grep -q ReminderReceiver platforms/android/app/src/main/AndroidManifest.xml
+          grep -q ReminderJob platforms/android/app/src/main/AndroidManifest.xml
 
       - name: Locate APK
         id: apk
