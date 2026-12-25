@@ -148,6 +148,7 @@ def _bulk_attendance(action):
     changed = 0
     skipped_locked = 0
     overtime_total = 0
+    written = 0
     marked = []          # the workers actually written to, for the admin notice
 
     for worker in targets:
@@ -182,8 +183,9 @@ def _bulk_attendance(action):
         if action in ('present', 'late'):
             # The times of somebody who is here, or has been, are left alone.
             if not here:
-                record.check_in_time = R._attendance_timestamp(on_date)
-                record.check_out_time = None
+                record.check_in_time, record.check_out_time, wrote = R.arrival(
+                    worker, on_date, action, 'bulk')
+                written += wrote
             record.late_minutes = record.late_minutes or 0
             record.leave_type = None
         elif action == 'half_day':
@@ -259,6 +261,8 @@ def _bulk_attendance(action):
         else:
             text = f'Marked {changed} {_plural(changed, "worker")} {labels.get(action, action)}.'
         messages.append(_msg(text))
+        if written:
+            messages.append(_msg(R.REGISTER_NOTE, 'info'))
     else:
         messages.append(_msg('No records needed updating.', 'info'))
     if skipped_locked:

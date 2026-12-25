@@ -28,7 +28,7 @@ import bulk  # noqa: F401
 import models as m
 import routes as R
 from app import app, db
-from timeutil import today_ist
+from timeutil import now_ist, today_ist
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
 
@@ -37,6 +37,8 @@ app.config['WTF_CSRF_ENABLED'] = False
 EXE = os.environ.get('UX_CHROME', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome')
 OWNER, MUNSHI, MUKADAM = '9811100901', '9811100902', '9811100903'
 TODAY = today_ist()
+# A shift that has just begun, whenever this runs: a mark is then the time it is made.
+SHIFT = (now_ist() - timedelta(minutes=10)).replace(second=0, microsecond=0)
 DAY = TODAY.isoformat()
 fails = []
 
@@ -60,7 +62,8 @@ with app.app_context():
                      phone='9811100903' if name == 'Mukadam' else '9811100999', position='x',
                      department='x', employee_type='Daily Wage', pay_type='daily', daily_rate=700,
                      half_day_rate=350, join_date=TODAY - timedelta(days=5), status='active',
-                     start_time=time(0, 0), end_time=time(8, 0), late_grace_minutes=1500,
+                     start_time=SHIFT.time(), end_time=(SHIFT + timedelta(hours=8)).time(),
+                     late_grace_minutes=1500,
                      overtime_enabled=True, overtime_rate=60)
         db.session.add(w)
         db.session.flush()
@@ -160,7 +163,7 @@ mark(owner, 'Ek', 'present')
 check('and present again', day('Ek')[:3], ('present', True, False))
 
 print('What it comes to')
-now = (datetime.now(R.IST) - timedelta(minutes=30)).time()
+now = (now_ist() - timedelta(minutes=30)).time()
 if now < time(23, 0):
     set_day('Ek', 'present', now)
     check('half an hour: half a day, and it says so',
@@ -194,7 +197,7 @@ check('twice present: said, not done',
       ['Nothing was changed' in team('Teen', 'present'), day('Teen')[:3]],
       [True, ('present', True, False)])
 set_day('Teen', 'present', time(0, 0))
-long_ago = datetime.now(R.IST).time() > time(8, 5)
+long_ago = now_ist().time() > time(8, 5)
 team('Teen', 'gone')
 check('gone home', day('Teen')[:3], ('present', True, True))
 if long_ago:

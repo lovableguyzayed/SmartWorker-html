@@ -2088,6 +2088,8 @@ FLASH_MESSAGES = {
             'पासवर्ड ग़लत है। कुछ नहीं मिटाया गया।',
         'It could not be deleted just now. Nothing was deleted. Please try again later.':
             'अभी नहीं मिट सका। कुछ नहीं मिटाया गया। थोड़ी देर बाद फिर करें।',
+        'It is long after the shift began, so the hours of each shift were written, not the time now.':
+            'शिफ़्ट शुरू हुए देर हो चुकी है, इसलिए अभी का समय नहीं, हर एक की शिफ़्ट का समय लिखा गया।',
         # Loading a backup back in.
         'This is not a SmartWorker backup. Choose the zip file just as the app gave it.':
             'यह SmartWorker का बैकअप नहीं है। वही zip फ़ाइल चुनें जो ऐप ने दी थी।',
@@ -2414,6 +2416,18 @@ def bulk_noun(word, lang):
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
+        (r'^(.+): the whole shift was written, (.+) to (.+)\. If that is not right, use Adjust times\.$',
+         r'\1: पूरी शिफ़्ट लिखी गई, \2 से \3। ग़लत हो तो “समय बदलें” दबाएँ।'),
+        (r'^(.+): the whole shift was written, (.+) to (.+)\. If that is not right, tell the Administrator\.$',
+         r'\1: पूरी शिफ़्ट लिखी गई, \2 से \3। ग़लत हो तो मालिक को बताएँ।'),
+        (r'^(.+): the whole shift was written, (.+) to (.+)\. Write the time they came in Adjust times\.$',
+         r'\1: देर से, पूरी शिफ़्ट लिखी गई, \2 से \3। आने का सही समय “समय बदलें” में लिखें।'),
+        (r'^(.+): the start of the shift was written, (.+)\. If they came just now, press Late\.$',
+         r'\1: आने का समय \2 लिखा गया, यानी शिफ़्ट की शुरुआत। अभी आए हैं तो “देर से” दबाएँ।'),
+        (r'^(.+): the start of the shift was written, (.+)\. If that is not right, tell the Administrator\.$',
+         r'\1: आने का समय \2 लिखा गया, यानी शिफ़्ट की शुरुआत। ग़लत हो तो मालिक को बताएँ।'),
+        (r'^(.+): the start of the shift was written, (.+)\. Write the time they came in Adjust times\.$',
+         r'\1: देर से, पर समय \2 लिखा गया। आने का सही समय “समय बदलें” में लिखें।'),
         (r'^(.+) is already marked\. Nothing was changed\.$',
          r'\1 की हाज़िरी पहले से लगी है। कुछ नहीं बदला।'),
         (r'^(.+) has already gone home\. Nothing was changed\.$',

@@ -4144,6 +4144,83 @@ def _attendance_timestamp(attendance_date):
     return datetime.combine(attendance_date,
                             (now_ist() - _waited_on_phone()).time())
 
+#: Marks made with the man standing there. Anything else comes off a list.
+AT_THE_GATE = ('qr', 'worker_id')
+
+#: A mark off the list this long after the shift began is the register being
+#: filled, not somebody arriving.
+REGISTER_AFTER = timedelta(hours=1)
+
+
+def _shift_hours(worker, on_date):
+    """(start, end) of his own shift that day; None for what is not set."""
+    if not worker.start_time:
+        return None, None
+    start = datetime.combine(on_date, worker.start_time)
+    if not worker.end_time:
+        return start, None
+    end = datetime.combine(on_date, worker.end_time)
+    return start, end if end > start else end + timedelta(days=1)
+
+
+def _clocks_in_after_hours(worker, on_date):
+    """His last arrival was for another shift than his own: he is on nights."""
+    last = AttendanceRecord.query.filter(
+        AttendanceRecord.worker_id == worker.id, AttendanceRecord.date < on_date,
+        AttendanceRecord.check_in_time.isnot(None),
+    ).order_by(AttendanceRecord.date.desc()).first()
+    return bool(last and started_another_shift(worker, last.check_in_time))
+
+
+def arrival(worker, on_date, status, via):
+    """(came, left, written) for somebody marked present or late just now.
+
+    The time a button is pressed is the time he came only if somebody was
+    watching him come. A register filled at six in the evening had everybody
+    arriving at six: 501 minutes late, or, past the end of the shift, starting
+    a new one that "gone home" then closed at half a day's pay.
+
+    So a mark off the list long after the shift began, or for a day gone by,
+    takes the hours of his own shift, ``written`` is True, and the screen says
+    so. Once the shift is over the day is written whole. "Late" during the
+    shift is somebody pointing at a man who has just come, so it takes the
+    time now; after the shift nobody knows when he came, and it asks.
+    """
+    now = _attendance_timestamp(on_date)
+    start, end = _shift_hours(worker, on_date)
+    pressed = now_ist() - _waited_on_phone()
+    if start is None:
+        return now, None, False
+    if pressed.date() == on_date:
+        if via in AT_THE_GATE or pressed <= start + REGISTER_AFTER:
+            return now, None, False
+        if status == 'late' and (end is None or pressed < end):
+            return now, None, False
+        if end and pressed >= end and _clocks_in_after_hours(worker, on_date):
+            return now, None, False
+    return start, end if end and pressed >= end else None, True
+
+
+REGISTER_NOTE = ('It is long after the shift began, so the hours of each shift were written, '
+                 'not the time now.')
+
+
+def _said_of(worker, record):
+    """What was written for him when it was not the time of the button."""
+    came, left = _fmt_clock(record.check_in_time), _fmt_clock(record.check_out_time)
+    if left:
+        said = f'{worker.full_name}: the whole shift was written, {came} to {left}.'
+    else:
+        said = f'{worker.full_name}: the start of the shift was written, {came}.'
+    if not current_user.is_admin:
+        return said + ' If that is not right, tell the Administrator.'
+    if record.status == 'late':
+        return said + ' Write the time they came in Adjust times.'
+    if left:
+        return said + ' If that is not right, use Adjust times.'
+    return said + ' If they came just now, press Late.'
+
+
 #: What the "Gone home" button sends. It is not a status a day can have.
 GONE_HOME = 'gone'
 
@@ -4240,6 +4317,7 @@ def mark_attendance():
         # that date is not on the roster for it.
         workers = [w for w in Worker.query.filter_by(status='active').all()
                    if employed_on(w, attendance_date)]
+        written = 0
         for worker in workers:
             worker_closure = closure_for_worker_on_date(worker, attendance_date, closures_today)
             if worker_closure and not worker_closure.allow_attendance:
@@ -4260,10 +4338,11 @@ def mark_attendance():
                 existing.marked_by = current_user.id
                 existing.marked_via = 'bulk'
                 if status in ('present', 'late'):
-                    existing.check_in_time = _attendance_timestamp(attendance_date)
+                    existing.check_in_time, existing.check_out_time, wrote = arrival(
+                        worker, attendance_date, status, 'bulk')
+                    written += wrote
                     existing.overtime_minutes = 0
                     existing.late_minutes = 0
-                    existing.check_out_time = None
                 else:
                     existing.check_in_time = None
                     existing.check_out_time = None
@@ -4274,8 +4353,10 @@ def mark_attendance():
                 attendance.worker_id = worker.id
                 attendance.date = attendance_date
                 attendance.status = status
-                attendance.check_in_time = _attendance_timestamp(attendance_date) if status in ('present', 'late') else None
-                attendance.check_out_time = None
+                if status in ('present', 'late'):
+                    attendance.check_in_time, attendance.check_out_time, wrote = arrival(
+                        worker, attendance_date, status, 'bulk')
+                    written += wrote
                 attendance.overtime_minutes = 0
                 attendance.marked_by = current_user.id
                 attendance.marked_via = 'bulk'
@@ -4284,6 +4365,8 @@ def mark_attendance():
 
         db.session.commit()
         flash(f'Bulk attendance marked as {status} for all workers', 'success')
+        if written:
+            flash(REGISTER_NOTE, 'info')
     else:
         # Individual attendance marking
         worker_id = parse_int(request.form.get('worker_id'))
@@ -4341,6 +4424,11 @@ def mark_attendance():
             existing.marked_by = current_user.id
             existing.marked_via = marked_via
             if status == 'late':
+                # Written as on time from his shift, and he has just come.
+                if existing.check_in_time == _shift_hours(worker, attendance_date)[0]:
+                    came, left, wrote = arrival(worker, attendance_date, status, marked_via)
+                    if not wrote and not existing.check_out_time:
+                        existing.check_in_time = came
                 existing.late_minutes = calculate_late_minutes_for_record(worker, existing)
             else:
                 existing.leave_type = leave_type if status == 'leave' else None
@@ -4360,15 +4448,17 @@ def mark_attendance():
             existing.leave_type = leave_type if status == 'leave' else None
 
             if status in ('present', 'late'):
-                now = _attendance_timestamp(attendance_date)
-                existing.check_in_time = now
-                existing.check_out_time = None
+                existing.check_in_time, existing.check_out_time, wrote = arrival(
+                    worker, attendance_date, status, marked_via)
                 existing.overtime_minutes = 0
                 # Grace-time aware auto-late detection
-                if status == 'present' and is_late_check_in(worker, attendance_date, now):
+                if status == 'present' and is_late_check_in(worker, attendance_date,
+                                                            existing.check_in_time):
                     existing.status = 'late'
                 existing.late_minutes = calculate_late_minutes_for_record(worker, existing)
-                if existing.status == 'late' and existing.late_minutes > 0:
+                if wrote:
+                    feedback_message = _said_of(worker, existing)
+                elif existing.status == 'late' and existing.late_minutes > 0:
                     feedback_message = f'Check-in captured — {existing.late_minutes} min late.'
                 else:
                     feedback_message = 'Check-in captured successfully.'
@@ -4385,8 +4475,10 @@ def mark_attendance():
             attendance.worker_id = worker_id
             attendance.date = attendance_date
             attendance.status = status
-            attendance.check_in_time = _attendance_timestamp(attendance_date) if status in ('present', 'late') else None
-            attendance.check_out_time = None
+            wrote = False
+            if status in ('present', 'late'):
+                attendance.check_in_time, attendance.check_out_time, wrote = arrival(
+                    worker, attendance_date, status, marked_via)
             attendance.overtime_minutes = 0
             attendance.leave_type = leave_type if status == 'leave' else None
             attendance.marked_by = current_user.id
@@ -4396,7 +4488,9 @@ def mark_attendance():
                 attendance.status = 'late'
             attendance.late_minutes = calculate_late_minutes_for_record(worker, attendance)
             db.session.add(attendance)
-            if attendance.status == 'late' and attendance.late_minutes > 0:
+            if wrote:
+                feedback_message = _said_of(worker, attendance)
+            elif attendance.status == 'late' and attendance.late_minutes > 0:
                 feedback_message = f'Check-in captured — {attendance.late_minutes} min late.'
             elif status in ('present', 'late'):
                 feedback_message = 'Check-in captured successfully.'
@@ -5480,15 +5574,17 @@ def supervisor_mark():
         return redirect(back)
     assignment = next((a for a in worker.assignments
                        if assignment_active_on(a, on_date)), None)
+    came, left, wrote = arrival(worker, on_date, status, 'supervisor')
     record = AttendanceRecord(
         worker_id=worker.id, date=on_date, status=status,
-        check_in_time=stamp, marked_by=current_user.id,
+        check_in_time=came, check_out_time=left, marked_by=current_user.id,
         marked_via='supervisor', account_id=worker.account_id,
         site_id=assignment.site_id if assignment else None,
     )
     db.session.add(record)
     db.session.commit()
-    flash(f'Attendance adjusted for {worker.full_name}.', 'success')
+    flash(_said_of(worker, record) if wrote
+          else f'Attendance adjusted for {worker.full_name}.', 'success')
     return redirect(back)
 
 
