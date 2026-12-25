@@ -225,6 +225,14 @@ SHOWN = """id => { const e = document.querySelector('[data-gone="' + id + '"]');
                    return !!e && getComputedStyle(e).display !== 'none'; }"""
 QUEUED = 'async n => (await getQueuedItems()).length === n'
 
+def no_signal(ctx, page):
+    """Off, and the bar that says so drawn: it moves the screen down, and a
+    press made in that instant lands on nothing."""
+    ctx.set_offline(True)
+    until(page, "() => !document.getElementById('offline-indicator').classList.contains('hidden')")
+    page.wait_for_timeout(300)
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=EXE)
 
@@ -286,7 +294,7 @@ with sync_playwright() as p:
 
     print('Without a signal')
     page.answer = True
-    ctx.set_offline(True)
+    no_signal(ctx, page)
     chaar = '.ep-row[data-worker="%d"] ' % IDS['Chaar']
     page.click(chaar + '[data-status=present]')
     check('marked on the phone: the button comes', until(page, SHOWN, IDS['Chaar']), True)
@@ -304,7 +312,7 @@ with sync_playwright() as p:
 
     page.goto(B + '/account/delete')
     page.wait_for_timeout(500)
-    ctx.set_offline(True)
+    no_signal(ctx, page)
     page.fill('#del-number', '1234')
     page.fill('#del-password', 'malik12345')
     page.click('main form button[type=submit]')
@@ -318,7 +326,7 @@ with sync_playwright() as p:
     page.goto(B + '/me/team')
     card = 'section[data-worker-name="Zz Teen"] '
     check('the mukadam: no button yet', page.evaluate(SHOWN, IDS['Teen']), False)
-    ctx.set_offline(True)
+    no_signal(ctx, page)
     page.click(card + 'form:has([value=present]) button')
     check('  marked with no signal: the button comes', until(page, SHOWN, IDS['Teen']), True)
     page.answer = False

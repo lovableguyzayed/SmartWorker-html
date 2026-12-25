@@ -97,6 +97,14 @@ with app.test_client() as s:
           login.id)
     check('and how', rec.marked_via if rec else None, 'supervisor')
 
+    # The day is yesterday, so his whole shift was written. Opened again here,
+    # as it would be on the day itself.
+    with app.app_context():
+        rec = m.AttendanceRecord.query.filter_by(worker_id=IDS['a'], date=DAY).first()
+        check('yesterday is written whole', bool(rec.check_out_time), True)
+        rec.check_out_time = None
+        db.session.commit()
+
     # a second tap changes nothing: "gone home" is its own button
     s.post('/me/team/mark', data={'worker_id': IDS['a'], 'status': 'present',
                                   'date': DAY.isoformat()}, follow_redirects=True)
