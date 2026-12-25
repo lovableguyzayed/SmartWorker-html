@@ -242,6 +242,7 @@
        no server answer to translate when there is no signal. data-user keeps
        one login's entries from being shown to, or sent by, another. #}
     <div id="offline-indicator" data-act="showEntries" role="button"
+         data-drawn="{{ drawn_ms }}"
          data-user="{{ current_user.id if current_user.is_authenticated else '' }}"
          data-texts='{{ {
             "savedMark": _("Attendance saved on this phone"),
@@ -270,6 +271,8 @@
             "present": _("Present"), "absent": _("Absent"), "late": _("Late"),
             "leave": _("Leave"), "close": _("Close shifts"),
             "gone": _("Gone home"), "half": _("Half Day"),
+            "notHere": _("No internet. This screen is not on this phone yet."),
+            "asOf": _("as of {t}"), "notMarked": _("not marked"),
             "notKept": _("No internet. This was not saved. Do it again when the internet is back.")
          }|tojson }}'
          class="hidden fixed top-0 left-0 right-0 z-50 bg-red-600 text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2">
@@ -431,6 +434,7 @@
        name up when something is actually pressed. #}
     <script src="{{ url_for('static', filename='js/actions.js') }}"></script>
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/onphone.js') }}"></script>
     <script src="{{ url_for('static', filename='js/offline-sync.js') }}"></script>
     <script src="{{ url_for('static', filename='js/update.js') }}"></script>
     {# Delegated from document, so it keeps working after every SPA swap and

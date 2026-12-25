@@ -8829,6 +8829,8 @@ def _inject_language():
     return {
         '_': lambda text: i18n.translate(text, lang),
         'current_lang': lang,
+        # When this copy was drawn. The phone keeps it and shows it later.
+        'drawn_ms': int(time.time() * 1000),
         'languages': i18n.LANGUAGES,
         'weekdays_short': i18n.weekday_names(lang, short=True),
         'otp_signin': sms_enabled(),

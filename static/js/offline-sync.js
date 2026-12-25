@@ -141,7 +141,10 @@ async function updateOfflineUI() {
   let text = '';
   let colour = 'bg-yellow-500';
   if (!navigator.onLine) {
-    text = [syncText('offline', 'No internet'), waiting].filter(Boolean).join(' · ');
+    const since = window.keptSince ? window.keptSince() : '';
+    text = [syncText('offline', 'No internet'),
+      since && syncText('asOf', 'as of {t}').replace('{t}', since), waiting]
+      .filter(Boolean).join(' · ');
     colour = 'bg-red-600';
   } else if (needsSignIn && waiting) {
     text = say('signIn', 'Log in again to upload: {n}. Press here.', here.waiting.length);

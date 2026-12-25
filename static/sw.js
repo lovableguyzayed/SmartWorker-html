@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v50';
+const CACHE_NAME = 'smartworker-v51';
 
 // Only the sign-in screen is pre-cached: it is what every miss falls back to
 // with no signal. Every /static/ URL carries a ?v= content stamp (see
@@ -26,11 +26,44 @@ function signInScreen() {
   return caches.match('/login', { ignoreVary: true });
 }
 
+// The first screen of whoever is signed in. If it is here, somebody is: pages
+// go when they sign out.
+const HOMES = ['/dashboard', '/me'];
+
+async function homeOnPhone() {
+  const cache = await caches.open(CACHE_NAME);
+  for (const home of HOMES) {
+    if (await cache.match(home, { ignoreVary: true })) return home;
+  }
+  return null;
+}
+
+// Asked for a screen this phone does not have, with no signal. It used to be
+// the sign-in screen, which told somebody signed in that they were not.
+async function nothingKept() {
+  if (!(await homeOnPhone())) return signInScreen();
+  return new Response(`<!doctype html><html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>SmartWorker</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;
+justify-content:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center;
+font:18px/1.5 sans-serif;color:#1f2937;background:#f9fafb}p{margin:0}small{color:#4b5563}
+a{display:block;width:100%;max-width:280px;padding:14px;box-sizing:border-box;border-radius:14px;
+text-decoration:none;font-weight:600;border:2px solid #0062CC;color:#0062CC}
+a:first-of-type{background:#0062CC;color:#fff}</style></head><body>
+<p>इंटरनेट नहीं है। यह स्क्रीन अभी इस फ़ोन में नहीं है।<br>
+<small>No internet. This screen is not on this phone yet.</small></p>
+<a href="/">होम / Home</a><a href="">फिर कोशिश करें / Try again</a></body></html>`,
+    { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'X-Not-On-Phone': '1' } });
+}
+
 // After a form submit (attendance, payroll, settings…) the next page loads
 // must come from the network so the user sees their change. Outside that
 // window, navigations are served cache-first for an instant native feel and
 // silently revalidated in the background.
 const MUTATION_WINDOW_MS = 15000;
+// But not for ever. After this long on a slow line the kept screen is shown,
+// and the server's replaces it when it comes.
+const WAIT_FOR_FRESH_MS = 4000;
 let lastMutationAt = 0;
 
 // Every address that signs somebody in or out. A cached page is keyed by its
@@ -98,6 +131,22 @@ async function dropPages(photosToo) {
 async function forgetPerson() {
   sessionEpoch += 1;
   await dropPages(true);
+  await forgetKept();
+}
+
+// The answers kept by onphone.js. Entries still to be sent are in another
+// database, and stay.
+function forgetKept() {
+  return new Promise((resolve) => {
+    const open = indexedDB.open('smartworker-keep', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('keep', { keyPath: 'key' });
+    open.onerror = () => resolve();
+    open.onsuccess = () => {
+      const tx = open.result.transaction('keep', 'readwrite');
+      tx.objectStore('keep').clear();
+      tx.oncomplete = tx.onerror = () => { open.result.close(); resolve(); };
+    };
+  });
 }
 
 // Emptied before the request, so a sign-out with no signal still leaves
@@ -142,8 +191,43 @@ function cachePage(request, response, epoch) {
   if (!response || !response.ok || response.redirected) return response;
   // Nor a file. A backup kept here would be handed out again next month.
   if (/^attachment/i.test(response.headers.get('Content-Disposition') || '')) return response;
-  keep(request, response.clone(), epoch).catch(() => {});
+  keepPage(request, response.clone(), epoch).catch(() => {});
   return response;
+}
+
+// With the time by this phone's clock, so the screen can tell how old it is.
+async function keepPage(request, copy, epoch) {
+  const headers = new Headers(copy.headers);
+  headers.set('X-Kept-At', String(Date.now()));
+  await keep(request, new Response(await copy.blob(),
+    { status: copy.status, statusText: copy.statusText, headers }), epoch);
+}
+
+// What differs between two copies of a screen that say the same thing.
+function withoutTokens(html) {
+  return html.replace(/nonce="[^"]*"|data-drawn="[^"]*"/g, '')
+    .replace(/(csrf[-_]token"[^>]*(?:value|content)=")[^"]*/gi, '$1')
+    .replace(/(CSRF\w*\s*=\s*["'])[^"']*/g, '$1');
+}
+
+// The kept screen is up; the server's has arrived behind it. If it says
+// something else, the screen is told, and shows it (onphone.js).
+async function keepAndTell(event, old, fresh, epoch) {
+  if (!fresh || !fresh.ok || fresh.redirected) { cachePage(event.request, fresh, epoch); return; }
+  const [before, after] = await Promise.all([old.text(), fresh.clone().text()]);
+  if (withoutTokens(before) === withoutTokens(after)) {
+    cachePage(event.request, fresh, epoch);
+    return;
+  }
+  await keepPage(event.request, fresh, epoch);
+  if (epoch !== sessionEpoch) return;
+  // A screen just being opened is not there to be told for a moment.
+  for (let i = 0; i < 20; i += 1) {
+    const id = event.resultingClientId || event.clientId;
+    const client = id && await self.clients.get(id);
+    if (client) { client.postMessage({ type: 'page-fresh', url: event.request.url }); return; }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
 }
 
 self.addEventListener('fetch', (event) => {
@@ -169,7 +253,9 @@ self.addEventListener('fetch', (event) => {
   // which means the network, which is the only honest answer here.
   if (url.origin === self.location.origin && url.pathname === '/healthz') return;
   // Nor may "who is signed in, and with what token".
-  if (url.origin === self.location.origin && url.pathname === '/api/session') return;
+  // Nor anything else that is an answer and not a screen. onphone.js keeps the
+  // few that are needed with no signal, where the page can say they are old.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) return;
 
   // Supabase Storage images (worker photos, company logo): cache-first so
   // they render instantly and remain visible offline. Filenames are unique
@@ -241,22 +327,49 @@ self.addEventListener('fetch', (event) => {
   // only for when there is no signal. Nor may what a deletion would destroy
   // be read off yesterday's copy. Nor a worker's form: it is sent back whole,
   // so a wage changed on another phone would be changed back by saving it.
+  // The address the app is opened at. Whoever is signed in goes straight to
+  // their first screen, off the phone; the server is asked behind it.
+  if (isPageRequest && url.pathname === '/') {
+    event.respondWith(homeOnPhone().then((home) => (home
+      ? Response.redirect(home, 302)
+      : fetch(request).then((res) => cachePage(request, res, epoch)).catch(nothingKept))));
+    return;
+  }
+
   const alwaysAsk = url.pathname === '/login' || url.pathname === '/account/delete'
     || url.pathname === '/add_worker' || url.pathname.startsWith('/edit_worker/');
   if (isPageRequest && !recentlyMutated && !alwaysAsk) {
     // Instant open: serve cached page immediately, refresh cache in background
     event.respondWith(
       caches.match(request).then((cached) => {
-        const network = fetch(request)
-          .then((res) => cachePage(request, res, epoch))
-          .catch(() => cached || signInScreen());
         if (cached) {
-          event.waitUntil(network.catch(() => {}));
+          const old = cached.clone();
+          event.waitUntil(fetch(request)
+            .then((res) => keepAndTell(event, old, res, epoch)).catch(() => {}));
           return cached;
         }
-        return network;
+        return fetch(request).then((res) => cachePage(request, res, epoch)).catch(nothingKept);
       })
     );
+    return;
+  }
+
+  if (isPageRequest && !alwaysAsk) {
+    event.respondWith(caches.match(request).then((cached) => {
+      const network = fetch(request);
+      if (!cached) return network.then((res) => cachePage(request, res, epoch)).catch(nothingKept);
+      const old = cached.clone();
+      return new Promise((resolve) => {
+        let shown = false;
+        const show = (res) => { shown = true; resolve(res); };
+        const timer = setTimeout(() => show(cached), WAIT_FOR_FRESH_MS);
+        event.waitUntil(network.then((res) => {
+          clearTimeout(timer);
+          if (shown) return keepAndTell(event, old, res, epoch);
+          return show(cachePage(request, res, epoch));
+        }).catch(() => { clearTimeout(timer); if (!shown) show(cached); }));
+      });
+    }));
     return;
   }
 
@@ -266,7 +379,8 @@ self.addEventListener('fetch', (event) => {
       .then((res) => cachePage(request, res, epoch))
       .catch(() =>
         caches.match(request).then((cached) =>
-          cached || signInScreen()
+          cached || (url.pathname === '/login' ? signInScreen()
+            : isPageRequest ? nothingKept() : Response.error())
         )
       )
   );

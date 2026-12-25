@@ -465,7 +465,7 @@ const NativeShell = {
 
     PRELOAD_SCREENS: ['/dashboard', '/workers', '/attendance', '/payroll',
                       '/transactions', '/assignments', '/settings',
-                      '/notifications', '/closures', '/profile'],
+                      '/notifications', '/closures', '/profile', '/scan', '/dues'],
 
     init() {
         // Remember assets already in the document so swaps never re-run them
@@ -612,6 +612,15 @@ const NativeShell = {
                 this.navigating = false;
                 await window.SmartWorkerSave.response(res)
                     .then(window.SmartWorkerSave.toast, window.SmartWorkerSave.fail);
+                return;
+            }
+            // No signal, and never opened on this phone: the screen they are on
+            // is worth more than a page saying so.
+            if (res.headers.get('X-Not-On-Phone')) {
+                this.navigating = false;
+                if (opts.push === false) location.reload();
+                else showSyncToast(syncText('notHere',
+                    'No internet. This screen is not on this phone yet.'), 'warning');
                 return;
             }
             const html = await res.text();

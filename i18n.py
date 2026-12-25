@@ -222,6 +222,9 @@ TRANSLATIONS = {
         'Gone home': 'घर गया',
         '%s: gone home? The time now will be written.':
             '%s: घर गया? अभी का समय लिखा जाएगा।',
+        'No internet. This screen is not on this phone yet.':
+            'इंटरनेट नहीं है। यह स्क्रीन अभी इस फ़ोन में नहीं है।',
+        'as of {t}': '{t} तक की जानकारी',
         'No internet. This was not saved. Do it again when the internet is back.':
             'इंटरनेट नहीं है। यह सेव नहीं हुआ। इंटरनेट आने पर फिर से करें।',
         'Shift open': 'शिफ़्ट खुली',

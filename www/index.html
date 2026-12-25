@@ -52,48 +52,49 @@
   <h1>SmartWorker</h1>
   <p>Professional Attendance Management</p>
   <div class="spinner" id="spinner"></div>
-  <p class="error" id="err-msg">Cannot connect to server.<br>Please check your internet connection.</p>
-  <button class="retry-btn" id="retry-btn" onclick="loadApp()">Retry</button>
+  <p class="error" id="err-msg">इंटरनेट नहीं है। पहली बार खोलने के लिए इंटरनेट चाहिए।<br>No internet. It is needed the first time.</p>
+  <button class="retry-btn" id="retry-btn" onclick="loadApp()">फिर कोशिश करें / Retry</button>
 
   <script>
     // Set this to your deployed server URL (same value as config.xml <allow-navigation>)
     var APP_URL = 'https://smartworker.onrender.com';
 
+    // This page comes back, with #failed, when the app could not be opened
+    // (ErrorUrl in config.xml).
+    var FAILED = window.location.hash === '#failed';
+
+    // Always tried, signal or not: the phone keeps the app's screens, and
+    // only opening the address can tell whether they are there. It used to
+    // stop here without a signal, and the kept screens were never reached.
     function loadApp() {
       document.getElementById('spinner').style.display = 'block';
       document.getElementById('err-msg').style.display = 'none';
       document.getElementById('retry-btn').style.display = 'none';
-      window.location.href = APP_URL;
+      window.location.replace(APP_URL);
     }
 
-    function handleOffline() {
+    function showFailed() {
       document.getElementById('spinner').style.display = 'none';
       document.getElementById('err-msg').style.display = 'block';
       document.getElementById('retry-btn').style.display = 'block';
       window.addEventListener('online', loadApp, { once: true });
     }
 
-    document.addEventListener('deviceready', function () {
+    if (FAILED) {
+      showFailed();
+    } else {
       // The camera permission is no longer asked for here, at first launch,
       // with no reason given. cordova-android 15.1 asks for it itself when
       // the QR scanner first opens the camera, which is when it makes sense.
+      document.addEventListener('deviceready', loadApp, false);
 
-      var Connection = window.Connection;
-      if (navigator.connection && Connection && navigator.connection.type === Connection.NONE) {
-        handleOffline();
-      } else {
-        loadApp();
-      }
-    }, false);
-
-    // Fallback for browser testing without Cordova
-    setTimeout(function () {
-      if (typeof cordova === 'undefined') {
-        loadApp();
-      }
-    }, 1500);
-
-    window.addEventListener('offline', handleOffline);
+      // Fallback for browser testing without Cordova
+      setTimeout(function () {
+        if (typeof cordova === 'undefined') {
+          loadApp();
+        }
+      }, 1500);
+    }
   </script>
 </body>
 </html>
