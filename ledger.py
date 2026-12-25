@@ -144,6 +144,16 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     payroll = {(p.year, p.month): p for p in PayrollRecord.query.filter(
         PayrollRecord.worker_id == worker.id).all()}
 
+    # He earned nothing after his last day, so the months stop there; or at the
+    # last money given to him, which is often the settlement a month later, or
+    # a later month that was marked paid.
+    left_on = getattr(worker, 'left_on', None)
+    if left_on:
+        last = [starts, min(upto, left_on)]
+        last += [min(t.date, upto) for t in txns[-1:]]
+        last += [min(date(y, mth, 1), upto) for (y, mth), p in payroll.items() if p.settled_amount]
+        upto = max(last)
+
     # Pass one: what each month was worth. Fixed by its attendance, so it is
     # settled before any money is allocated against it.
     span = list(months_between(starts, upto))

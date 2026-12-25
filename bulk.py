@@ -274,12 +274,24 @@ def _bulk_workers(action):
     n = len(workers)
     if action in ('activate', 'deactivate'):
         target = 'active' if action == 'activate' else 'inactive'
-        touched = 0
+        touched, unsaid = 0, 0
         for w in workers:
-            if w.status != target:
-                w.status = target
-                touched += 1
+            if w.status == target:
+                continue
+            if target == 'inactive':
+                R.set_last_day(w, max(R.last_day_guess(w), w.pay_start))
+            elif w.salary_still_runs:
+                unsaid += 1
+                continue
+            else:
+                R.take_back(w, today_ist())
+            touched += 1
         db.session.commit()
+        if unsaid:
+            return _reply(
+                ([_msg(f'Activated {touched} {_plural(touched, "worker")}.')] if touched else [])
+                + [_msg(f'{unsaid} {_plural(unsaid, "worker")} not activated: write their last '
+                        f'day first, on their own screen.', 'warning')], success=bool(touched))
         # A sentence each rather than one with the verb in a slot: a Hindi
         # pattern copies a slot across untouched, so '{verb} 3 मज़दूर.'
         # would keep the one word that says what happened in English.

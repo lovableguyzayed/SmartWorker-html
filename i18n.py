@@ -397,6 +397,16 @@ TRANSLATIONS = {
         '%(month)s %(year)s.':
             '%(month)s %(year)s के लिए पेशगी, क़र्ज़, बोनस और कटौती दर्ज करें।',
 
+        'Last day': 'आख़िरी दिन',
+        'Back since': 'किस दिन से वापस',
+        'Left. Last day: %(day)s': 'काम छोड़ दिया। आख़िरी दिन: %(day)s',
+        'Left. Which was the last day?': 'काम छोड़ दिया। आख़िरी दिन कौन सा था?',
+        'Until you write it, the monthly salary goes on being added.':
+            'जब तक यह नहीं लिखेंगे, महीने की तनख़्वाह जुड़ती रहेगी।',
+        'His salary is still being added. Write his last day.':
+            'तनख़्वाह अब भी जुड़ रही है। आख़िरी दिन लिखें।',
+        'Write last day': 'आख़िरी दिन लिखें',
+        'Last Day': 'आख़िरी दिन', 'Back at Work': 'काम पर वापस',
         'Reactivate Worker': 'मज़दूर काम पर वापस आया',
         'Mark as active again': 'फिर से सक्रिय कर दें',
         'End Assignment': 'तैनाती ख़त्म करें',
@@ -1975,6 +1985,12 @@ _NOTE_PATTERNS_SOURCE = {
         # pass through untouched.
         (r'^(.+?) marked (.+?) \((\S+?)\) as (\S+) on (.+?) at (.+)$',
          r'\1 ने \2 (\3) की \5 को \6 पर हाज़िरी लगाई: \4'),
+        (r'^Left on (.+?), so no salary is payable for this period\.$',
+         r'\1 को काम छोड़ा, इसलिए इस महीने की तनख़्वाह नहीं बनती।'),
+        (r'^Left on (.+?)\. Paid for (\S+) attended day\(s\) until then at (\S+)/day\.$',
+         r'\1 को काम छोड़ा। तब तक \2 दिन की हाज़िरी का पैसा, ₹\3 रोज़ के हिसाब से।'),
+        (r'^Left on (.+?), so (\d+) of (\d+) day\(s\) are eligible: (\d+) x (\S+) = (\S+)\.$',
+         r'\1 को काम छोड़ा, इसलिए \3 में से \2 दिन गिने गए: \4 × ₹\5 = ₹\6।'),
         (r'^Joining date (.+?) falls after this period, so no salary is payable\.$',
          r'भर्ती की तारीख़ \1 इस अवधि के बाद है, इसलिए कोई तनख़्वाह नहीं बनती।'),
         (r'^The account starts on (.+?), after this period, so no salary is payable\.$',
@@ -2112,6 +2128,13 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        'Enter a valid last day.': 'सही आख़िरी दिन लिखें।',
+        'The last day cannot be in the future.': 'आख़िरी दिन आगे की तारीख़ का नहीं हो सकता।',
+        'Last day saved.': 'आख़िरी दिन सेव हो गया।',
+        'Write his last day first, or his salary will be paid for the time he was away.':
+            'पहले आख़िरी दिन लिखें, वरना जितने दिन वे नहीं थे उनकी भी तनख़्वाह जुड़ेगी।',
+        'Enter the day he came back. It must be after his last day and not in the future.':
+            'वापस आने का दिन लिखें। वह आख़िरी दिन के बाद का हो, और आगे का न हो।',
         'Only the owner can delete the account.': 'खाता सिर्फ़ मालिक मिटा सकता है।',
         'The number did not match. Nothing was deleted.':
             'नंबर नहीं मिला। कुछ नहीं मिटाया गया।',
@@ -2749,6 +2772,13 @@ _FLASH_PATTERNS_SOURCE = {
         # 'state' here is whatever the route chose (enabled, archived,
         # restored...), so this must not insist on a fixed word list.
         (r'^(.+?) (\S+) successfully\.$', r'\1 \2 कर दिया गया।'),
+        (r'^The last day cannot be before (.+)\.$', r'आख़िरी दिन \1 से पहले का नहीं हो सकता।'),
+        (r'^(.+?) is marked present on (.+), so the last day cannot be before it\.$',
+         r'\1 की \2 को हाज़िरी लगी है, इसलिए आख़िरी दिन उससे पहले का नहीं हो सकता।'),
+        (r'^Last day saved\. Still owed: (\S+), it was (\S+)\.$',
+         r'आख़िरी दिन सेव हो गया। अब बाक़ी: \1, पहले \2 था।'),
+        (r'^(\S+) (.+) not activated: write their last day first, on their own screen\.$',
+         r'\1 \2 वापस नहीं लिए: पहले उनकी स्क्रीन पर आख़िरी दिन लिखें।'),
         (r'^(.+?) has been deactivated\.$', r'\1: काम छोड़ दिया। सारा रिकॉर्ड रखा है।'),
         (r'^(.+?) has been reactivated\.$', r'\1 फिर से काम पर।'),
         (r'^(.+?) has been permanently deleted\.$', r'\1 हमेशा के लिए हटा दिया गया।'),

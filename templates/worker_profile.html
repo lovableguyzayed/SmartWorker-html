@@ -56,6 +56,24 @@
 
 <main class="p-4 pb-8 space-y-4">
     {% if current_user.is_admin %}
+    {% if worker.status != 'active' %}
+    <section id="last-day" class="bg-white rounded-3xl shadow-lg border {{ 'border-red-200' if worker.salary_still_runs else 'border-gray-100' }} p-4">
+        <h2 class="text-lg font-semibold text-gray-800">
+            {%- if worker.left_on %}{{ _('Left. Last day: %(day)s') % {'day': worker.left_on|ldate('%d %b %Y')} }}
+            {%- else %}{{ _('Left. Which was the last day?') }}{% endif -%}
+        </h2>
+        {% if worker.salary_still_runs %}
+        <p class="text-sm text-red-700 mt-1">{{ _('Until you write it, the monthly salary goes on being added.') }}</p>
+        {% endif %}
+        <form method="POST" action="{{ url_for('worker_last_day', worker_id=worker.id) }}" class="flex gap-2 mt-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="date" name="day" required aria-label="{{ _('Last day') }}" max="{{ today_iso }}" style="min-width: 0"
+                   value="{{ (worker.left_on or last_day_guess).isoformat() }}"
+                   class="flex-1 p-3 border border-lightGray rounded-xl">
+            <button type="submit" class="tap-target px-5 bg-accent text-white rounded-xl font-medium shrink-0">{{ _('Save') }}</button>
+        </form>
+    </section>
+    {% endif %}
     {# The running account comes first and full width: "how much is still
        mine" is the question actually asked, and no monthly screen answers
        it once a month has closed unpaid. #}
@@ -851,6 +869,12 @@
 
                 <form method="POST" action="{{ url_for('deactivate_worker', worker_id=worker.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="flex items-center justify-between gap-3 text-sm text-gray-600 mb-2 px-1">
+                        <span>{{ _('Last day') if worker.status == 'active' else _('Back since') }}</span>
+                        <input type="date" name="day" required max="{{ today_iso }}" style="min-width: 0"
+                               value="{{ last_day_guess.isoformat() if worker.status == 'active' else today_iso }}"
+                               class="p-3 border border-lightGray rounded-xl">
+                    </label>
                     <button type="submit"
                             class="w-full flex items-center space-x-3 p-4 {{ 'bg-amber-50 hover:bg-amber-100' if worker.status == 'active' else 'bg-green-50 hover:bg-green-100' }} rounded-2xl transition-colors">
                         <div class="w-10 h-10 {{ 'bg-amber-100' if worker.status == 'active' else 'bg-green-100' }} rounded-xl flex items-center justify-center shrink-0">

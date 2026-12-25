@@ -107,6 +107,10 @@
                 <span class="inline-block mt-1 text-xs px-2 py-0.5 rounded-full"
                       style="background:#fee2e2;color:#b91c1c">{{ _('Has left · still owed') }}</span>
                 {% endif %}
+                {% if row.no_last_day %}
+                <a href="{{ url_for('worker_profile', worker_id=row.worker.id) }}"
+                   class="tap-target text-sm font-medium text-red-700">{{ _('His salary is still being added. Write his last day.') }}</a>
+                {% endif %}
             </div>
             <div class="text-right shrink-0">
                 <div data-owed="{{ row.worker.id }}" data-base="{{ row.outstanding }}" class="text-lg font-bold text-amber-800">{{ row.outstanding|money }}</div>

@@ -421,6 +421,9 @@ SCHEMA_PATCHES = {
         # worker already here, whose figures therefore do not move.
         ('account_from', "DATE"),
         ('opening_balance', "FLOAT"),
+        # His last day here. Empty on everybody already marked as left, whose
+        # figures therefore do not move until the owner says the day.
+        ('left_on', "DATE"),
     ],
     'attendance_records': [
         ('late_minutes', "INTEGER DEFAULT 0"),

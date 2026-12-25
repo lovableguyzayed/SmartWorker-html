@@ -2224,6 +2224,7 @@ def _company_dues(upto=None, allocation=None):
             # So the screen can say so rather than listing him as though
             # he turned up this morning.
             'has_left': worker.status != 'active',
+            'no_last_day': worker.salary_still_runs,
         })
 
     # A worker who has left and is owed nothing is not news. One who has
@@ -2373,6 +2374,7 @@ def worker_profile(worker_id):
     return render_template('worker_profile.html',
                          worker=worker,
                          history=worker_history(worker),
+                         last_day_guess=last_day_guess(worker), today_iso=today_ist().isoformat(),
                          worker_login=User.query.filter_by(
                              worker_id=worker.id, role='worker').first(),
                          salary_override=salary_override,
@@ -2545,7 +2547,7 @@ def count_unmarked_days(worker, records, period_start, period_end):
     start = period_start
     if worker.pay_start and worker.pay_start > start:
         start = worker.pay_start
-    end = min(period_end, today_ist())
+    end = min(period_end, today_ist(), worker.left_on or period_end)
     if end < start:
         return 0
 
@@ -2669,7 +2671,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     # clamping here as well would charge him for it twice.
     if worker is not None and getattr(worker, 'join_date', None):
         attendance_records = [r for r in (attendance_records or [])
-                              if not r.date or r.date >= worker.pay_start]
+                              if not r.date or worker.pay_start <= r.date <= (worker.left_on or r.date)]
 
     # Derive the payroll month when the caller doesn't pass it explicitly.
     if period_start is None or period_end is None:
@@ -3877,19 +3879,122 @@ def closures():
     return render_template('closures.html', closures=upcoming_closures, date=ISTDate,
                            sites=sites, projects=projects)
 
+def last_day_guess(worker):
+    """The day he was last at work, or today if nobody ever marked him."""
+    last = db.session.query(func.max(AttendanceRecord.date)).filter(
+        AttendanceRecord.worker_id == worker.id,
+        AttendanceRecord.status.in_(('present', 'late'))).scalar()
+    return max(last or today_ist(), worker.join_date)
+
+
+def _last_day_problem(worker, day):
+    """Why this cannot be his last day, or None."""
+    if not day:
+        return 'Enter a valid last day.'
+    if day > today_ist():
+        return 'The last day cannot be in the future.'
+    if day < worker.pay_start:
+        return 'The last day cannot be before %s.' % worker.pay_start.strftime('%d %B %Y')
+    last = last_day_guess(worker)
+    if last > day and AttendanceRecord.query.filter_by(worker_id=worker.id, date=last).first():
+        return '%s is marked present on %s, so the last day cannot be before it.' % (
+            worker.full_name, last.strftime('%d %B %Y'))
+    return None
+
+
+def _note_change(worker, label, old, new, day):
+    db.session.add(WorkerModification(
+        worker_id=worker.id, mod_type='other', field_name=label,
+        old_value=old.strftime('%d %b %Y') if old else None,
+        new_value=new.strftime('%d %b %Y') if new else None,
+        effective_date=day, created_by=current_user.id))
+
+
+def set_last_day(worker, day):
+    if worker.left_on != day:
+        _note_change(worker, 'Last Day', worker.left_on, day, day)
+    worker.status = 'inactive'
+    worker.left_on = day
+
+
+def take_back(worker, back):
+    """He is working here again from `back`.
+
+    A monthly salary must not be paid for the time he was away. What was owed
+    when he left becomes the old balance, and his account starts again on the
+    day he is back: the same two boxes as on the worker form.
+    """
+    left = worker.left_on
+    if worker.pay_type == 'monthly' and left and (back - left).days > 1:
+        owed = worker_ledger(worker)['outstanding']
+        # Money given since he came back is counted in the new account.
+        for txn in WorkerTransaction.query.filter(
+                WorkerTransaction.worker_id == worker.id, WorkerTransaction.date >= back,
+                WorkerTransaction.status != 'cancelled'):
+            owed += float(txn.amount or 0) * (-1 if txn.is_earning else 1)
+        worker.opening_balance = round(owed, 2) or None
+        worker.account_from = back
+    _note_change(worker, 'Back at Work', left, back, back)
+    worker.left_on = None
+    worker.status = 'active'
+
+
 @app.route('/worker/<int:worker_id>/deactivate', methods=['POST'])
 @admin_required
 def deactivate_worker(worker_id):
+    """He has left, or he is back. Either way, since which day."""
     worker = tenant_get_or_404(Worker, worker_id)
+    here = redirect(url_for('worker_profile', worker_id=worker_id))
     if worker.status == 'active':
-        worker.status = 'inactive'
+        day = (parse_date_or(request.form.get('day')) if 'day' in request.form
+               else last_day_guess(worker))
+        problem = _last_day_problem(worker, day)
+        if problem:
+            flash(problem, 'error')
+            return here
+        set_last_day(worker, day)
         msg = f'{worker.full_name} has been deactivated.'
     else:
-        worker.status = 'active'
+        back = parse_date_or(request.form.get('day')) if 'day' in request.form else today_ist()
+        if worker.salary_still_runs:
+            flash('Write his last day first, or his salary will be paid for the time he was away.',
+                  'error')
+            return here
+        if not back or back > today_ist() or (worker.left_on and back <= worker.left_on):
+            flash('Enter the day he came back. It must be after his last day and not in the future.',
+                  'error')
+            return here
+        take_back(worker, back)
         msg = f'{worker.full_name} has been reactivated.'
     db.session.commit()
     flash(msg, 'success')
-    return redirect(url_for('worker_profile', worker_id=worker_id))
+    return here
+
+
+@app.route('/worker/<int:worker_id>/last_day', methods=['POST'])
+@admin_required
+def worker_last_day(worker_id):
+    """Write or correct the last day of somebody who has left."""
+    worker = tenant_get_or_404(Worker, worker_id)
+    here = redirect(url_for('worker_profile', worker_id=worker_id))
+    if worker.status == 'active':
+        return here
+    day = parse_date_or(request.form.get('day'))
+    problem = _last_day_problem(worker, day)
+    if problem:
+        flash(problem, 'error')
+        return here
+    before = worker_ledger(worker)['outstanding']
+    set_last_day(worker, day)
+    db.session.flush()
+    after = worker_ledger(worker)['outstanding']
+    db.session.commit()
+    if abs(after - before) > 0.005:
+        flash('Last day saved. Still owed: %s, it was %s.'
+              % (money.money(after), money.money(before)), 'success')
+    else:
+        flash('Last day saved.', 'success')
+    return here
 
 def worker_history(worker):
     """What is on record for him: days, months of wages, money entries.
@@ -4730,6 +4835,10 @@ def _build_payroll_rows(month, year):
                         db.session.query(PayrollRecord.worker_id)
                         .filter(PayrollRecord.month == month,
                                 PayrollRecord.year == year)),
+                    # On a monthly salary and never marked: the month is his
+                    # all the same, up to the day he left.
+                    db.and_(Worker.pay_type == 'monthly', Worker.left_on >= start_date,
+                            Worker.join_date <= end_date),
                 ))
                 .all())
     workers = workers + departed

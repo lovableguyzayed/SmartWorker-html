@@ -220,13 +220,17 @@ def daily_rate(monthly_salary, policy: dict, period_start: date, period_end: dat
     return exact, apply_rounding(exact, policy['rounding'])
 
 
-def eligible_window(worker_join_date, period_start: date, period_end: date):
+def eligible_window(worker_join_date, period_start: date, period_end: date,
+                    left_on=None):
     """The slice of the payroll period the worker was actually employed for.
 
     Returns (start, end, eligible_days). A worker who joined after the period
     ends gets zero days, and one who joined before it started gets the whole
-    period — the joining date never *adds* days.
+    period — the joining date never *adds* days. The same at the other end for
+    one who left: `left_on` is the last day he is paid for.
     """
+    if left_on and left_on < period_end:
+        period_end = left_on
     start = period_start
     if worker_join_date and worker_join_date > period_start:
         start = worker_join_date
@@ -350,8 +354,11 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     hired = getattr(worker, 'join_date', None)
     join_date = getattr(worker, 'pay_start', None) or hired
     from_account = bool(join_date and hired and join_date > hired)
-    win_start, win_end, eligible_days = eligible_window(join_date, period_start, period_end)
+    left_on = getattr(worker, 'left_on', None)
+    win_start, win_end, eligible_days = eligible_window(join_date, period_start, period_end, left_on)
     joined_midway = bool(join_date and period_start < join_date <= period_end)
+    left_midway = bool(left_on and period_start <= left_on < period_end)
+    part_month = joined_midway or left_midway
 
     counts = split_attendance(records, win_start, win_end)
 
@@ -366,7 +373,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     # unpaid and charging it again would deduct it twice.
     charge_unmarked = (policy['unmarked_days'] == 'absent'
                        and unmarked_days > 0
-                       and not (policy['joining_mode'] == 'attendance' and joined_midway))
+                       and not (policy['joining_mode'] == 'attendance' and part_month))
     # Half a day is half an absence: covered by the paid leave, charged or not
     # charged, by the same rule the employer chose for a whole one.
     absent_for_allowance = (counts['absent'] + counts['half'] / 2
@@ -393,16 +400,21 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         gross = Decimal('0')
         deduction_days = Decimal('0')
         explanation.append(
+            'Left on %s, so no salary is payable for this period.' % left_on.strftime('%d %b %Y')
+            if left_on and left_on < period_start else
             ('The account starts on %s, after this period, so no salary is payable.'
              if from_account else
              'Joining date %s falls after this period, so no salary is payable.')
             % (join_date.strftime('%d %b %Y') if join_date else '-')
         )
-    elif policy['joining_mode'] == 'attendance' and joined_midway:
+    elif policy['joining_mode'] == 'attendance' and part_month:
         # Method A: pay only for days actually worked since joining.
         payable_days = _dec(counts['payable_present'])
         gross = calc_rate * payable_days
         explanation.append(
+            'Left on %s. Paid for %g attended day(s) until then at %s/day.'
+            % (left_on.strftime('%d %b %Y'), float(payable_days), _rupees(calc_rate))
+            if left_midway else
             ('The account starts on %s. Paid for %g attended day(s) from then at '
              '%s/day.' if from_account else
              'Joined %s. Paid for %g attended day(s) from the joining date at '
@@ -412,6 +424,14 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         # Absences are already excluded by only paying attended days; charging
         # them again would deduct the same day twice.
         deduction_days = Decimal('0')
+    elif left_midway:
+        # The same rule as a joining month. Never more than the whole month:
+        # with 26 days to a month, 30 of 31 days come to more than the salary.
+        gross = min(calc_rate * Decimal(eligible_days), monthly_salary)
+        explanation.append(
+            'Left on %s, so %d of %d day(s) are eligible: %d x %s = %s.'
+            % (left_on.strftime('%d %b %Y'), eligible_days, total_calendar_days,
+               eligible_days, _rupees(calc_rate), _rupees(gross)))
     elif joined_midway:
         # Method B: pro-rate the month by eligible calendar days, then deduct.
         gross = calc_rate * Decimal(eligible_days)

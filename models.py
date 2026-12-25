@@ -528,6 +528,16 @@ class Worker(db.Model):
         'project': 'project_rate',
     }
 
+    #: The last day he worked here, or None while he does. Nothing is earned
+    #: after it: a monthly salary went on being added every month to the
+    #: account of a man who had gone.
+    left_on = db.Column(db.Date, nullable=True)
+
+    @property
+    def salary_still_runs(self):
+        """Marked as left, with no last day: his salary has nowhere to stop."""
+        return self.status != 'active' and self.pay_type == 'monthly' and not self.left_on
+
     @property
     def pay_start(self):
         """The first day whose work this app pays for."""
