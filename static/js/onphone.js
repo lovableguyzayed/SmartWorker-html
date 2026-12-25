@@ -245,7 +245,10 @@
 
         var key = user + ' ' + url.pathname + url.search.toUpperCase();
         try {
-            var res = await window.fetchWithin(nativeFetch, input, init, LIMIT_MS);
+            // A screen with a limit of its own (the day on Attendance) keeps it.
+            var res = init && init.signal ? await nativeFetch(input, init)
+                : await window.fetchWithin(nativeFetch, input, init, LIMIT_MS);
+            if (NO_ANSWER.indexOf(res.status) !== -1) throw new TypeError('no answer from the app');
             if (res.ok) {
                 res.clone().json().then(function (data) {
                     var now = document.getElementById('offline-indicator');
