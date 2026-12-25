@@ -202,11 +202,14 @@ def tap(pattern):
     """Press what matches on the phone's own screen."""
     for _ in range(12):
         sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml', ok=True)
-        m = re.search(pattern + r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh('cat /sdcard/ui.xml', ok=True))
+        ui = sh('cat /sdcard/ui.xml', ok=True)
+        slow = 'aerr_wait' in ui        # "Pixel Launcher isn't responding", on top of everything
+        m = re.search((r'aerr_wait"' if slow else pattern) + r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui)
         if m:
             x1, y1, x2, y2 = map(int, m.groups())
             sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
-            return True
+            if not slow:
+                return True
         time.sleep(1)
     return False
 
