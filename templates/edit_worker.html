@@ -3,6 +3,12 @@
 {% block title %}{{ _('Edit Worker') if worker else _('Add Worker') }} - SmartWorker{% endblock %}
 
 {% block content %}
+<style>
+.more-fold > summary { display: flex; align-items: center; gap: 0.75rem; cursor: pointer; list-style: none; }
+.more-fold > summary::-webkit-details-marker { display: none; }
+.more-fold > summary i { transition: transform 0.15s ease; }
+.more-fold[open] > summary i { transform: rotate(180deg); }
+</style>
 <header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 rounded-b-3xl shadow-xl">
     <div class="flex items-center justify-between mb-4">
         <div class="flex items-center space-x-4">
@@ -87,7 +93,9 @@
     <form id="worker-form" method="POST" enctype="multipart/form-data" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input id="worker-photo-input" type="file" name="profile_image" accept=".jpg,.jpeg,.png,.gif,.webp,image/*" class="hidden">
-        <!-- Basic Details -->
+        {# What a worker cannot be added without. Everything else is under
+           "More details": the names of the fields and what they save are the
+           same as when it was one long form. #}
         <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Basic Details') }}</h2>
             <div class="space-y-4">
@@ -96,27 +104,104 @@
                     <input type="text" name="full_name" value="{{ (worker.full_name if worker else '') or '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
-                
+
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Phone Number') }}</label>
                     <input type="tel" name="phone" value="{{ (worker.phone if worker else '') or '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
-                
+
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Email (Optional)') }}</label>
-                    <input type="email" name="email" value="{{ (worker.email if worker else '') or '' }}"
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Position/Role') }}</label>
+                    <input type="text" name="position" value="{{ (worker.position if worker else '') or '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
-                
+
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Address') }}</label>
-                    <textarea name="address" rows="3"
-                              class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent h-20 resize-none">{{ (worker.address if worker else '') or '' }}</textarea>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Department') }}</label>
+                    <select name="department" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                        <option value="">{{ _('Select Department') }}</option>
+                        {% for name, shown in departments %}
+                        <option value="{{ name }}" {{ 'selected' if worker and worker.department == name }}>{{ shown }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Pay Type') }}</label>
+                    <select id="pay-type-select" name="pay_type" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                        <option value="">{{ _('Select Pay Type') }}</option>
+                        <option value="daily" {{ 'selected' if worker and worker.pay_type == 'daily' }}>{{ _('Daily Wage') }}</option>
+                        <option value="monthly" {{ 'selected' if worker and worker.pay_type == 'monthly' }}>{{ _('Monthly Salary') }}</option>
+                        <option value="hourly" {{ 'selected' if worker and worker.pay_type == 'hourly' }}>{{ _('Hourly Rate') }}</option>
+                        <option value="project" {{ 'selected' if worker and worker.pay_type == 'project' }}>{{ _('Project Based') }}</option>
+                    </select>
+                </div>
+
+                <div id="rate-container">
+                    <div id="daily-rate" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Daily Rate') }}</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
+                            <input type="number" name="daily_rate" value="{{ (worker.daily_rate if worker else '') or '' }}" step="0.01"
+                                   class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                        </div>
+                    </div>
+                    
+                    <div id="monthly-rate" class="hidden space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Monthly Salary') }}</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
+                                <input type="number" name="monthly_salary" value="{{ (worker.monthly_salary if worker else '') or '' }}" step="0.01"
+                                       class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="hourly-rate" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Hourly Rate') }}</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
+                            <input type="number" name="hourly_rate" value="{{ (worker.hourly_rate if worker else '') or '' }}" step="0.01"
+                                   class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                        </div>
+                    </div>
+
+                    <div id="project-rate" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Project Amount') }}</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
+                            <input type="number" name="project_rate" value="{{ (worker.project_rate if worker else '') or '' }}" step="0.01"
+                                   class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                        </div>
+                        <p class="text-xs text-gray-600 mt-1">{{ _('For the whole job, counted once. What the worker has already taken of it goes in the old balance under More details, as already taken.') }}</p>
+                        <div class="text-xs text-gray-600 mt-1">{{ _('Fixed amount for the project cycle.') }}</div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Join Date') }}</label>
+                    <input type="date" name="join_date" value="{{ (worker.join_date if worker else today) or '' }}" required
+                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                    {% if not worker %}
+                    <p class="text-sm text-gray-600 mt-1">{{ _('Pay starts from this day. Already working here? Put the real day.') }}</p>
+                    {% endif %}
                 </div>
             </div>
         </section>
 
+        {# Open when something in it was filled in by hand (routes.worker_has_more),
+           so nothing written about an old worker looks lost. #}
+        <details id="more-details" class="more-fold"{{ ' open' if more_open }}>
+            <summary class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+                <span class="flex-1 min-w-0">
+                    <span class="block text-lg font-semibold text-gray-800">{{ _('More details') }}</span>
+                    <span class="block text-sm text-gray-600">{{ _('Bank, UPI, Aadhaar, address, old balance, leave and overtime. Can be filled in later too.') }}</span>
+                </span>
+                <i class="fa-solid fa-chevron-down text-gray-600" aria-hidden="true"></i>
+            </summary>
+            <div class="space-y-4 mt-4">
         <!-- How this worker gets paid -->
         <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ _('Payment Details') }}</h2>
@@ -180,30 +265,19 @@
             </div>
         </section>
 
-        <!-- Work Details -->
-        <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Work Details') }}</h2>
-            <div class="space-y-4">
+                <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Work Details') }}</h2>
+                    <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Position/Role') }}</label>
-                    <input type="text" name="position" value="{{ (worker.position if worker else '') or '' }}" required
-                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                </div>
-                
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Department') }}</label>
-                    <select name="department" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                        <option value="">{{ _('Select Department') }}</option>
-                        {% for name, shown in departments %}
-                        <option value="{{ name }}" {{ 'selected' if worker and worker.department == name }}>{{ shown }}</option>
-                        {% endfor %}
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Employee Type') }}</label>
+                    <select name="employee_type" id="employee-type" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                        <option value="">{{ _('Select Type') }}</option>
+                        <option value="Full Time" {{ 'selected' if not worker or worker.employee_type == 'Full Time' }}>{{ _('Full Time') }}</option>
+                        <option value="Part Time" {{ 'selected' if worker and worker.employee_type == 'Part Time' }}>{{ _('Part Time') }}</option>
+                        <option value="Contract" {{ 'selected' if worker and worker.employee_type == 'Contract' }}>{{ _('Contract') }}</option>
+                        <option value="Temporary" {{ 'selected' if worker and worker.employee_type == 'Temporary' }}>{{ _('Temporary') }}</option>
+                        <option value="Daily Wage" {{ 'selected' if worker and worker.employee_type == 'Daily Wage' }}>{{ _('Daily Wage') }}</option>
                     </select>
-                </div>
-                
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Join Date') }}</label>
-                    <input type="date" name="join_date" value="{{ (worker.join_date if worker else '') or '' }}" required
-                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
 
                 {# Where counting starts, and what was owed on that day. For a
@@ -231,55 +305,25 @@
                         </div>
                     </div>
                 </div>
-                
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Employee Type') }}</label>
-                    <select name="employee_type" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                        <option value="">{{ _('Select Type') }}</option>
-                        <option value="Full Time" {{ 'selected' if worker and worker.employee_type == 'Full Time' }}>{{ _('Full Time') }}</option>
-                        <option value="Part Time" {{ 'selected' if worker and worker.employee_type == 'Part Time' }}>{{ _('Part Time') }}</option>
-                        <option value="Contract" {{ 'selected' if worker and worker.employee_type == 'Contract' }}>{{ _('Contract') }}</option>
-                        <option value="Temporary" {{ 'selected' if worker and worker.employee_type == 'Temporary' }}>{{ _('Temporary') }}</option>
-                        <option value="Daily Wage" {{ 'selected' if worker and worker.employee_type == 'Daily Wage' }}>{{ _('Daily Wage') }}</option>
-                    </select>
-                </div>
-            </div>
-        </section>
 
-        <!-- Payment Settings -->
-        <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
-            <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Payment Settings') }}</h2>
-            <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Pay Type') }}</label>
-                    <select id="pay-type-select" name="pay_type" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                        <option value="">{{ _('Select Pay Type') }}</option>
-                        <option value="daily" {{ 'selected' if worker and worker.pay_type == 'daily' }}>{{ _('Daily Wage') }}</option>
-                        <option value="monthly" {{ 'selected' if worker and worker.pay_type == 'monthly' }}>{{ _('Monthly Salary') }}</option>
-                        <option value="hourly" {{ 'selected' if worker and worker.pay_type == 'hourly' }}>{{ _('Hourly Rate') }}</option>
-                        <option value="project" {{ 'selected' if worker and worker.pay_type == 'project' }}>{{ _('Project Based') }}</option>
-                    </select>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Email (Optional)') }}</label>
+                    <input type="email" name="email" value="{{ (worker.email if worker else '') or '' }}"
+                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
-                
-                <div id="rate-container">
-                    <div id="daily-rate" class="hidden">
-                        <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Daily Rate') }}</label>
-                        <div class="relative">
-                            <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                            <input type="number" name="daily_rate" value="{{ (worker.daily_rate if worker else '') or '' }}" step="0.01"
-                                   class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                        </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Address') }}</label>
+                    <textarea name="address" rows="3"
+                              class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent h-20 resize-none">{{ (worker.address if worker else '') or '' }}</textarea>
+                </div>
                     </div>
-                    
-                    <div id="monthly-rate" class="hidden space-y-3">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Monthly Salary') }}</label>
-                            <div class="relative">
-                                <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                                <input type="number" name="monthly_salary" value="{{ (worker.monthly_salary if worker else '') or '' }}" step="0.01"
-                                       class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                            </div>
-                        </div>
+                </section>
+
+                <section id="pay-rules" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Leave, shift and overtime') }}</h2>
+                    <div class="space-y-4">
+                <div id="monthly-extra" class="hidden space-y-3">
                         <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Monthly Working Days') }}</label>
@@ -364,27 +408,6 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    
-                    <div id="hourly-rate" class="hidden">
-                        <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Hourly Rate') }}</label>
-                        <div class="relative">
-                            <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                            <input type="number" name="hourly_rate" value="{{ (worker.hourly_rate if worker else '') or '' }}" step="0.01"
-                                   class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                        </div>
-                    </div>
-
-                    <div id="project-rate" class="hidden">
-                        <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Project Amount') }}</label>
-                        <div class="relative">
-                            <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                            <input type="number" name="project_rate" value="{{ (worker.project_rate if worker else '') or '' }}" step="0.01"
-                                   class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                        </div>
-                        <p class="text-xs text-gray-600 mt-1">{{ _('For the whole job, counted once. What the worker has already taken of it goes in the old balance above, as already taken.') }}</p>
-                        <div class="text-xs text-gray-600 mt-1">{{ _('Fixed amount for the project cycle.') }}</div>
-                    </div>
                 </div>
 
                 <!-- Leave Settings (for salaried employees) -->
@@ -675,8 +698,10 @@
                         </div>
                     </div>
                 </div>
+                    </div>
+                </section>
             </div>
-        </section>
+        </details>
     </form>
 </main>
 
@@ -687,6 +712,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const monthlyRate = document.getElementById('monthly-rate');
     const hourlyRate = document.getElementById('hourly-rate');
     const projectRate = document.getElementById('project-rate');
+    const monthlyExtra = document.getElementById('monthly-extra');
+    const payRules = document.getElementById('pay-rules');
     const leaveSettings = document.getElementById('leave-settings');
     const dailyPolicySettings = document.getElementById('daily-policy-settings');
     const monthlyPolicySettings = document.getElementById('monthly-policy-settings');
@@ -747,6 +774,9 @@ document.addEventListener('DOMContentLoaded', function() {
         monthlyRate.classList.add('hidden');
         hourlyRate.classList.add('hidden');
         projectRate.classList.add('hidden');
+        monthlyExtra.classList.add('hidden');
+        // By the hour or by the job there are no such rules to show.
+        payRules.classList.toggle('hidden', payType !== 'daily' && payType !== 'monthly');
         leaveSettings.classList.add('hidden');
         dailyPolicySettings.classList.add('hidden');
         toggleSectionInputs(dailyPolicySettings, false);
@@ -760,6 +790,7 @@ document.addEventListener('DOMContentLoaded', function() {
             syncPolicyFieldVisibility();
         } else if (payType === 'monthly') {
             monthlyRate.classList.remove('hidden');
+            monthlyExtra.classList.remove('hidden');
             leaveSettings.classList.remove('hidden');
             monthlyPolicySettings.classList.remove('hidden');
             toggleSectionInputs(monthlyPolicySettings, true);
@@ -771,7 +802,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
     
-    // Closure day toggle (inside monthly-rate div)
+    // What must be filled in and is folded away would stop the save without a
+    // word: the browser cannot point at a box that is not on the screen.
+    const more = document.getElementById('more-details');
+    document.getElementById('worker-form').addEventListener('invalid', function(e) {
+        if (more.contains(e.target)) more.open = true;
+    }, true);
+
+{% if not worker %}
+    // The kind of worker goes with how they are paid, until it is chosen.
+    const employeeType = document.getElementById('employee-type');
+    let typeChosen = false;
+    employeeType.addEventListener('change', function() { typeChosen = true; });
+    payTypeSelect.addEventListener('change', function() {
+        if (!typeChosen) employeeType.value = this.value === 'daily' ? 'Daily Wage' : this.value === 'project' ? 'Contract' : 'Full Time';
+    });
+{% endif %}
+
+    // Closure day toggle (inside monthly-extra div)
     const closureToggle = document.getElementById('closure-extra-pay-toggle');
     const closureFields = document.getElementById('closure-extra-fields');
     function syncClosureFields() {

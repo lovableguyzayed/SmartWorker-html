@@ -3468,8 +3468,38 @@ def add_worker():
     # Counting from the first of this month suits a business that pays by the
     # month. Whoever wants another day, or the joining date, changes it.
     return render_template('edit_worker.html', worker=None, absence=_absence_answer(),
-                           departments=department_choices(),
+                           departments=department_choices(), today=today_ist(),
                            first_of_month=today_ist().replace(day=1))
+
+def worker_has_more(worker):
+    """Is there anything under "More details" that somebody filled in?
+
+    The form fills some of it by itself (nine to six, two leaves): those
+    figures alone do not open it.
+    """
+    filled = [worker.email, worker.address, worker.bank_account_name, worker.bank_account_number,
+              worker.bank_ifsc, worker.upi_id, worker.masked_aadhaar, worker.pan_number,
+              worker.opening_balance,
+              worker.employee_type not in ('Full Time', 'Daily Wage')]
+    if worker.pay_type in ('daily', 'monthly'):
+        shift = [t and t.strftime('%H:%M') for t in (worker.start_time, worker.end_time)]
+        half = worker.half_day_rate
+        if worker.pay_type == 'daily' and half == (worker.daily_rate or 0) / 2:
+            half = None
+        filled += [worker.overtime_enabled, worker.late_policy_enabled, half is not None,
+                   shift not in (['09:00', '18:00'], [None, None]),
+                   (worker.half_day_grace_minutes or 20) != 20]
+    if worker.pay_type == 'daily':
+        filled.append(not worker.no_work_no_pay)
+    if worker.pay_type == 'monthly':
+        filled += [worker.closure_extra_pay_enabled,
+                   (worker.monthly_working_days or 30) != 30,
+                   (worker.standard_working_hours or 8) != 8,
+                   worker.allowed_leaves_per_month not in (None, 2),
+                   worker.leave_deduction_per_day not in (None, 500),
+                   not worker.leave_policy_enabled]
+    return any(filled)
+
 
 def read_account_start(worker, form):
     """Take the account's starting day and old balance off the form.
@@ -3714,6 +3744,7 @@ def edit_worker(worker_id):
         return redirect(url_for('worker_profile', worker_id=worker_id))
 
     return render_template('edit_worker.html', worker=worker, absence=_absence_answer(),
+                           more_open=worker_has_more(worker),
                            departments=department_choices(worker))
 
 @app.route('/attendance')

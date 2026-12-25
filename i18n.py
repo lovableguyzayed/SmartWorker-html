@@ -1278,8 +1278,14 @@ TRANSLATIONS = {
         'Count money from': 'हिसाब किस दिन से',
         'Work and advances from before this day are not counted. Empty: from the join date.':
             'इस दिन से पहले का काम और एडवांस नहीं गिना जाएगा। ख़ाली छोड़ें तो भर्ती की तारीख़ से।',
-        'For the whole job, counted once. What the worker has already taken of it goes in the old balance above, as already taken.':
-            'पूरे काम की रक़म, एक ही बार जुड़ेगी। इसमें से जो पहले दे चुके हैं, उसे ऊपर पुराने बाक़ी में लिखें और मज़दूर ले चुका है चुनें।',
+        'For the whole job, counted once. What the worker has already taken of it goes in the old balance under More details, as already taken.':
+            'पूरे काम की रक़म, एक ही बार जुड़ेगी। इसमें से जो पहले दे चुके हैं, उसे नीचे “और जानकारी” के पुराने बाक़ी में लिखें और मज़दूर ले चुका है चुनें।',
+        'More details': 'और जानकारी',
+        'Bank, UPI, Aadhaar, address, old balance, leave and overtime. Can be filled in later too.':
+            'बैंक, UPI, आधार, पता, पुराना बाक़ी, छुट्टी और ओवरटाइम। बाद में भी भर सकते हैं।',
+        'Pay starts from this day. Already working here? Put the real day.':
+            'पैसा इसी दिन से जुड़ेगा। पहले से काम कर रहे हैं तो असली तारीख़ डालें।',
+        'Leave, shift and overtime': 'छुट्टी, शिफ़्ट और ओवरटाइम',
         'Old balance up to that day': 'उस दिन तक का पुराना बाक़ी',
         'To be paid to the worker': 'मज़दूर को देना है',
         'Already taken by the worker': 'मज़दूर ले चुका है',

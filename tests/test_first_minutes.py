@@ -125,8 +125,6 @@ with sync_playwright() as p:
     tab.fill('[name=phone]', '9812345678')
     tab.fill('[name=position]', 'Helper')
     tab.select_option('[name=department]', index=1)
-    tab.fill('[name=join_date]', today_ist().isoformat())
-    tab.select_option('[name=employee_type]', index=1)
     tab.select_option('[name=pay_type]', 'daily')
     tab.evaluate("[...document.querySelectorAll('[name=daily_rate]')].filter((e) => e.offsetParent)[0].value = '500'")
     tab.locator('button[type=submit]:visible').first.tap()

@@ -97,6 +97,7 @@ with sync_playwright() as p:
 
     def add(name, pay, rate_field, rate, overtime=None):
         page.goto(B + '/add_worker')
+        page.click('#more-details > summary')
         page.fill('[name=full_name]', name)
         page.fill('[name=phone]', '9811100898')
         for field, value in (('position', 'Helper'), ('department', None),
@@ -160,6 +161,7 @@ with sync_playwright() as p:
     with app.app_context():
         check('  and that change was saved', db.session.get(m.Worker, OFF).phone, '9811100897')
     page.goto(B + '/add_worker')
+    page.click('#more-details > summary')
     page.select_option('[name=pay_type]', 'daily')
     page.locator('#overtime-enabled-toggle').scroll_into_view_if_needed()
     if len(sys.argv) > 1:
