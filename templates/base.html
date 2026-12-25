@@ -53,6 +53,25 @@
        Without it, window.cordova never existed here and file saves fell back
        to a download the WebView ignores. #}
     <script src="{{ native_shell_origin }}/cordova.js"></script>
+    {% else %}
+    {# The app, showing a screen that was made for a browser: one kept before
+       the server could tell (see NATIVE_SHELL_COOKIE). Say so, fetch it again,
+       and show that one, once. The kept one stays if there is no internet. #}
+    <script nonce="{{ csp_nonce }}">
+        (function () {
+            if (!/SmartWorkerApp\//.test(navigator.userAgent)) return;
+            document.cookie = 'sw_app=1; path=/; max-age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+            var once = 'app-again:' + location.pathname;
+            try {
+                if (sessionStorage.getItem(once)) return;
+                sessionStorage.setItem(once, '1');
+            } catch (e) { return; }
+            fetch(location.href, { credentials: 'same-origin', headers: { Accept: '*/*' } })
+                .then(function (res) { return res.ok ? res.text() : ''; })
+                .then(function (page) { if (page.indexOf('/cordova.js"') !== -1) setTimeout(function () { location.reload(); }, 300); })
+                .catch(function () {});
+        })();
+    </script>
     {% endif %}
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/custom.css') }}">

@@ -118,8 +118,16 @@ NATIVE_SHELL_MARK = 'SmartWorkerApp/'
 NATIVE_SHELL_ORIGIN = 'https://localhost'
 
 
+# The mark is missing on whatever the service worker fetches: an Android WebView
+# (seen on version 113) sends those under its own name. The screens it had kept
+# then came without cordova.js, so no file could be saved from them and no
+# reminder set. The app has its own cookies, so one of them says the same thing.
+NATIVE_SHELL_COOKIE = 'sw_app'
+
+
 def in_native_shell():
-    return NATIVE_SHELL_MARK in (request.headers.get('User-Agent') or '')
+    return (NATIVE_SHELL_MARK in (request.headers.get('User-Agent') or '')
+            or request.cookies.get(NATIVE_SHELL_COOKIE) == '1')
 
 
 @app.context_processor
@@ -190,6 +198,10 @@ def _security_headers(response):
         # app itself; the plugins talk to it with fetch for file access.
         csp = (csp.replace("script-src 'self'", "script-src 'self' " + NATIVE_SHELL_ORIGIN)
                   .replace("connect-src 'self'", "connect-src 'self' " + NATIVE_SHELL_ORIGIN))
+        if request.cookies.get(NATIVE_SHELL_COOKIE) != '1':
+            # Not HttpOnly: base.html writes it too. It opens nothing by itself.
+            response.set_cookie(NATIVE_SHELL_COOKIE, '1', max_age=365 * 86400,
+                                secure=request.is_secure, samesite='Lax')
     response.headers.setdefault('Content-Security-Policy', csp)
     # A screen holds one person's figures, so the browser must not keep its own
     # copy: after a sign-out, Back brought the workers up again from there. The

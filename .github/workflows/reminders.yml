@@ -11,6 +11,8 @@ on:
       - 'cordova-plugins/**'
       - 'www/**'
       - 'config.xml'
+      - 'reminders.py'
+      - 'static/js/reminders.js'
       - 'tests/android/**'
       - '.github/workflows/reminders.yml'
   workflow_dispatch:
