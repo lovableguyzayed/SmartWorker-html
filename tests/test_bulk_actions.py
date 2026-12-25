@@ -17,10 +17,20 @@ quietly going untested.
 """
 import os
 import re
+import shutil
 import sys
+import tempfile
 from datetime import date, timedelta
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+sys.path.insert(0, ROOT)
+# On a copy. Two workers who leave and come back have their accounts begin
+# again today, and whichever test ran next found them earning nothing.
+SHARED = os.path.join(ROOT, 'instance', 'smartworker.db')
+if not os.environ.get('DATABASE_URL') and os.path.exists(SHARED):
+    COPY = os.path.join(tempfile.mkdtemp(), 'bulk.db')
+    shutil.copy(SHARED, COPY)
+    os.environ['DATABASE_URL'] = 'sqlite:///' + COPY
 from app import app, db
 import routes  # noqa: F401
 import bulk    # noqa: F401
