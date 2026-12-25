@@ -151,6 +151,12 @@ final class Reminders {
         } catch (JSONException e) {
             return;
         }
+        // Instead of the one that says they are waiting, not beside it.
+        for (StatusBarNotification note : notes(ctx).getActiveNotifications()) {
+            if (note.getTag() != null && note.getTag().startsWith("on_phone:")) {
+                notes(ctx).cancel(note.getTag(), NOTE);
+            }
+        }
         put(ctx, item, null, true);
     }
 

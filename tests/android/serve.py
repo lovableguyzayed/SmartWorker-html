@@ -27,6 +27,7 @@ with app.app_context():
     other = R.create_owner('Doosra Malik', '9811101502', 'Doosra', None, 'doosra12345')
     A = owner.account_id
     db.session.get(m.Account, A).created_at = datetime.now() - timedelta(days=60)
+    owner.created_at = datetime.now() - timedelta(days=60)     # nobody who registered a minute ago
     old = TODAY.replace(day=1) - timedelta(days=40)
     for n, name in enumerate(('Ramesh Kumar', 'Suresh', 'Mohan Lal', 'Gopal Das', 'Imtiyaz')):
         w = m.Worker(account_id=A, worker_id='CO%03d' % (n + 1), full_name=name, phone='900000000%d' % n,
