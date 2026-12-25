@@ -4,12 +4,15 @@ Run by .github/workflows/reminders.yml on an emulator, with serve.py behind it.
 Every picture is what the emulator's screen showed. What cannot be looked at
 is read from Android itself (dumpsys), never from the app.
 """
+import html
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 
 import websocket
@@ -62,7 +65,6 @@ def pages():
         return []
     adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid.split()[0])
     try:
-        import urllib.request
         return [p for p in json.load(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=5)) if p['type'] == 'page']
     except Exception:
         return []
@@ -215,14 +217,21 @@ def tap(pattern):
 
 
 def tap_text(text):
-    return tap('text="%s[^"]*"' % re.escape(text))
+    return tap('text="%s[^"]*"' % re.escape(html.escape(text)))
+
+
+def in_india():
+    sh('settings put global auto_time_zone 0')
+    sh('service call alarm 3 s16 Asia/Kolkata', ok=True)
+    sh('su 0 setprop persist.sys.timezone Asia/Kolkata')
+    sh('cmd alarm set-timezone Asia/Kolkata', ok=True)
+    print('    phone says', sh('date').strip(), flush=True)
 
 
 real = datetime.now(IST)
 # The emulator's own launcher is slow, and says so on top of everything.
 sh('settings put global hide_error_dialogs 1')
-sh('service call alarm 3 s16 Asia/Kolkata', ok=True)
-sh('su 0 setprop persist.sys.timezone Asia/Kolkata')
+in_india()
 adb('reverse', 'tcp:5000', 'tcp:5000')
 morning = real.replace(hour=9, minute=0, second=0, microsecond=0)
 
@@ -267,7 +276,7 @@ check('the app is closed', closed())
 sh('logcat -G 16M')
 sh('logcat -c')
 seen = {n[0]: n for n in notes()}
-for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-evening', day.replace(hour=18, minute=5)),
+for label, when in (('05-next-morning', day.replace(hour=11, minute=5)), ('06-evening', day.replace(hour=18, minute=45)),
                     ('07-day-after', (day + timedelta(days=1)).replace(hour=10, minute=35))):
     clock(when)
     until(lambda: any(n[0] not in seen for n in notes()), 45)
@@ -334,6 +343,7 @@ sh('input keyevent 82')
 adb('root', ok=True)
 time.sleep(5)
 adb('reverse', 'tcp:5000', 'tcp:5000')
+in_india()
 check('the alarm is set again without the app being opened', bool(until(lambda: alarms() > 0, 90, 3)))
 next_day = (day + timedelta(days=2)).replace(hour=11, minute=5)
 known = {n[0] for n in notes()}
@@ -375,14 +385,14 @@ adb('reverse', '--remove-all')
 time.sleep(5)
 print('    online as the page sees it:', js('navigator.onLine'), flush=True)
 js("document.querySelectorAll('.ep-row [data-status=present]').forEach((b, i) => i < 3 && setTimeout(() => b.click(), i * 700))")
-check('three marks wait on the phone', bool(until(lambda: js("entriesHere().then((h) => h.waiting.length)", 3) == 3, 40)))
+check('three marks wait on the phone', bool(until(lambda: js("(window.entriesHere ? entriesHere() : Promise.reject('not yet')).then((h) => h.waiting.length)", 3) == 3, 40)))
 time.sleep(3)
 js("location.href='/dashboard'")
 time.sleep(6)
 photo('11-no-internet')
 check('the app opens with no internet and says what waits', bool(js("document.getElementById('offline-status-text').textContent")))
 closed()
-clock(noon.replace(hour=13, minute=5))
+clock(noon.replace(hour=13, minute=12))
 check('with the app closed it says so', bool(until(lambda: 'on_phone' in kinds(), 60)))
 shade('12-waiting-entries')
 sh('cmd statusbar collapse')
@@ -394,8 +404,65 @@ check('and at once when the internet is back', bool(back))
 shade('13-internet-back')
 sh('cmd statusbar collapse')
 launch()
-check('opened, they go', bool(until(lambda: js("entriesHere().then((h) => h.waiting.length === 0)", 2), 60)))
+check('opened, they go', bool(until(lambda: js("(window.entriesHere ? entriesHere() : Promise.reject('not yet')).then((h) => h.waiting.length === 0)", 2), 60)))
 check('and that message goes too', bool(until(lambda: 'on_phone' not in kinds(), 30)))
+
+print('\n== every kind there is, each at its time ==', flush=True)
+
+
+def both(when):
+    """The phone's clock and the server's."""
+    urllib.request.urlopen('http://127.0.0.1:5000/_test/clock/%d' % (when - datetime.now(IST)).total_seconds()).read()
+    clock(when)
+
+
+def first(start, fits):
+    return next(start + timedelta(days=n) for n in range(400) if fits(start + timedelta(days=n)))
+
+
+base = morning + timedelta(days=6)
+later = morning + timedelta(days=14)
+last_month = morning.replace(day=1) - timedelta(days=1)
+tour = sorted([
+    (morning + timedelta(days=5, hours=11, minutes=12), 'still_here', '/attendance'),
+    (morning + timedelta(days=5, hours=12, minutes=12), 'day_account', '/dashboard'),
+    (first(base, lambda d: d.weekday() == 6) + timedelta(hours=10, minutes=12), 'week_account', '/transactions'),
+    (first(base, lambda d: d.weekday() == 0) + timedelta(minutes=42), 'all_dues', '/dues'),
+    (first(base, lambda d: d.weekday() == 2) + timedelta(hours=1, minutes=12), 'stuck_work', '/profile'),
+    (morning + timedelta(days=13, minutes=12), 'postings', '/assignments'),
+    (first(later, lambda d: d.day in (12, 14, 15)) + timedelta(hours=1, minutes=12), 'deposits', '/payroll'),
+    (first(later, lambda d: d.day == 1) + timedelta(hours=1, minutes=12), 'last_month_pay', '/payroll'),
+    (first(morning + timedelta(days=1), lambda d: (d.date() - last_month.date()).days in (30, 45, 60))
+     + timedelta(hours=1, minutes=42), 'old_dues', '/dues'),
+    (first(later, lambda d: (d.day, d.month) in ((1, 4), (1, 10))) + timedelta(hours=1, minutes=42), 'wage_floor',
+     '/settings'),
+])
+# Somebody signs in as the owner from another phone.
+other = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+form = other.open('http://127.0.0.1:5000/login').read().decode()
+token = re.search(r'name="csrf_token"[^>]*value="([^"]+)', form).group(1)
+other.open('http://127.0.0.1:5000/login', urllib.parse.urlencode(
+    {'csrf_token': token, 'username': '9811101501', 'password': 'namuna12345'}).encode())
+tour.insert(1, (tour[0][0], 'security', '/notifications'))
+for when, kind, path in tour:
+    closed()
+    both(when)
+    here = until(lambda: [n for n in notes() if n[0].startswith(kind + ':')], 60)
+    check('%s, %s' % (kind, when.strftime('%d %b %H:%M')), bool(here))
+    if not here:
+        continue
+    seen.setdefault(here[0][0], here[0])
+    print('    %s | %s' % (here[0][1], here[0][2].replace('\n', ' / ')), flush=True)
+    shade('20-' + kind)
+    hit = tap_text(here[0][1][:18])
+    landed = until(lambda: path in where(), 45)
+    check('  pressed: %s' % path, (hit, bool(landed)), (True, True))
+    if not landed:
+        print('    it is at', where())
+    sh('cmd statusbar collapse')
+both(datetime.now(IST))
+launch()
+time.sleep(8)
 
 print('\n== signing out ==', flush=True)
 js("location.href='/profile'")

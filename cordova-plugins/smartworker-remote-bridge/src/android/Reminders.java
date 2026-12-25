@@ -108,7 +108,7 @@ final class Reminders {
     /** Signed out, or turned off: no message, no alarm, nothing kept. */
     static synchronized void forget(Context ctx) {
         notes(ctx).cancelAll();
-        alarm(ctx).cancel(alarmIntent(ctx));
+        noAlarm(ctx);
         ((JobScheduler) ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE)).cancel(NET_JOB);
         kept(ctx).edit().clear().commit();
     }
@@ -261,12 +261,20 @@ final class Reminders {
         }
         kept(ctx).edit().putString("shown", shown.toString()).apply();
 
-        alarm(ctx).cancel(alarmIntent(ctx));
+        noAlarm(ctx);
         if (next != Long.MAX_VALUE) {
-            // Not an exact alarm: Android asks people for that separately, and
-            // a few minutes make no difference to any of these.
-            alarm(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarmIntent(ctx));
+            // Not an exact alarm: Android asks people for that separately. Two
+            // instead. The first comes within ten minutes, but not from a phone
+            // lying still for an hour; the second comes then too, up to an
+            // hour late. Whichever is second finds everything shown.
+            alarm(ctx).setWindow(AlarmManager.RTC_WAKEUP, next, 10 * MINUTE, alarmIntent(ctx, 0));
+            alarm(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarmIntent(ctx, 1));
         }
+    }
+
+    private static void noAlarm(Context ctx) {
+        alarm(ctx).cancel(alarmIntent(ctx, 0));
+        alarm(ctx).cancel(alarmIntent(ctx, 1));
     }
 
     /** The server's list, and the phone's own: entries still waiting here. */
@@ -421,8 +429,8 @@ final class Reminders {
         return (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
     }
 
-    private static PendingIntent alarmIntent(Context ctx) {
-        return PendingIntent.getBroadcast(ctx, 0, new Intent(ctx, ReminderReceiver.class).setAction("reminders.due"),
+    private static PendingIntent alarmIntent(Context ctx, int which) {
+        return PendingIntent.getBroadcast(ctx, which, new Intent(ctx, ReminderReceiver.class).setAction("reminders.due"),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

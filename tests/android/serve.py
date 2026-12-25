@@ -2,7 +2,7 @@
 import os
 import sys
 import tempfile
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, ROOT)
@@ -13,12 +13,15 @@ os.environ['ADMIN_DEFAULT_PASSWORD'] = 'seed-pass-123'
 import main  # noqa: E402,F401
 import bulk  # noqa: E402,F401
 import models as m  # noqa: E402
+import reminders  # noqa: E402
+import timeutil  # noqa: E402
 import routes as R  # noqa: E402
 from flask import request  # noqa: E402
 from app import app, db, in_native_shell  # noqa: E402
 from timeutil import now_ist, today_ist  # noqa: E402
 
 TODAY = today_ist()
+LAST = TODAY.replace(day=1) - timedelta(days=1)       # the end of last month
 with app.app_context():
     owner = R.create_owner('Namuna Malik', '9811101501', 'Namuna Crusher', None, 'namuna12345')
     other = R.create_owner('Doosra Malik', '9811101502', 'Doosra', None, 'doosra12345')
@@ -33,6 +36,24 @@ with app.app_context():
         db.session.flush()
         for d in range(12):
             db.session.add(m.AttendanceRecord(account_id=A, worker_id=w.id, date=old + timedelta(days=d), status='present'))
+    # Something for every kind of reminder there is.
+    kamla = m.Worker(account_id=A, worker_id='CO006', full_name='Kamla Devi', phone='9000000009', department='Crusher',
+                     position='Helper', pay_type='daily', daily_rate=450, status='active', employee_type='Daily Wage',
+                     overtime_enabled=False, join_date=LAST.replace(day=1))
+    db.session.add(kamla)
+    db.session.flush()
+    for d in range(5):
+        db.session.add(m.AttendanceRecord(account_id=A, worker_id=kamla.id, date=LAST - timedelta(days=d), status='present'))
+    here = TODAY + timedelta(days=5)
+    db.session.add(m.AttendanceRecord(account_id=A, worker_id=2, date=here, status='present',
+                                      check_in_time=datetime.combine(here, time(8, 5))))
+    db.session.add(m.StatutoryDeduction(account_id=A, name='PF', percent=12, enabled=True))
+    db.session.add(m.MinimumWage(account_id=A, category='Unskilled', daily_amount=400))
+    bridge = m.Project(account_id=A, name='Pul Marammat', status='active')
+    db.session.add(bridge)
+    db.session.flush()
+    db.session.add(m.ProjectAssignment(account_id=A, worker_id=3, project_id=bridge.id, start_date=TODAY,
+                                       end_date=TODAY + timedelta(days=16), status='active'))
     db.session.add(m.Project(account_id=A, name='Sadak Kaam', status='active', deadline=TODAY + timedelta(days=2)))
     db.session.add(m.ClosureDay(account_id=A, date=TODAY + timedelta(days=4), reason='Mela', type='holiday',
                                 scope='company', allow_attendance=False))
@@ -45,6 +66,25 @@ with app.app_context():
     db.session.commit()
 
 app.config['WTF_CSRF_ENABLED'] = True
+
+
+class Clock(datetime):
+    """The server's clock, moved together with the phone's."""
+    ahead = timedelta()
+
+    @staticmethod
+    def now(tz=None):
+        return datetime.now(tz) + Clock.ahead
+
+
+timeutil.datetime = Clock
+
+
+@app.route('/_test/clock/<int:seconds>')
+def move(seconds):
+    Clock.ahead = timedelta(seconds=seconds)
+    reminders._KEPT.clear()
+    return timeutil.now_ist().isoformat()
 
 
 @app.after_request
