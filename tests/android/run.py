@@ -250,6 +250,26 @@ check('and the phone has not been asked anything yet', 'granted=true' in re.sub(
 until(lambda: js("(() => { const c = document.getElementById('remind-card'); c && c.scrollIntoView({block: 'center'}); return !!c; })()", 2), 20)
 time.sleep(1.5)
 photo('01-home-card')
+# Two fingers, sent through the phone's own view: it is the shell that lets
+# them, whatever the page says.
+def pinch(by):
+    for page in pages():
+        line = websocket.create_connection(page['webSocketDebuggerUrl'], timeout=30, suppress_origin=True)
+        line.send(json.dumps({'id': 1, 'method': 'Input.synthesizePinchGesture', 'params': {
+            'x': 180, 'y': 300, 'scaleFactor': by, 'relativeSpeed': 400}}))
+        while json.loads(line.recv()).get('id') != 1:
+            pass
+        line.close()
+    time.sleep(1)
+    return js('visualViewport.scale')
+
+
+big = pinch(2)
+photo('01-two-fingers')
+check('two fingers make the page bigger', (big or 0) > 1.4)
+print('    scale', big, '->', pinch(0.3), flush=True)
+js("document.getElementById('remind-card').scrollIntoView({block: 'center'})")
+
 js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
 time.sleep(3)
 photo('02-android-asks')

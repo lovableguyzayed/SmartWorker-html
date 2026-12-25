@@ -6,7 +6,7 @@
        HyperOS) and other force-dark modes from inverting it into
        unreadable colours. #}
     <meta name="color-scheme" content="light only">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{% block title %}SmartWorker{% endblock %}</title>
     {# Two files on purpose. logo.png keeps the original framing, margin and
        all, because the dashboard shows it inline. An app icon is cropped to
@@ -213,7 +213,7 @@
            bar can hold (13px on a 360px phone), so labels never run into
            each other; the icons above them carry the rest. */
         .app-nav-label {
-            font-size: min(0.6875rem, 3.6vw);
+            font-size: min(0.75rem, 3.6vw);
             line-height: 1.15;
             font-weight: 600;
             max-width: 100%;
@@ -223,6 +223,9 @@
             overflow-wrap: normal;
             hyphens: manual;
         }
+
+        /* "Attendance" in one line. */
+        html[lang="en"] .app-nav-label { font-size: min(0.6875rem, 3.6vw); }
 
         /* Scan sits in the centre, where the thumb rests, raised above the
            bar the way the approved preview shows it. */

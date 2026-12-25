@@ -24,7 +24,7 @@
    by every other screen; only the padding is specific to this one. */
 .scan-header { padding: 1.25rem 1rem 1.15rem; }
 .scan-title { font-size: 1.6rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
-.scan-sub { font-size: 0.82rem; opacity: 0.88; margin-top: 0.15rem; }
+.scan-sub { font-size: 0.875rem; opacity: 0.88; margin-top: 0.15rem; }
 
 .scan-stats {
     display: grid;
@@ -42,7 +42,7 @@
     min-height: 3.4rem;
 }
 .scan-stat-num { font-size: 1.25rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.scan-stat-label { font-size: 0.7rem; opacity: 0.85; margin-top: 0.1rem; }
+.scan-stat-label { font-size: min(0.875rem, 4vw); opacity: 0.85; margin-top: 0.1rem; }
 
 /* Camera viewport ------------------------------------------------------- */
 .cam-wrap {
@@ -90,7 +90,7 @@
 .cam-idle {
     position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: center;
-    color: rgba(255, 255, 255, 0.65); font-size: 0.8rem; text-align: center; padding: 1.5rem;
+    color: rgba(255, 255, 255, 0.65); font-size: 0.875rem; text-align: center; padding: 1.5rem;
 }
 .cam-controls { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.75rem; }
 .cam-btn {
@@ -98,11 +98,11 @@
     min-height: 2.75rem; padding: 0 0.9rem;
     border-radius: 0.75rem; border: 1px solid #e5e7eb;
     background: #f9fafb; color: #374151;
-    font-size: 0.75rem; font-weight: 600;
+    font-size: 0.875rem; font-weight: 600;
 }
 .cam-btn:active { background: #f3f4f6; }
 
-.scan-help { text-align: center; font-size: 0.8rem; color: #6b7280; margin-top: 0.75rem; line-height: 1.45; }
+.scan-help { text-align: center; font-size: 0.875rem; color: #6b7280; margin-top: 0.75rem; line-height: 1.45; }
 
 /* Result card ----------------------------------------------------------- */
 .res-avatar {
@@ -115,8 +115,8 @@
 }
 .res-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .res-name { font-size: 1.15rem; font-weight: 700; color: #111827; line-height: 1.2; }
-.res-meta { font-size: 0.82rem; color: #6b7280; margin-top: 0.1rem; line-height: 1.4; }
-.res-today { font-size: 0.82rem; color: #4b5563; margin-top: 0.1rem; line-height: 1.4; }
+.res-meta { font-size: 0.875rem; color: #6b7280; margin-top: 0.1rem; line-height: 1.4; }
+.res-today { font-size: 0.875rem; color: #4b5563; margin-top: 0.1rem; line-height: 1.4; }
 
 .res-actions {
     display: grid;
@@ -154,7 +154,7 @@
 }
 .pay-title {
     display: flex; align-items: center; gap: 0.4rem;
-    font-size: 0.72rem; font-weight: 700;
+    font-size: 0.875rem; font-weight: 700;
     letter-spacing: 0.06em; text-transform: uppercase;
     color: #4b5563; margin: 0 0 0.6rem;
 }
@@ -184,7 +184,7 @@
     margin: 0.85rem 0 0;
     padding-top: 0.75rem;
     border-top: 1px dashed #d1d5db;
-    font-size: 0.8rem;
+    font-size: 0.875rem;
     line-height: 1.45;
     color: #374151;
 }
@@ -194,14 +194,14 @@
     border-radius: 0.75rem;
     background: rgba(255, 255, 255, 0.15);
     border: 1px solid rgba(255, 255, 255, 0.25);
-    color: #fff; font-size: 0.85rem; font-weight: 600;
+    color: #fff; font-size: 0.875rem; font-weight: 600;
 }
 .res-profile {
     display: flex; align-items: center; justify-content: center; gap: 0.4rem;
     min-height: 2.75rem; margin-top: 0.6rem;
     border-radius: 0.85rem;
     background: rgba(0, 123, 255, 0.1); color: #0056b3;
-    font-size: 0.85rem; font-weight: 600;
+    font-size: 0.875rem; font-weight: 600;
 }
 
 /* Toast ----------------------------------------------------------------- */
@@ -212,7 +212,7 @@
     padding: 0 1rem; pointer-events: none;
 }
 .scan-toast {
-    color: #fff; font-size: 0.82rem; font-weight: 500;
+    color: #fff; font-size: 0.875rem; font-weight: 500;
     padding: 0.7rem 0.9rem; border-radius: 0.85rem;
     margin-top: 0.4rem; box-shadow: 0 10px 25px -8px rgba(0,0,0,0.45);
     animation: toast-in 0.18s ease-out;

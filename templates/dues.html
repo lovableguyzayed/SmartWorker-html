@@ -95,8 +95,8 @@
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <a href="{{ url_for('worker_account', worker_id=row.worker.id) }}"
-                   class="font-semibold text-gray-800 truncate block">{{ row.full_name }}</a>
-                <div class="text-xs text-gray-500 truncate">
+                   class="font-semibold text-gray-800 block">{{ row.full_name }}</a>
+                <div class="text-xs text-gray-500">
                     {{ row.worker_id }}{% if row.department %} · {{ row.department }}{% endif %}
                 </div>
                 {# He is on this screen because he is still owed, not

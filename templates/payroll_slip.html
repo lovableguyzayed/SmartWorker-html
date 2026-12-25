@@ -72,6 +72,9 @@
    saved PDF are unchanged (the PDF is captured at A4 width, where all of
    this already fits). */
 @media screen {
+    .slip-wrapper:not(.pdf-capturing) .cal-cell,
+    .slip-wrapper:not(.pdf-capturing) .slip-draft-note { font-size: 0.875rem; }
+    .slip-wrapper:not(.pdf-capturing) .cal-cell.header { font-size: min(0.875rem, 4vw); letter-spacing: 0; }
     .print-frame { table-layout: fixed; }
     .slip-wrapper .grid.grid-cols-5 { grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr)); }
     .slip-wrapper .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }

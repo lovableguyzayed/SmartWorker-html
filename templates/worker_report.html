@@ -116,6 +116,26 @@
     font-feature-settings: "tnum" 1;
 }
 .report-page { overflow-wrap: anywhere; }
+@media screen {
+    .report-page:not(.pdf-capturing) .report-section-title,
+    .report-page:not(.pdf-capturing) .report-subtitle,
+    .report-page:not(.pdf-capturing) .report-table { font-size: 0.875rem; }
+}
+/* On a phone, not on paper: one column, whole words, and a table of months
+   that is wider than the phone moves sideways inside its own box. */
+@media screen and (max-width: 599px) {
+    .report-page:not(.pdf-capturing) { padding: 1rem; }
+    .report-page:not(.pdf-capturing) .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+    .report-page:not(.pdf-capturing) .col-span-2 { grid-column: auto; }
+    .report-page:not(.pdf-capturing) .report-head { flex-wrap: wrap; gap: 0.5rem 1rem; }
+    .report-page:not(.pdf-capturing) .flex.justify-between { gap: 0.75rem; }
+    .report-page:not(.pdf-capturing) .flex.justify-between > :last-child { text-align: right; }
+    .report-page:not(.pdf-capturing) .report-wide { overflow-x: auto; }
+    .report-page:not(.pdf-capturing) .report-wide .report-table { table-layout: auto; }
+    .report-page:not(.pdf-capturing) .report-wide th,
+    .report-page:not(.pdf-capturing) .report-wide td { padding-left: 5px; padding-right: 5px; overflow-wrap: normal; word-wrap: normal; }
+    .report-page:not(.pdf-capturing) .report-wide td.num { white-space: nowrap; }
+}
 /* While the PDF is being rasterised. html2canvas draws the screen's
    styles, not @media print, so without this the report arrives in the PDF
    as a rounded white card with a drop shadow floating on A4. Set by
@@ -190,7 +210,7 @@
     </thead>
     <tbody><tr><td class="report-body">
     <!-- Company letterhead -->
-    <div class="flex items-center justify-between border-b-4 border-primary pb-4 mb-5">
+    <div class="report-head flex items-center justify-between border-b-4 border-primary pb-4 mb-5">
         <div class="flex items-center gap-3">
             {% if company and company.logo %}
                 <img src="{{ company.logo }}" alt="logo" class="w-12 h-12 object-contain">
@@ -297,7 +317,7 @@
     <div class="mb-6">
         <div class="report-section-title">{{ _('Project & Site History') }}</div>
         {% if worker.assignments %}
-        <table class="report-table">
+        <div class="report-wide"><table class="report-table">
             <thead><tr><th>{{ _('Project / Site') }}</th><th>{{ _('Task') }}</th><th>{{ _('From') }}</th><th>{{ _('To') }}</th><th>{{ _('Days') }}</th><th>{{ _('Status') }}</th></tr></thead>
             <tbody>
                 {% for a in worker.assignments %}
@@ -307,11 +327,11 @@
                     <td>{{ a.start_date|ldate('%d %b %y') }}</td>
                     <td>{{ a.end_date|ldate('%d %b %y') if a.end_date else _('Ongoing') }}</td>
                     <td>{{ a.worked_days() }}</td>
-                    <td class="capitalize">{{ _(a.day_name) }}</td>
+                    <td class="capitalize">{{ _(a.status|capitalize) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
         <div class="text-xs text-gray-500">{{ _('No project or site assignments recorded.') }}</div>
         {% endif %}
@@ -321,7 +341,7 @@
     <div class="mb-6">
         <div class="report-section-title">{{ _('Promotions & Modification History') }}</div>
         {% if worker.modifications %}
-        <table class="report-table">
+        <div class="report-wide"><table class="report-table">
             <thead><tr><th>{{ _('Date') }}</th><th>{{ _('Type') }}</th><th>{{ _('Change') }}</th><th>{{ _('Details') }}</th></tr></thead>
             <tbody>
                 {% for m in worker.modifications %}
@@ -333,7 +353,7 @@
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
         <div class="text-xs text-gray-500">{{ _('No modifications recorded since joining.') }}</div>
         {% endif %}
@@ -343,7 +363,7 @@
     <div class="mb-6">
         <div class="report-section-title">{{ _('Attendance & Pay — Last 6 Months') }}</div>
         {% if monthly_history %}
-        <table class="report-table">
+        <div class="report-wide"><table class="report-table">
             <thead><tr><th>{{ _('Month') }}</th><th class="num">P</th><th class="num">L</th><th class="num">A</th><th class="num">Lv</th><th class="num">{{ _('OT') }} ({{ _('min') }})</th><th class="num">{{ _('Net Pay') }}</th></tr></thead>
             <tbody>
                 {% for row in monthly_history %}
@@ -358,7 +378,7 @@
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         <div class="text-[0.6rem] text-gray-500 mt-1">{{ _('P = Present, L = Late, A = Absent, Lv = Leave. Net pay includes overtime, transactions and deductions.') }}</div>
         {% else %}
         <div class="text-xs text-gray-500">{{ _('No attendance history yet.') }}</div>
@@ -413,7 +433,7 @@
     {% if payroll_history %}
     <div class="mb-6">
         <div class="report-section-title">{{ _('Saved Payroll Records') }}</div>
-        <table class="report-table">
+        <div class="report-wide"><table class="report-table">
             <thead><tr><th>{{ _('Period') }}</th><th class="num">{{ _('Days') }}</th><th class="num">{{ _('Gross') }}</th><th class="num">{{ _('Deductions') }}</th><th class="num">{{ _('Net') }}</th><th>{{ _('Status') }}</th></tr></thead>
             <tbody>
                 {% for p in payroll_history %}
@@ -427,7 +447,7 @@
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
     </div>
     {% endif %}
 
@@ -435,7 +455,7 @@
     <div class="mb-6">
         <div class="report-section-title">{{ _('Transaction History') }}</div>
         {% if all_transactions %}
-        <table class="report-table">
+        <div class="report-wide"><table class="report-table">
             <thead><tr><th>{{ _('Date') }}</th><th>{{ _('Type') }}</th><th>{{ _('Notes') }}</th><th class="num">{{ _('Amount') }}</th></tr></thead>
             <tbody>
                 {% for t in all_transactions %}
@@ -449,7 +469,7 @@
                 </tr>
                 {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
         <div class="text-xs text-gray-500">{{ _('No transactions recorded.') }}</div>
         {% endif %}
