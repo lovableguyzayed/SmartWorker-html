@@ -242,6 +242,10 @@ TRANSLATIONS = {
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
         'Left to mark: %(n)s': 'बाक़ी: %(n)s',
         'Left to mark': 'बाक़ी',
+        'Archive the %n chosen? Old records keep the name.':
+            'चुने हुए %n संग्रह में डालें? पुराने रिकॉर्ड में नाम बना रहेगा।',
+        'Delete the %n chosen for ever? Those already used will stay.':
+            'चुने हुए %n हमेशा के लिए मिटाएँ? जो इस्तेमाल हो चुके हैं वे नहीं मिटेंगे।',
         '{who}: {sum}. This is more than one month of pay ({month}). Is the sum right?':
             '{who}: {sum}। यह एक महीने की कमाई ({month}) से ज़्यादा है। रक़म सही है?',
         '{who}: {sum}. Is the sum right?': '{who}: {sum}। रक़म सही है?',
@@ -2874,10 +2878,8 @@ _FLASH_PATTERNS_SOURCE = {
          r'हाज़िरी वाला यूज़र \1 सेव हो गया। वे अपने मोबाइल नंबर से लॉगिन कर सकते हैं।'),
         (r'^Bulk attendance marked as (.+?) for all workers$',
          r'सभी मज़दूरों की हाज़िरी “\1” लगा दी गई'),
-        (r'^Cannot delete this (.+?) — it is referenced by (.+?)\. '
-         r'Archive it instead to keep history intact\.$',
-         r'यह \1 हटाया नहीं जा सकता — \2 इससे जुड़ा है। '
-         r'इतिहास बचाए रखने के लिए इसे आर्काइव कर दें।'),
+        (r'^Not deleted, because it has been used: (.+)\. Archive it: old records keep the name\.$',
+         r'नहीं मिटाया, क्योंकि इस्तेमाल हो चुका है: \1। इसे “संग्रह में डालें”, पुराने रिकॉर्ड में नाम बना रहेगा।'),
         (r'^Leave balance adjusted by (\S+) day\(s\) for (.+?)\.$',
          r'\2 की छुट्टी में \1 दिन का बदलाव किया गया।'),
         (r'^Promotion recorded for (.+?): (.+)$', r'\1 की तरक़्क़ी दर्ज: \2'),

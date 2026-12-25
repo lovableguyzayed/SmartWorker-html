@@ -6678,6 +6678,12 @@ def _toggle_entity_archive(model, entity_id, entity_label):
     flash(f'{entity_label} {state} successfully.', 'success')
     return redirect(url_for('settings'))
 
+def _logins_kept_to(place_id, places):
+    """Munshis who see only this site or project, and would see nobody after."""
+    return sum(1 for user in User.query.filter_by(account_id=current_user.account_id, role='attendance')
+               if place_id in getattr(user, places))
+
+
 def _entity_references(model, entity):
     """Count live references to a master-data row so deletion never orphans
     assignments, closures, projects, tasks, or worker records."""
@@ -6688,12 +6694,14 @@ def _entity_references(model, entity):
             ('project', Project.query.filter_by(site_id=entity.id).count()),
             ('closure', ClosureDay.query.filter_by(site_id=entity.id).count()),
             ('attendance record', AttendanceRecord.query.filter_by(site_id=entity.id).count()),
+            ('attendance user', _logins_kept_to(entity.id, 'site_id_list')),
         ]
     elif model is Project:
         refs = [
             ('assignment', ProjectAssignment.query.filter_by(project_id=entity.id).count()),
             ('task', WorkTask.query.filter_by(project_id=entity.id).count()),
             ('closure', ClosureDay.query.filter_by(project_id=entity.id).count()),
+            ('attendance user', _logins_kept_to(entity.id, 'project_id_list')),
         ]
     elif model is WorkTask:
         refs = [
@@ -6709,12 +6717,8 @@ def _delete_entity(model, entity_id, entity_label):
     entity = tenant_get_or_404(model, entity_id)
     used_by = _entity_references(model, entity)
     if used_by:
-        usage = ', '.join(f'{count} {label}{"s" if count != 1 else ""}' for label, count in used_by)
-        flash(
-            f'Cannot delete this {entity_label.lower()} — it is referenced by {usage}. '
-            f'Archive it instead to keep history intact.',
-            'error'
-        )
+        flash(f'Not deleted, because it has been used: {entity.name}. '
+              f'Archive it: old records keep the name.', 'error')
         return redirect(url_for('settings'))
     db.session.delete(entity)
     db.session.commit()

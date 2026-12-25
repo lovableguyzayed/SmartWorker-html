@@ -641,7 +641,7 @@ def _bulk_entities(scope, action):
     if not current_user.is_admin:
         return _denied()
     model, noun = _ENTITY_MODELS[scope]
-    rows = model.query.filter(model.id.in_(_ids())).all() if _ids() else []
+    rows = model.query.filter(model.id.in_(_ids())).order_by(model.name).all() if _ids() else []
     if not rows:
         return _reply([_msg(f'No {_plural(0, noun)} selected.', 'info')],
                       success=False)
@@ -658,10 +658,22 @@ def _bulk_entities(scope, action):
         return _reply([_msg(f'Restored {n} {said}.')])
 
     if action == 'delete':
+        # The same question the bin beside each one asks. It was not asked
+        # here: the site went, and every old posting to it lost its name.
+        used = [row for row in rows if R._entity_references(model, row)]
         for row in rows:
-            db.session.delete(row)
+            if row not in used:
+                db.session.delete(row)
         db.session.commit()
-        return _reply([_msg(f'Deleted {n} {_plural(n, noun)}.')])
+        said = []
+        gone = n - len(used)
+        if gone:
+            said.append(_msg(f'Deleted {gone} {_plural(gone, noun)}.'))
+        if used:
+            names = ', '.join(row.name for row in used)
+            said.append(_msg(f'Not deleted, because it has been used: {names}. '
+                             f'Archive it: old records keep the name.', 'warning' if gone else 'error'))
+        return _reply(said, success=bool(gone))
 
     return _reply([_msg('Unknown action.', 'error')], success=False)
 

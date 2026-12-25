@@ -849,10 +849,10 @@
                 sel_endpoint = url_for('bulk_action', scope=cfg.scope),
                 sel_actions = [
                     {'id': 'archive', 'label': 'Archive', 'icon': 'fa-box-archive', 'style': 'warn',
-                     'confirm': 'Archive %n %s?'},
+                     'confirm': _('Archive the %n chosen? Old records keep the name.')},
                     {'id': 'restore', 'label': 'Restore', 'icon': 'fa-rotate-left', 'style': 'good'},
                     {'id': 'delete',  'label': 'Delete',  'icon': 'fa-trash',       'style': 'danger',
-                     'confirm': 'Permanently delete %n %s?'},
+                     'confirm': _('Delete the %n chosen for ever? Those already used will stay.')},
                 ] %}
             {% include '_selection_bar.html' %}
         {% endwith %}
