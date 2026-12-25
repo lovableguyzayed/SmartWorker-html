@@ -193,19 +193,21 @@ def sign_in(mobile, password):
     return until(lambda: '/login' not in where() and where() != '', 40)
 
 
-def tap_text(*texts):
-    """Press something on the phone's own screen by how its words begin."""
+def tap(pattern):
+    """Press what matches on the phone's own screen."""
     for _ in range(12):
-        sh('uiautomator dump /sdcard/ui.xml', ok=True)
-        ui = sh('cat /sdcard/ui.xml')
-        for text in texts:
-            m = re.search(r'text="%s[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui)
-            if m:
-                x1, y1, x2, y2 = map(int, m.groups())
-                sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
-                return True
+        sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml', ok=True)
+        m = re.search(pattern + r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh('cat /sdcard/ui.xml', ok=True))
+        if m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
+            return True
         time.sleep(1)
     return False
+
+
+def tap_text(text):
+    return tap('text="%s[^"]*"' % re.escape(text))
 
 
 real = datetime.now(IST)
@@ -234,13 +236,8 @@ photo('01-home-card')
 js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
 time.sleep(3)
 photo('02-android-asks')
-# "Allow" is also how the question itself begins.
-sh('uiautomator dump /sdcard/ui.xml', ok=True)
-button = re.search(r'permission_allow_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh('cat /sdcard/ui.xml'))
-if button:
-    x1, y1, x2, y2 = map(int, button.groups())
-    sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
-if not check('then Android asks, and it is allowed', bool(button) and bool(until(
+button = tap('permission_allow_button"')
+if not check('then Android asks, and it is allowed', button and bool(until(
         lambda: 'POST_NOTIFICATIONS: granted=true' in sh('dumpsys package ' + PKG), 15))):
     photo('02-stuck')
     why()
