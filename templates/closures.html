@@ -117,7 +117,7 @@
         </div>
 
         {% if closures %}
-        <div class="space-y-3" data-ms-scope="closures" data-ms-noun="closure day" data-ms-plural="closure days">
+        <div class="space-y-3" data-ms-scope="closures" data-ms-noun="{{ noun('closure day') }}" data-ms-plural="{{ noun('closure days') }}">
             {% for closure in closures %}
             <div class="flex items-center justify-between p-4 rounded-2xl border {{ 'bg-red-50 border-red-100' if not closure.allow_attendance else 'bg-green-50 border-green-100' }}"
                  data-ms-item="{{ closure.id }}" data-ms-label="{{ closure.reason }}">

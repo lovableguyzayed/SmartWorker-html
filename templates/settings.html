@@ -168,7 +168,7 @@
                 <button type="submit" class="w-full bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Save Site') }}</button>
             </form>
         </div>
-        <div class="space-y-3" data-ms-scope="sites" data-ms-noun="site" data-ms-plural="sites">
+        <div class="space-y-3" data-ms-scope="sites" data-ms-noun="{{ noun('site') }}" data-ms-plural="{{ noun('sites') }}">
             {% for site in sites %}
             <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 {{ 'opacity-60' if site.status == 'archived' else '' }}"
                  data-ms-item="{{ site.id }}" data-ms-label="{{ site.name }}">
@@ -215,7 +215,7 @@
                     <option value="">{{ _('— No site —') }}</option>
                     {# Include archived sites too (marked), so editing a project assigned to an archived site never silently unassigns it #}
                     {% for site in sites %}
-                    <option value="{{ site.id }}">{{ site.name }}{% if site.status != 'active' %} (archived){% endif %}</option>
+                    <option value="{{ site.id }}">{{ site.name }}{% if site.status != 'active' %} ({{ _('Archived')|lower }}){% endif %}</option>
                     {% endfor %}
                 </select>
                 <div class="grid grid-cols-2 gap-3">
@@ -258,7 +258,7 @@
                 <button type="submit" class="w-full bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Save Project') }}</button>
             </form>
         </div>
-        <div class="space-y-3" data-ms-scope="projects" data-ms-noun="project" data-ms-plural="projects">
+        <div class="space-y-3" data-ms-scope="projects" data-ms-noun="{{ noun('project') }}" data-ms-plural="{{ noun('projects') }}">
             {% for project in projects %}
             <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 {{ 'opacity-60' if project.status == 'archived' else '' }}"
                  data-ms-item="{{ project.id }}" data-ms-label="{{ project.name }}">
@@ -311,7 +311,7 @@
                     <option value="">{{ _('— No project —') }}</option>
                     {# Archived projects stay listed (marked) so editing a task keeps its assignment #}
                     {% for project in projects %}
-                    <option value="{{ project.id }}">{{ project.name }}{% if project.status == 'archived' %} (archived){% endif %}</option>
+                    <option value="{{ project.id }}">{{ project.name }}{% if project.status == 'archived' %} ({{ _('Archived')|lower }}){% endif %}</option>
                     {% endfor %}
                 </select>
                 <input type="text" name="category" id="task-category" placeholder="{{ _('Category (optional)') }}"
@@ -319,7 +319,7 @@
                 <button type="submit" class="w-full bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Save Task') }}</button>
             </form>
         </div>
-        <div class="space-y-3" data-ms-scope="tasks" data-ms-noun="task" data-ms-plural="tasks">
+        <div class="space-y-3" data-ms-scope="tasks" data-ms-noun="{{ noun('task') }}" data-ms-plural="{{ noun('tasks') }}">
             {% for task in tasks %}
             <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 {{ 'opacity-60' if task.status == 'archived' else '' }}"
                  data-ms-item="{{ task.id }}" data-ms-label="{{ task.name }}">
@@ -357,11 +357,11 @@
             <form method="POST" action="{{ url_for('settings_department_save') }}" class="flex gap-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="name" placeholder="{{ _('Department name') }}" required
-                       class="flex-1 p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
-                <button type="submit" class="px-5 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Add') }}</button>
+                       class="flex-1 min-w-0 p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
+                <button type="submit" class="px-5 shrink-0 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Add') }}</button>
             </form>
         </div>
-        <div class="space-y-3" data-ms-scope="departments" data-ms-noun="department" data-ms-plural="departments">
+        <div class="space-y-3" data-ms-scope="departments" data-ms-noun="{{ noun('department') }}" data-ms-plural="{{ noun('departments') }}">
             {% for dept in departments %}
             <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 flex items-center justify-between {{ 'opacity-60' if dept.status == 'archived' else '' }}"
                  data-ms-item="{{ dept.id }}" data-ms-label="{{ dept.name }}">
@@ -775,7 +775,7 @@
                     <div class="max-h-28 overflow-y-auto border border-lightGray rounded-xl p-2 space-y-1" id="att-user-sites">
                         {% for site in sites %}
                         <label class="flex items-center text-sm text-gray-700 gap-2 py-0.5 {{ 'opacity-60' if site.status != 'active' else '' }}">
-                            <input type="checkbox" name="site_ids" value="{{ site.id }}" class="rounded"> {{ site.name }}{% if site.status != 'active' %} (archived){% endif %}
+                            <input type="checkbox" name="site_ids" value="{{ site.id }}" class="rounded"> {{ site.name }}{% if site.status != 'active' %} ({{ _('Archived')|lower }}){% endif %}
                         </label>
                         {% else %}
                         <div class="text-xs text-gray-500">{{ _('No sites available — add sites first. Empty = all sites.') }}</div>
@@ -787,7 +787,7 @@
                     <div class="max-h-28 overflow-y-auto border border-lightGray rounded-xl p-2 space-y-1" id="att-user-projects">
                         {% for project in projects %}
                         <label class="flex items-center text-sm text-gray-700 gap-2 py-0.5 {{ 'opacity-60' if project.status != 'active' else '' }}">
-                            <input type="checkbox" name="project_ids" value="{{ project.id }}" class="rounded"> {{ project.name }}{% if project.status == 'archived' %} (archived){% elif project.status == 'completed' %} (completed){% endif %}
+                            <input type="checkbox" name="project_ids" value="{{ project.id }}" class="rounded"> {{ project.name }}{% if project.status == 'archived' %} ({{ _('Archived')|lower }}){% elif project.status == 'completed' %} ({{ _('Completed')|lower }}){% endif %}
                         </label>
                         {% else %}
                         <div class="text-xs text-gray-500">{{ _('No projects yet. Empty = all projects.') }}</div>
@@ -797,7 +797,7 @@
                 <button type="submit" class="w-full bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Save Attendance User') }}</button>
             </form>
         </div>
-        <div class="space-y-3" data-ms-scope="attendance-users" data-ms-noun="user" data-ms-plural="users">
+        <div class="space-y-3" data-ms-scope="attendance-users" data-ms-noun="{{ noun('user') }}" data-ms-plural="{{ noun('users') }}">
             {% for auser in attendance_users %}
             <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 {{ 'opacity-60' if auser.status == 'disabled' else '' }}"
                  data-ms-item="{{ auser.id }}" data-ms-label="{{ auser.full_name }}">

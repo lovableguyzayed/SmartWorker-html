@@ -448,7 +448,7 @@
     <!-- Attendance List -->
     {% if attendance_data %}
     <div class="bg-white rounded-3xl shadow-lg border border-gray-100 px-3"
-         data-ms-scope="attendance" data-ms-noun="worker" data-ms-plural="workers">
+         data-ms-scope="attendance" data-ms-noun="{{ noun('worker') }}" data-ms-plural="{{ noun('workers') }}">
         {# Two groups, and the heading is emitted wherever the list turns
            over from one to the other. routes.attendance sorts open shifts
            to the front with a stable sort, so loop.changed() fires at most
@@ -545,7 +545,7 @@
         </a>
         {% else %}<span class="flex-1"></span>{% endif %}
 
-        <span class="text-xs text-gray-500 shrink-0">{{ shown_from }}&ndash;{{ shown_to }} of {{ total_rows }}</span>
+        <span class="text-xs text-gray-500 shrink-0">{{ _('%(shown)s of %(all)s') % {'shown': shown_from ~ '–' ~ shown_to, 'all': total_rows} }}</span>
 
         {% if has_next %}
         <a href="{{ url_for('attendance', page=page+1, date=selected_date.isoformat(), site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
@@ -847,7 +847,7 @@ async function quickMark(form, event) {
                                  { credentials: 'same-origin' });
         var found = await lookup.json();
         if (!found.success) {
-            epToast(found.message || 'No matching worker.', 'error');
+            epToast(found.message || DV_TEXT.not_found, 'error');
             return false;
         }
         var leaving = found.attendance.can_check_out;
@@ -947,6 +947,31 @@ var DV_TEXT = {
     nothing: {{ _('Nothing recorded for this date.')|tojson }},
     cancelled: {{ _('cancelled')|tojson }},
     add_txn: {{ _('Add transaction')|tojson }},
+    worked: {{ _('{h} h {m} min worked')|tojson }},
+    overtime: {{ _('+{m} min overtime')|tojson }},
+    late: {{ _('{m} min late')|tojson }},
+    which_worker: {{ _('Transaction on {date}. Number of the worker:')|tojson }},
+    which_type: {{ _('Number of the type:')|tojson }},
+    how_much: {{ _('Amount (₹)')|tojson }},
+    why_closed: {{ _('Why is {date} closed?')|tojson }},
+    half_closed: {{ _('Is it closed for half the day only? OK: half a day, no salary is cut. Cancel: the whole day.')|tojson }},
+    may_mark: {{ _('May attendance still be marked on this day? OK: yes. Cancel: no.')|tojson }},
+    remove_closure: {{ _('Remove this closure?')|tojson }},
+    allow_marking: {{ _('Allow attendance to be marked on this closure day?')|tojson }},
+    not_found: {{ _('No matching worker.')|tojson }},
+    not_loaded: {{ _('Could not load this day.')|tojson }},
+    // Wages paid are written on the Transactions screen, with how they were paid.
+    types: [
+        ['advance', {{ _('Advance Salary')|tojson }}],
+        ['loan', {{ _('Loan')|tojson }}],
+        ['cash_advance', {{ _('Cash Advance')|tojson }}],
+        ['recovery', {{ _('Recovery')|tojson }}],
+        ['deduction', {{ _('Deduction')|tojson }}],
+        ['bonus', {{ _('Bonus')|tojson }}],
+        ['extra_payment', {{ _('Extra Payment')|tojson }}],
+        ['incentive', {{ _('Incentive')|tojson }}],
+        ['refreshment', {{ _('Refreshment Allowance')|tojson }}]
+    ],
     add_closure: {{ _('Add closure')|tojson }},
     close_detail: {{ _('Close day detail')|tojson }},
     // The same words the server paints into the resting panel, so closing
@@ -999,7 +1024,7 @@ async function dvLoad(dateStr, opts) {
                               { credentials: 'same-origin',
                                 signal: ctl ? ctl.signal : undefined });
         var data = await res.json();
-        if (!data.success) { body.innerHTML = '<div class="dv-empty">' + dvEsc(data.message || 'Could not load this day.') + '</div>'; return; }
+        if (!data.success) { body.innerHTML = '<div class="dv-empty">' + dvEsc(data.message || DV_TEXT.not_loaded) + '</div>'; return; }
         dvRender(data.day);
         if (opts.scroll) dvScrollIntoView();
     } catch (err) {
@@ -1122,9 +1147,9 @@ function dvRender(day) {
             bits.push(r.check_in + (r.check_out ? ' → ' + r.check_out : '') );
             if (!r.check_out) bits.push({{ _('shift open')|tojson }});
         }
-        if (r.worked_minutes) bits.push(r.worked_minutes + 'm worked');
-        if (r.overtime_minutes) bits.push('+' + r.overtime_minutes + 'm OT');
-        if (r.late_minutes) bits.push(r.late_minutes + 'm late');
+        if (r.worked_minutes) bits.push(DV_TEXT.worked.replace('{h}', Math.floor(r.worked_minutes / 60)).replace('{m}', r.worked_minutes % 60));
+        if (r.overtime_minutes) bits.push(DV_TEXT.overtime.replace('{m}', r.overtime_minutes));
+        if (r.late_minutes) bits.push(DV_TEXT.late.replace('{m}', r.late_minutes));
         if (bits.length) h += '<div class="dv-sub">' + dvEsc(bits.join(' · ')) + '</div>';
         h += '</div>';                       // the name-and-meta column
         // A badge instead of four buttons: this says what happened, it does
@@ -1208,34 +1233,34 @@ async function dvPost(url, fields, btn) {
 function dvAddTxn() {
     if (!dvDay || !dvDay.rows.length) { epToast({{ _('No workers available on this date.')|tojson }}, 'error'); return; }
     var names = dvDay.rows.map(function (r, i) { return (i + 1) + '. ' + r.name; }).join('\n');
-    var pick = prompt('Transaction on ' + dvDay.date_label + '\nWorker number:\n' + names);
+    var pick = prompt(DV_TEXT.which_worker.replace('{date}', dvDay.date_label) + '\n' + names);
     if (!pick) return;
     var row = dvDay.rows[parseInt(pick, 10) - 1];
     if (!row) { epToast({{ _('That worker number is not in the list.')|tojson }}, 'error'); return; }
-    var type = prompt('Type: advance, loan, cash_advance, recovery, deduction,\n' +
-                      'bonus, extra_payment, incentive, refreshment', 'advance');
-    if (!type) return;
-    var amount = prompt('Amount (₹)');
+    var kinds = DV_TEXT.types.map(function (t, i) { return (i + 1) + '. ' + t[1]; }).join('\n');
+    var kind = prompt(DV_TEXT.which_type + '\n' + kinds, '1');
+    if (!kind) return;
+    var type = (DV_TEXT.types[parseInt(kind, 10) - 1] || [])[0];
+    if (!type) { epToast({{ _('That number is not in the list.')|tojson }}, 'error'); return; }
+    var amount = prompt(DV_TEXT.how_much);
     if (!amount || !sureOfSum(amount, row.ask_above, row.name, true)) return;
     dvPost('/api/attendance/transaction',
-           { worker_id: row.id, txn_type: type.trim(), amount: amount.trim(),
+           { worker_id: row.id, txn_type: type, amount: amount.trim(),
              description: 'Added from the day view' }, null);
 }
 
 function dvAddClosure() {
-    var reason = prompt('Closure reason for ' + (dvDay ? dvDay.date_label : DV_SELECTED));
+    var reason = prompt(DV_TEXT.why_closed.replace('{date}', dvDay ? dvDay.date_label : DV_SELECTED));
     if (!reason) return;
-    var half = confirm('Is the office closed for HALF the day only?\n' +
-                       'OK = half day (no salary cut), Cancel = full day');
-    var allow = half || confirm('Allow attendance to still be marked on this closure day?\n' +
-                                'OK = allowed, Cancel = locked');
+    var half = confirm(DV_TEXT.half_closed);
+    var allow = half || confirm(DV_TEXT.may_mark);
     dvPost('/api/attendance/closure',
            { action: 'add', reason: reason, type: 'holiday', allow_attendance: allow ? 'true' : 'false',
              half_day: half ? 'true' : 'false' }, null);
 }
 
 function dvRemoveClosure(id) {
-    if (!confirm('Remove this closure?')) return;
+    if (!confirm(DV_TEXT.remove_closure)) return;
     dvPost('/api/attendance/closure', { action: 'remove', closure_id: id }, null);
 }
 
@@ -1250,7 +1275,7 @@ function dvRemoveClosure(id) {
  * place: the screen has to come back. NativeShell.visit keeps it a soft
  * navigation, so the tab bar and the scroll position survive. */
 async function dvAllowClosure(id) {
-    if (!confirm('Allow attendance to be marked on this closure day?')) return;
+    if (!confirm(DV_TEXT.allow_marking)) return;
     var body = new FormData();
     body.append('csrf_token', EP_CSRF);
     body.append('date', DV_SELECTED);

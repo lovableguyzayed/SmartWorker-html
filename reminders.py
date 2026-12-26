@@ -416,7 +416,7 @@ def security(p):
                                      Notification.created_at >= p.now - timedelta(days=7)).order_by(
         Notification.id.desc()).all()
     if news:
-        p.add(p.today, p.now.time(), p.say(news[0].title), (news[0].body or '') + (
+        p.add(p.today, p.now.time(), p.say(news[0].title), i18n.say_months(news[0].body or '', p.lang) + (
             p.say(' and %(n)s more', n=len(news) - 1) if len(news) > 1 else '') + '\n'
             + p.say('If it was not you, change your password now.'), '/notifications', slot=news[0].id,
             until=p.now + timedelta(days=7), now=True)

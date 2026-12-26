@@ -798,7 +798,7 @@ TRANSLATIONS = {
         'Net Pay': 'देने योग्य रक़म',
         'P = Present, L = Late, A = Absent, Lv = Leave. Net pay includes '
         'overtime, transactions and deductions.':
-            'P = हाज़िर, L = देर से, A = ग़ैरहाज़िर, Lv = छुट्टी। देने योग्य रक़म में '
+            'हा = हाज़िर, दे = देर से, ग़ै = ग़ैरहाज़िर, छु = छुट्टी। देने योग्य रक़म में '
             'ओवरटाइम, लेन-देन और कटौतियाँ शामिल हैं।',
         'No attendance history yet.': 'अभी हाज़िरी का कोई इतिहास नहीं है।',
         'OT': 'ओवरटाइम',
@@ -1281,6 +1281,72 @@ TRANSLATIONS = {
         'For the whole job, counted once. What the worker has already taken of it goes in the old balance under More details, as already taken.':
             'पूरे काम की रक़म, एक ही बार जुड़ेगी। इसमें से जो पहले दे चुके हैं, उसे नीचे “और जानकारी” के पुराने बाक़ी में लिखें और मज़दूर ले चुका है चुनें।',
         'More details': 'और जानकारी',
+        # Said by a script, in a question box, or by a word the application
+        # stored: found by reading every screen for Latin letters
+        # (tests/test_no_english.py).
+        '{n} {what} selected': 'चुना गया: {n} {what}',
+        'Clear all': 'सब हटाएँ',
+        'Press back again to exit': 'बाहर जाने के लिए फिर से पीछे दबाएँ',
+        'This device cannot print directly from the app. Save the PDF and print it from there.':
+            'इस फ़ोन पर ऐप से सीधे नहीं छपता। PDF सेव करें और वहाँ से छापें।',
+        'OK': 'ठीक है',
+        'Allow Attendance': 'हाज़िरी खोलें', 'Lock Attendance': 'हाज़िरी बंद करें',
+        'End the current assignment for %n %s?': '%n %s को मौजूदा साइट से हटाएँ?',
+        'Lock attendance on %n %s? Nobody can be marked on those dates.':
+            '%n %s की हाज़िरी बंद करें? उन तारीख़ों पर किसी की हाज़िरी नहीं लगेगी।',
+        'Delete %n %s?': '%n %s मिटाएँ?',
+        'Generate payroll for %n %s for this month? Existing figures will be recalculated.':
+            'इस महीने का %n %s का वेतन बनाएँ? पहले के आँकड़े दोबारा निकलेंगे।',
+        'Mark payroll for %n %s as paid?': '%n %s का वेतन “दे दिया” लगाएँ?',
+        'Disable %n %s? They will not be able to sign in.': '%n %s बंद करें? वे लॉगिन नहीं कर पाएँगे।',
+        'Permanently delete %n %s?': '%n %s हमेशा के लिए मिटाएँ?',
+        'Cancel %n %s? They stop counting towards payroll but are kept on record.':
+            '%n %s रद्द करें? वेतन में नहीं गिने जाएँगे, पर रिकॉर्ड में रहेंगे।',
+        'Permanently delete %n %s? This cannot be undone.':
+            '%n %s हमेशा के लिए मिटाएँ? यह वापस नहीं होगा।',
+        'No workers match these filters.': 'इस खोज में कोई मज़दूर नहीं मिला।',
+        '%(shown)s of %(all)s': '%(all)s में से %(shown)s',
+        '{h} h {m} min worked': '{h} घंटे {m} मिनट काम',
+        '+{m} min overtime': '{m} मिनट ओवरटाइम',
+        '{m} min late': '{m} मिनट देर से',
+        'Transaction on {date}. Number of the worker:': '{date} का लेन-देन। मज़दूर का नंबर लिखें:',
+        'Number of the type:': 'किस्म का नंबर लिखें:',
+        'That number is not in the list.': 'यह नंबर सूची में नहीं है।',
+        'Why is {date} closed?': '{date} को छुट्टी क्यों है?',
+        'Is it closed for half the day only? OK: half a day, no salary is cut. Cancel: the whole day.':
+            'क्या सिर्फ़ आधे दिन की छुट्टी है? OK (ठीक है): आधा दिन, तनख़्वाह नहीं कटेगी। Cancel (रद्द): पूरा दिन।',
+        'May attendance still be marked on this day? OK: yes. Cancel: no.':
+            'क्या इस दिन हाज़िरी लग सकती है? OK (ठीक है): हाँ। Cancel (रद्द): नहीं।',
+        'Remove this closure?': 'यह छुट्टी हटाएँ?',
+        'Allow attendance to be marked on this closure day?': 'छुट्टी के इस दिन हाज़िरी लगने दें?',
+        'Could not load this day.': 'यह दिन नहीं खुला। फिर कोशिश करें।',
+        '%(n)s worker(s) are already marked paid for this month. Their figures stay as they are.':
+            'इस महीने %(n)s मज़दूरों पर “दे दिया” लगा है। उनके आँकड़े वैसे ही रहेंगे।',
+        'Saved before:': 'पहले सेव था:',
+        'No active workers in %(month)s.': '%(month)s में कोई चालू मज़दूर नहीं।',
+        'This link does not work any more. Ask for a new one.': 'यह लिंक अब नहीं चलेगा। नया लिंक माँगें।',
+        'Password updated. You can now log in.': 'पासवर्ड बदल गया। अब लॉगिन कर सकते हैं।',
+        'Closure': 'छुट्टी',
+        '%(n)s days': '%(n)s दिन',
+        'Mark Assignment Completed': 'यहाँ का काम पूरा हुआ',
+        'Assignment history': 'पहले कहाँ-कहाँ लगे थे',
+        'Transferred': 'दूसरी जगह गए',
+        'e.g. 2 or -1': 'जैसे 2 या -1', 'e.g.': 'जैसे',
+        'As at %(day)s': '%(day)s तक',
+        '%(n)s of %(all)s workers waiting': '%(all)s में से %(n)s मज़दूरों का बाक़ी है',
+        'Could not make the picture of the card. Please try again.': 'कार्ड की तस्वीर नहीं बनी। फिर कोशिश करें।',
+        'Draw the QR code again? Cards already printed keep working.':
+            'QR कोड फिर से बनाएँ? पहले छपे कार्ड भी चलते रहेंगे।',
+        'Access Restricted': 'अनुमति नहीं है',
+        'Are you sure you want to sign out?': 'क्या लॉगआउट करना है?',
+        'Attendance Account': 'हाज़िरी लगाने वाला खाता', 'Attendance User': 'हाज़िरी लगाने वाले',
+        'Mark attendance': 'हाज़िरी लगाना', 'Scan QR codes': 'QR स्कैन करना',
+        'View workers on assigned sites': 'अपनी साइट के मज़दूर देखना',
+        'Edit attendance': 'लगी हाज़िरी बदलना', 'Modify payroll': 'वेतन बदलना',
+        'Change worker records': 'मज़दूर की जानकारी बदलना', 'Admin settings': 'मालिक की सेटिंग',
+        'P': 'हा', 'L': 'दे', 'A': 'ग़ै', 'Lv': 'छु',
+        # The kind of worker, as it is stored.
+        'daily wage': 'दिहाड़ी', 'full time': 'पूरा समय', 'part time': 'आधा समय',
         'Bank, UPI, Aadhaar, address, old balance, leave and overtime. Can be filled in later too.':
             'बैंक, UPI, आधार, पता, पुराना बाक़ी, छुट्टी और ओवरटाइम। बाद में भी भर सकते हैं।',
         'Pay starts from this day. Already working here? Put the real day.':
@@ -2124,6 +2190,10 @@ def format_date(value, fmt, lang):
 # and the stored audit records are left exactly as they were written.
 _NOTE_PATTERNS_SOURCE = {
     'hi': [
+        (r'^Pro-rata minute-based daily wage applied for (\d+) day\(s\) after grace window\.$',
+         r'\1 दिन का पैसा मिनट के हिसाब से जुड़ा, क्योंकि उन दिनों शिफ़्ट पूरी नहीं हुई।'),
+        (r'^Half-day rate applied for (\d+) day\(s\) \(half-shift \+ (\d+) min grace window\)\.$',
+         r'\1 दिन आधे दिन का रेट लगा (आधी शिफ़्ट और \2 मिनट की छूट तक)।'),
         # A notification written before notifications were reworked into
         # grouped rows. The application no longer writes this shape, but a
         # database seeded before the change still holds them, and they are
@@ -2281,6 +2351,7 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        'Attendance unlocked for this closure day.': 'छुट्टी के इस दिन की हाज़िरी खोल दी।',
         'Enter a valid last day.': 'सही आख़िरी दिन लिखें।',
         'That sum is too large. Check it and type it again.': 'रक़म बहुत बड़ी है। देखकर दोबारा लिखें।',
         'Choose one: cut the day, or pay the full salary.': 'एक चुनें: दिन काटें, या पूरी तनख़्वाह दें।',
@@ -2607,6 +2678,7 @@ BULK_NOUNS = {
         'assignment': 'तैनाती', 'assignments': 'तैनातियाँ',
         'notification': 'सूचना', 'notifications': 'सूचनाएँ',
         'day': 'दिन', 'days': 'दिन',
+        'closure day': 'छुट्टी का दिन', 'closure days': 'छुट्टी के दिन',
         'user': 'लॉगिन', 'users': 'लॉगिन',
         'site': 'साइट', 'sites': 'साइटें',
         'project': 'प्रोजेक्ट', 'projects': 'प्रोजेक्ट',
@@ -2629,6 +2701,9 @@ def bulk_noun(word, lang):
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
+        (r'^Please fill in the (.+)\.$', lambda m: 'ये भरें: %s।' % ', '.join(
+            {'name': 'नाम', 'phone': 'फ़ोन', 'position': 'पद / काम', 'department': 'विभाग'}.get(x, x)
+            for x in m.group(1).split(', '))),
         # With the rupees for the owner, without them for a munshi, and the
         # note that sometimes follows.
         (r'^Shift closed\. Overtime: (\d+) minutes \((₹\S+)\)\.', r'घर गया लिखा गया। ओवरटाइम: \1 मिनट (\2)।'),
@@ -3013,6 +3088,11 @@ def _localise_months(text, lang):
 #: because they sit inside a captured group. Months have their own swap
 #: above; these are the attendance keywords.
 _STRANDED = ('present', 'absent', 'late', 'half_day', 'leave', 'holiday')
+
+
+def say_months(text, lang):
+    """A line the application wrote with an English date in it."""
+    return _localise_months(text, lang) if lang != DEFAULT_LANGUAGE else text
 
 
 def _localise_keywords(text, lang):

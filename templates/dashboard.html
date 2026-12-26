@@ -347,7 +347,7 @@
                         <div class="font-medium text-gray-800">{{ closure.reason }}</div>
                         <div class="text-sm text-gray-600">{{ closure.date|ldate('%d %b %Y') }}</div>
                         <div class="text-xs {{ 'text-green-700' if closure.allow_attendance else 'text-red-700' }}">
-                            {{ 'Attendance allowed if present' if closure.allow_attendance else 'Attendance locked for this date' }}
+                            {{ _('Attendance allowed if present') if closure.allow_attendance else _('Attendance locked') }}
                         </div>
                     </div>
                 </div>

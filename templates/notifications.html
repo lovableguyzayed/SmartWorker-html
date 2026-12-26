@@ -56,7 +56,7 @@
        was the whole screen. They are grouped by day now, and a run written by
        one action folds into one line that still carries every id behind it —
        see group_notifications() in routes.py. #}
-    <div data-ms-scope="notifications" data-ms-noun="notification" data-ms-plural="notifications">
+    <div data-ms-scope="notifications" data-ms-noun="{{ noun('notification') }}" data-ms-plural="{{ noun('notifications') }}">
         {% for group in groups %}
         <h2 class="notif-day">
             {% if group.label %}{{ _(group.label) }}{% else %}{{ group.date|ldate('%d %b %Y') }}{% endif %}

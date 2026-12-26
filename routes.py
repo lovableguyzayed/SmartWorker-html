@@ -3306,7 +3306,7 @@ def department_choices(worker=None):
         found[worker.department.casefold()] = worker.department
     for name in names:
         found.setdefault(name.casefold(), name)
-    return [(n, i18n.translate(n, _current_lang()) if n in USUAL_DEPARTMENTS else n)
+    return [(n, _ldept(n))
             for n in sorted(found.values(), key=lambda n: (n == 'Other', n.casefold()))]
 
 
@@ -7789,7 +7789,7 @@ def api_worker_lookup():
             'worker_id': worker.worker_id,
             'name': worker.full_name,
             'position': worker.position,
-            'department': worker.department,
+            'department': _ldept(worker.department),
             'photo': worker.profile_image,
             'profile_url': url_for('worker_profile', worker_id=worker.id),
             'site': assignment.site.name if assignment and assignment.site else None,
@@ -8048,7 +8048,7 @@ def _day_payload(on_date):
             'id': worker.id,
             'name': worker.full_name,
             'worker_id': worker.worker_id,
-            'department': worker.department,
+            'department': _ldept(worker.department),
             'status': record.status if record else None,
             'half': bool(record and record.is_half_day),
             'check_in': _fmt_clock(record.check_in_time) if record else None,
@@ -9243,6 +9243,7 @@ def _inject_language():
     lang = _current_lang()
     return {
         '_': lambda text: i18n.translate(text, lang),
+        'noun': lambda word: i18n.bulk_noun(word, lang),
         'current_lang': lang,
         # When this copy was drawn. The phone keeps it and shows it later.
         'drawn_ms': int(time.time() * 1000),
@@ -9338,6 +9339,8 @@ def _lparts(value):
         # An exact word first; failing that, a whole stored sentence, which
         # is how a notification written before the rework reads.
         said = i18n.translate(part, lang)
+        if said == part and re.match(r'\d\d [A-Z][a-z]{2}, \d', part):
+            return i18n.say_months(part, lang)       # when somebody signed in
         return said if said != part else i18n.translate_note(part, lang)
 
     return ' · '.join(piece(part) for part in text.split('·'))
@@ -9365,9 +9368,9 @@ def _lntitle(value):
     changes.
     """
     text = (value or '').strip()
-    if not text or NOTE_DASH not in text:
-        return text
     lang = _current_lang()
+    if not text or NOTE_DASH not in text:
+        return i18n.translate(text, lang)
     head, _, tail = text.partition(NOTE_DASH)
 
     # The status or label: 'present', 'on leave', 'checked out', or a
@@ -9415,6 +9418,13 @@ def _lterm(value):
     if not text:
         return text
     return i18n.translate(text.replace('_', ' ').lower(), _current_lang())
+
+
+@app.template_filter('ldept')
+def _ldept(name):
+    """A department on the screen. The six usual names are the application's
+    and have a Hindi word; one that the owner made is as he wrote it."""
+    return i18n.translate(name, _current_lang()) if name in USUAL_DEPARTMENTS else name
 
 
 @app.template_filter('lpolicy')

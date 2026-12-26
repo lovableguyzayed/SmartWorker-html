@@ -90,8 +90,8 @@
                 return;
             }
             if (inApp) {
-                window.alert('This device cannot print directly from the app. '
-                           + 'Save the PDF and print it from there.');
+                window.alert(syncText('noPrint', 'This device cannot print directly from the app. '
+                           + 'Save the PDF and print it from there.'));
                 return;
             }
             window.print();

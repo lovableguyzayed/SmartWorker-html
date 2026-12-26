@@ -156,7 +156,7 @@ with sync_playwright() as p:
     three_ways('The scanner', tab, on_scanner, '50000', '5000', OF_A_MONTH)
 
     def on_day_panel(sum_):
-        tab.typed = ['1', 'advance', sum_]
+        tab.typed = ['1', '1', sum_]
         tab.goto(BASE + '/attendance')
         tab.evaluate("dvLoad('%s')" % TODAY)
         tab.wait_for_timeout(600)

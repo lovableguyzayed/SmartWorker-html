@@ -296,6 +296,9 @@
             "gone": _("Gone home"), "half": _("Half Day"),
             "notHere": _("No internet. This screen is not on this phone yet."),
             "unsure": _("No answer from the server. Open this screen again and see what changed."),
+            "chosen": _("{n} {what} selected"), "selectAll": _("Select all"), "clearAll": _("Clear all"),
+            "backAgain": _("Press back again to exit"),
+            "noPrint": _("This device cannot print directly from the app. Save the PDF and print it from there."),
             "wentWrong": _("Something went wrong. Please try again."),
             "reached": _("On the server now"),
             "notCounted": _("{n} entries are still on this phone. They are not in these figures."),
@@ -451,7 +454,7 @@
             <p class="text-gray-600 text-sm mb-6">{{ restricted_messages[0]|lflash }}</p>
             <button data-act="remove-target" data-act-target="restricted-modal"
                     class="w-full bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">
-                OK
+                {{ _('OK') }}
             </button>
         </div>
     </div>

@@ -864,7 +864,7 @@ const NativeShell = {
             }
             armed = Date.now();
             if (window.MultiSelect && typeof window.MultiSelect.toast === 'function') {
-                window.MultiSelect.toast('Press back again to exit', 'info');
+                window.MultiSelect.toast(syncText('backAgain', 'Press back again to exit'), 'info');
             }
         }, false);
     }

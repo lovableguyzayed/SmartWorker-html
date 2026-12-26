@@ -200,7 +200,7 @@
             </div>
             <div class="flex justify-between items-center">
                 <span class="text-gray-600">{{ _('Department') }}</span>
-                <span class="font-medium text-accent">{{ worker.department }}</span>
+                <span class="font-medium text-accent">{{ worker.department|ldept }}</span>
             </div>
         </div>
     </section>
@@ -340,7 +340,7 @@ function cardExportFailed(err) {
     cardBusy(false);
     hideDownloadModal();
     console.error('ID card export failed', err);
-    alert('Could not generate the ID card image. Please try again.');
+    alert({{ _('Could not make the picture of the card. Please try again.')|tojson }});
 }
 
 function downloadPNG() {
@@ -440,7 +440,7 @@ function shareIDCard() {
 }
 
 function generateNewQR() {
-    if (confirm('Generate a new QR code? This will invalidate the current QR code.')) {
+    if (confirm({{ _('Draw the QR code again? Cards already printed keep working.')|tojson }})) {
         // Create a form to submit QR regeneration request
         const form = document.createElement('form');
         form.method = 'POST';

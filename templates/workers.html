@@ -40,7 +40,7 @@
                 <select name="department" style="min-width: 0" class="flex-1 p-3 bg-white/20 backdrop-blur-sm border border-white/30 rounded-xl text-white focus:ring-2 focus:ring-white/50">
                     <option value="">{{ _('All Departments') }}</option>
                     {% for dept in departments %}
-                    <option value="{{ dept }}" {{ 'selected' if dept == selected_department }} style="color: black;">{{ dept }}</option>
+                    <option value="{{ dept }}" {{ 'selected' if dept == selected_department }} style="color: black;">{{ dept|ldept }}</option>
                     {% endfor %}
                 </select>
                 <button aria-label="{{ _('Filter') }}" type="submit" class="px-6 py-3 bg-white/20 backdrop-blur-sm rounded-xl border border-white/30 text-white font-medium">
@@ -63,7 +63,7 @@
     </nav>
     {% endif %}
     {% if workers %}
-    <div class="space-y-4" data-ms-scope="workers" data-ms-noun="worker" data-ms-plural="workers">
+    <div class="space-y-4" data-ms-scope="workers" data-ms-noun="{{ noun('worker') }}" data-ms-plural="{{ noun('workers') }}">
         {% for worker in workers %}
         <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4"
              data-ms-item="{{ worker.id }}" data-ms-label="{{ worker.full_name }}">
@@ -89,7 +89,7 @@
                         <h2 class="text-lg font-semibold text-gray-800 min-w-0 break-words">{{ worker.full_name }}</h2>
                         <span class="bg-accent/10 text-accent px-2 py-1 rounded-lg text-xs font-medium shrink-0">{{ worker.employee_type|lterm }}</span>
                     </div>
-                    <div class="text-sm text-gray-600 mb-2">{{ worker.position }} • {{ worker.department }}</div>
+                    <div class="text-sm text-gray-600 mb-2">{{ worker.position }} • {{ worker.department|ldept }}</div>
                     <div class="flex items-center justify-between">
                         <div class="text-sm text-gray-500">ID: {{ worker.worker_id }}</div>
                         <div class="flex items-center space-x-2">

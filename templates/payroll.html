@@ -215,7 +215,7 @@
     </section>
 
     <!-- Worker List -->
-    <section class="space-y-3" data-ms-scope="payroll" data-ms-noun="worker" data-ms-plural="workers">
+    <section class="space-y-3" data-ms-scope="payroll" data-ms-noun="{{ noun('worker') }}" data-ms-plural="{{ noun('workers') }}">
         <h2 class="text-lg font-semibold text-gray-800 px-1">
             {{ _('Workers') }} ({{ totals.worker_count }})
         </h2>

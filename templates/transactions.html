@@ -67,7 +67,7 @@
 
     <div id="txn-waiting" class="space-y-3 mb-3" data-month="{{ '%04d-%02d' % (year, month) }}" data-worker="{{ worker_filter }}"></div>
     {% if transactions %}
-    <div class="space-y-3" data-ms-scope="transactions" data-ms-noun="transaction" data-ms-plural="transactions">
+    <div class="space-y-3" data-ms-scope="transactions" data-ms-noun="{{ noun('transaction') }}" data-ms-plural="{{ noun('transactions') }}">
         {% for txn in transactions %}
         <div class="bg-white rounded-3xl shadow border border-gray-100 p-4 {{ 'opacity-50' if txn.status == 'cancelled' else '' }}"
              data-ms-item="{{ txn.id }}" data-ms-label="{{ txn.worker.full_name }}">

@@ -20,7 +20,7 @@
             <div class="min-w-0">
                 <h1 class="text-xl font-semibold truncate">{{ _('Wages Owed') }}</h1>
                 <div class="text-sm opacity-90">
-                    {{ _('As at') }} {{ today|ldate('%d %b %Y') }}
+                    {{ _('As at %(day)s') % {'day': today|ldate('%d %b %Y')} }}
                 </div>
             </div>
         </div>
@@ -37,8 +37,7 @@
         </div>
         <div data-owed-total data-base="{{ summary.total_outstanding }}" class="text-3xl font-bold mt-1">{{ summary.total_outstanding|money }}</div>
         <div class="text-xs opacity-90 mt-2">
-            {{ summary.owed_count }} {{ _('of') }} {{ summary.worker_count }}
-            {{ _('workers waiting') }}
+            {{ _('%(n)s of %(all)s workers waiting') % {'n': summary.owed_count, 'all': summary.worker_count} }}
         </div>
     </div>
 </header>
@@ -97,7 +96,7 @@
                 <a href="{{ url_for('worker_account', worker_id=row.worker.id) }}"
                    class="font-semibold text-gray-800 block">{{ row.full_name }}</a>
                 <div class="text-xs text-gray-500">
-                    {{ row.worker_id }}{% if row.department %} · {{ row.department }}{% endif %}
+                    {{ row.worker_id }}{% if row.department %} · {{ row.department|ldept }}{% endif %}
                 </div>
                 {# He is on this screen because he is still owed, not
                    because he is still on the roll — say which, or the

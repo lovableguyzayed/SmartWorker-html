@@ -170,13 +170,14 @@
             var plural = (box && box.getAttribute('data-ms-plural')) || (noun + 's');
 
             var count = bar.querySelector('[data-ms-count]');
-            if (count) count.textContent = n + ' ' + (n === 1 ? noun : plural) + ' selected';
+            if (count) count.textContent = say('chosen', '{n} {what} selected')
+                .replace('{n}', n).replace('{what}', n === 1 ? noun : plural);
 
             var total = this.tally(this.items(this.scope).map(function (el) {
                 return el.getAttribute('data-ms-item');
             }));
             var all = bar.querySelector('[data-ms-selectall]');
-            if (all) all.textContent = (n === total && total > 0) ? 'Clear all' : 'Select all';
+            if (all) all.textContent = (n === total && total > 0) ? say('clearAll', 'Clear all') : say('selectAll', 'Select all');
 
             // An action can require a minimum selection (data-ms-min) — used
             // by actions that only make sense on one record at a time.

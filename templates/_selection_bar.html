@@ -45,7 +45,7 @@
         <button type="button"
                 class="ms-action{% if a.style %} ms-action-{{ a.style }}{% endif %}"
                 data-ms-action="{{ a.id }}"
-                {% if a.confirm %}data-ms-confirm="{{ a.confirm }}"{% endif %}
+                {% if a.confirm %}data-ms-confirm="{{ _(a.confirm) }}"{% endif %}
                 {% if a.max %}data-ms-max="{{ a.max }}"{% endif %}
                 {% if a.prompt %}data-ms-prompt="{{ a.prompt }}"{% endif %}
                 {%- for key, value in (a.params or {}).items() %}
