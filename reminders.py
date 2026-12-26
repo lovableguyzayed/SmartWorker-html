@@ -626,6 +626,11 @@ DECIDED = {
     'work_tasks': 'no: has no date of its own; its project does', 'work_tasks.status': 'no: closed by hand',
     'work_tasks.created_at': _SET,
     'worker_modifications': 'no: a record of changes already made',
+    # The rates the days before a change are paid by. The one thing to be done,
+    # old rates that were changed before these were kept, is behind the bell.
+    'worker_terms': 'no: the owner has just written the change, and the day it begins',
+    'worker_terms.until': 'no: the pay turns over by itself, and the worker page says from when',
+    'worker_terms.created_at': _SET,
     'worker_modifications.effective_date': 'no: a record of changes already made',
     'worker_modifications.created_at': _SET,
     'worker_transactions': 'day_account', 'worker_transactions.amount': 'day_account',

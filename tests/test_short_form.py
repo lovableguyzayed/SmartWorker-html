@@ -146,7 +146,7 @@ with sync_playwright() as p:
     tab.wait_for_url('**/dashboard')
 
     def save():
-        tab.locator('button[form=worker-form]').click()
+        tab.locator('header button[form=worker-form]').click()
         tab.wait_for_timeout(900)
 
     def is_open():

@@ -44,6 +44,7 @@ import ledger  # noqa: E402
 import models as m  # noqa: E402
 import restore  # noqa: E402
 import routes as R  # noqa: E402
+import terms  # noqa: E402
 from app import app, db  # noqa: E402
 from timeutil import today_ist  # noqa: E402
 
@@ -165,6 +166,9 @@ if PART == 'old':
             put(m.WorkerTransaction, worker_id=w.id, txn_type='bonus', amount=999,
                 date=start + timedelta(days=41), status='cancelled')
             put(m.LeaveAdjustment, worker_id=w.id, days=2, effective_date=start)
+            # Another rate until the twentieth day: the figures below need it.
+            put(m.WorkerTerms, worker_id=w.id, until=start + timedelta(days=19), created_by=owner.id,
+                terms=json.dumps(dict(terms.of(w), daily_rate=450, monthly_salary=12000)))
             put(m.WorkerModification, worker_id=w.id, mod_type='salary_change',
                 field_name='daily_rate', old_value='450', new_value='500',
                 effective_date=start + timedelta(days=20), created_by=owner.id)

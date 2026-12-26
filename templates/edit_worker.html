@@ -90,6 +90,9 @@
 </header>
 
 <main class="p-4 pb-8 space-y-4">
+    {% if worker and coming %}
+    <p id="terms-coming" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-sm">{{ _('A change already written begins on %(day)s. This form shows what holds from then.') % {'day': coming|ldate('%d %b %Y')} }}</p>
+    {% endif %}
     <form id="worker-form" method="POST" enctype="multipart/form-data" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input id="worker-photo-input" type="file" name="profile_image" accept=".jpg,.jpeg,.png,.gif,.webp,image/*" class="hidden">
@@ -426,7 +429,7 @@
                         <div class="space-y-4{{ ' hidden' if absence[0] == 'cut' }}">
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Allowed Leaves per Month') }}</label>
-                                <input type="number" name="allowed_leaves" value="{{ (worker.allowed_leaves_per_month if worker else '2') or '' }}" min="0" max="31"
+                                <input type="number" name="allowed_leaves" value="{{ worker.allowed_leaves_per_month if worker and worker.allowed_leaves_per_month is not none else 2 }}" min="0" max="31"
                                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 <div class="text-xs text-gray-600 mt-1">{{ _('Number of leaves without salary deduction') }}</div>
                             </div>
@@ -705,6 +708,46 @@
     </form>
 </main>
 
+{% if worker and ask_from %}
+{# Asked only when the rate, the shift, the fine or the overtime was changed:
+   the days before the answer stay as they were (terms.py). #}
+<div id="terms-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="terms-title">
+    <div class="flex items-center justify-center min-h-screen p-4">
+        <fieldset id="terms-choices" form="worker-form" disabled class="bg-white rounded-3xl p-5 w-full max-w-sm max-h-[90vh] overflow-y-auto">
+            <h2 id="terms-title" class="text-xl font-semibold text-gray-800">{{ _('From which day does this change count?') }}</h2>
+            <p class="text-sm text-gray-600 mt-1 mb-3">{{ _('The days before it are paid as they were.') }}
+                {%- if paid_until %} {{ _('Months already paid, up to %(day)s, never change.') % {'day': paid_until|ldate('%d %b %Y')} }}{% endif %}</p>
+            {% set month_first = today.replace(day=1) %}
+            <div class="space-y-2">
+                <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
+                    <input type="radio" form="worker-form" name="terms_from" value="today" checked class="w-5 h-5 shrink-0">
+                    <span class="text-base text-gray-800">{{ _('From today') }}</span>
+                </label>
+                {% if today.day > 1 and (not paid_until or paid_until < month_first) and worker.pay_start < month_first %}
+                <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
+                    <input type="radio" form="worker-form" name="terms_from" value="month" class="w-5 h-5 shrink-0">
+                    <span class="text-base text-gray-800">{{ _('From %(day)s') % {'day': month_first|ldate('%d %B')} }}</span>
+                </label>
+                {% endif %}
+                <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
+                    <input type="radio" form="worker-form" name="terms_from" value="date" class="w-5 h-5 shrink-0">
+                    <span class="text-base text-gray-800">{{ _('From another day') }}</span>
+                </label>
+                <input type="date" id="terms-day" form="worker-form" name="terms_day" aria-label="{{ _('From another day') }}"
+                       class="hidden w-full p-3 border border-lightGray rounded-xl">
+                <label class="flex items-start gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
+                    <input type="radio" form="worker-form" name="terms_from" value="start" class="w-5 h-5 shrink-0 mt-0.5">
+                    <span class="text-base text-gray-800">{{ _('From the beginning') }}
+                        <span class="block text-sm text-gray-600">{{ _('It was written wrong. The days not paid yet are worked out again.') }}</span></span>
+                </label>
+            </div>
+            <button type="submit" form="worker-form" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-semibold mt-4">{{ _('Save') }}</button>
+            <button type="button" id="terms-cancel" class="tap-target w-full p-3 mt-2 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Cancel') }}</button>
+        </fieldset>
+    </div>
+</div>
+{% endif %}
+
 <script nonce="{{ csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function() {
     const payTypeSelect = document.getElementById('pay-type-select');
@@ -835,6 +878,46 @@ document.addEventListener('DOMContentLoaded', function() {
     if (monthlyOvertimeToggle) monthlyOvertimeToggle.addEventListener('change', syncMonthlyPolicyFieldVisibility);
     if (monthlyLateToggle) monthlyLateToggle.addEventListener('change', syncMonthlyPolicyFieldVisibility);
     updatePayTypeFields(); // Initial call
+{% if worker and ask_from %}
+    // A new rate or shift has a day it begins on. Asked when one was changed.
+    const form = document.getElementById('worker-form');
+    const termsModal = document.getElementById('terms-modal');
+    const termsChoices = document.getElementById('terms-choices');
+    const termsDay = document.getElementById('terms-day');
+    const PAID_BY = ['pay_type', 'daily_rate', 'monthly_salary', 'hourly_rate', 'project_rate', 'start_time', 'end_time',
+        'monthly_working_days', 'standard_working_hours', 'half_day_rate', 'half_day_grace_minutes', 'no_work_no_pay',
+        'late_policy_enabled', 'late_deduction', 'late_deduction_type', 'overtime_enabled', 'overtime_rate', 'overtime_type',
+        'closure_extra_pay_enabled', 'closure_calculation_method', 'closure_extra_percentage',
+        'allowed_leaves', 'leave_deduction', 'leave_policy_enabled'];
+    function paidBy() {
+        const data = new FormData(form);
+        return JSON.stringify(PAID_BY.map(function(name) { return data.getAll(name); }));
+    }
+    const paidByBefore = paidBy();
+    function askTerms(on) {
+        termsModal.classList.toggle('hidden', !on);
+        termsChoices.disabled = !on;
+        if (on) termsChoices.querySelector('[name=terms_from]:checked').focus();
+    }
+    form.addEventListener('submit', function(e) {
+        if (!termsChoices.disabled) {
+            // Answered, and on its way with the form. Out of the way, so that
+            // "not saved" can be read when there is no signal.
+            setTimeout(function() { askTerms(false); }, 0);
+            return;
+        }
+        if (paidBy() === paidByBefore) return;
+        e.preventDefault();
+        e.stopPropagation();
+        askTerms(true);
+    });
+    termsChoices.addEventListener('change', function() {
+        const other = termsChoices.querySelector('[value=date]').checked;
+        termsDay.classList.toggle('hidden', !other);
+        termsDay.required = other;
+    });
+    document.getElementById('terms-cancel').addEventListener('click', function() { askTerms(false); });
+{% endif %}
     
     if (photoTrigger && photoInput && photoPreview && photoFallback) {
         photoTrigger.addEventListener('click', function() {

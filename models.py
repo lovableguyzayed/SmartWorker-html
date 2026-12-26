@@ -283,6 +283,22 @@ class WorkerModification(db.Model):
     created_by = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=now_ist)
 
+class WorkerTerms(db.Model):
+    """What a worker was paid by until a day, kept when it was changed.
+
+    The worker row holds what is true now; a row here, what was true up to and
+    including ``until``. None for a worker nobody has changed. See terms.py."""
+    __tablename__ = 'worker_terms'
+
+    id = db.Column(db.Integer, primary_key=True)
+    account_id = db.Column(db.Integer, db.ForeignKey('accounts.id'), nullable=True, index=True)
+    worker_id = db.Column(db.Integer, db.ForeignKey('workers.id'), nullable=False, index=True)
+    until = db.Column(db.Date, nullable=False)
+    terms = db.Column(db.Text, nullable=False)          # JSON, the fields in terms.FIELDS
+    created_by = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, default=now_ist)
+
+
 class LeaveAdjustment(db.Model):
     """Manual HR/Admin credit or debit of a worker's accumulated leave balance."""
     __tablename__ = 'leave_adjustments'

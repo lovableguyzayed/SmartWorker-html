@@ -440,7 +440,11 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         deduction_days = Decimal('0')
     elif part_month:
         # Method B: pro-rate the month by eligible calendar days, then deduct.
-        if left_midway:
+        if getattr(worker, 'salary_until', None):
+            why, seen = 'On a monthly salary until %s, so %d of %d day(s) are counted: ', left_on
+        elif getattr(worker, 'salary_from', None):
+            why, seen = 'On a monthly salary from %s, so %d of %d day(s) are counted: ', join_date
+        elif left_midway:
             why, seen = 'Left on %s, so %d of %d day(s) are eligible: ', left_on
         elif from_account:
             why, seen = 'The account starts on %s, so %d of %d day(s) are counted: ', join_date

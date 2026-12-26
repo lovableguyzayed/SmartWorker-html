@@ -33,6 +33,7 @@ import supabase_auth
 import authguard
 import tenancy
 import salary
+import terms
 import i18n
 import money
 import excel
@@ -43,7 +44,7 @@ import account_delete
 from models import (
     Account, User, Worker, AttendanceRecord, ClosureDay, PayrollRecord,
     CompanySetting, Department, Site, Project, WorkTask, ProjectAssignment,
-    WorkerModification, LeaveAdjustment, WorkerTransaction, Notification,
+    WorkerModification, WorkerTerms, LeaveAdjustment, WorkerTransaction, Notification,
     SalaryPolicy, SalaryPolicyAudit, StatutoryDeduction, MinimumWage,
     TRANSACTION_EARNING_TYPES, TRANSACTION_DEDUCTION_TYPES,
     TRANSACTION_SETTLEMENT_TYPES, PAYMENT_MODES, payment_state_for,
@@ -362,6 +363,7 @@ def parse_time_or(value, default=None):
         return default
 
 def calculate_scheduled_minutes_for_day(worker, attendance_date):
+    worker = terms.on(worker, attendance_date)
     if not worker.start_time or not worker.end_time:
         return 0
 
@@ -386,6 +388,7 @@ def get_half_day_grace_minutes(worker):
     return min(max(grace, 15), 25)
 
 def calculate_daily_wage_for_record(worker, attendance_record):
+    worker = terms.on(worker, attendance_record and attendance_record.date)
     daily_rate = float(worker.daily_rate or 0)
     half_day_rate = float(
         worker.half_day_rate
@@ -424,6 +427,7 @@ def calculate_daily_wage_for_record(worker, attendance_record):
     return prorated_pay, 'pro_rata'
 
 def is_half_day_record(worker, attendance_record):
+    worker = terms.on(worker, attendance_record and attendance_record.date)
     if worker.pay_type != 'daily':
         return False
 
@@ -431,6 +435,7 @@ def is_half_day_record(worker, attendance_record):
     return pay_mode == 'half_day'
 
 def calculate_overtime_minutes_for_record(worker, attendance_record):
+    worker = terms.on(worker, attendance_record and attendance_record.date)
     if not worker.overtime_enabled or not attendance_record:
         return 0
 
@@ -473,6 +478,7 @@ def worked_a_night_shift(attendance_record):
 
 
 def calculate_late_minutes_for_record(worker, attendance_record):
+    worker = terms.on(worker, attendance_record and attendance_record.date)
     if (
         not attendance_record
         or attendance_record.status not in ('present', 'late')
@@ -522,6 +528,7 @@ def started_another_shift(worker, check_in_time):
     the night one (start 20:00, end 08:00) has start after end, and every
     check-in would look like it came after the end.
     """
+    worker = terms.on(worker, check_in_time and check_in_time.date())
     if not worker.start_time or not worker.end_time or not check_in_time:
         return False
     if worker.end_time <= worker.start_time:
@@ -536,6 +543,7 @@ def is_late_check_in(worker, attendance_date, check_in_time):
     started_another_shift. Without that test, moving a crusher hand onto
     nights marked them Late every single night.
     """
+    worker = terms.on(worker, attendance_date)
     if not worker.start_time or not check_in_time:
         return False
     if started_another_shift(worker, check_in_time):
@@ -659,6 +667,8 @@ def calculate_leave_balance(worker, period_start, period_end):
     the accumulated balance; only leaves beyond quota + accumulated balance are
     chargeable against salary. Manual HR adjustments (LeaveAdjustment) are
     credited/debited on top."""
+    everything = terms.kept(worker)
+    worker = terms.on(worker, period_end)
     policy = resolve_salary_policy(worker, period_start)
     quota = int(worker.allowed_leaves_per_month or 0)
     if policy.get('house_absence'):
@@ -684,7 +694,14 @@ def calculate_leave_balance(worker, period_start, period_end):
     months_total = _months_in_range(join_date, period_end)
     months_before = max(months_total - 1, 0)
     accrued_before = months_before * quota
-    accrued_total = months_total * quota
+    if everything and not policy.get('house_absence'):
+        # Each month gave what was allowed in that month.
+        accrued_before, first = 0, join_date.replace(day=1)
+        for _ in range(months_before):
+            following = (first + timedelta(days=32)).replace(day=1)
+            accrued_before += int(terms.on(worker, following - timedelta(days=1)).allowed_leaves_per_month or 0)
+            first = following
+    accrued_total = accrued_before + quota if months_total else 0
 
     ledger = _leave_ledger_for(worker.id, period_start, period_end)
     manual_adjustment = ledger['manual_adjustment']
@@ -779,6 +796,7 @@ def calculate_delay_penalty(worker, period_start, period_end):
     """Per-day project delay penalty for project-based workers. Only overdue
     days falling inside this payroll period are charged, so a delay spanning
     months is never double-billed."""
+    worker = terms.on(worker, period_end)
     if worker.pay_type != 'project':
         return 0.0, []
     penalty_total = 0.0
@@ -1849,7 +1867,8 @@ def bell_notices():
     return {'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
                                     and not current_user.recovery_hash),
-            'absence_not_asked': absence_not_asked()}
+            'absence_not_asked': absence_not_asked(),
+            'rates_changed': len(rates_changed_before())}
 
 
 def waiting_behind_the_bell():
@@ -1956,7 +1975,7 @@ def workers():
     departments = db.session.query(Worker.department).distinct().all()
 
     return render_template('workers.html',
-                         workers=workers_list,
+                         workers=[terms.on(w, today_ist()) for w in workers_list],
                          departments=[d[0] for d in departments],
                          search=search,
                          selected_department=department,
@@ -2353,6 +2372,7 @@ def worker_profile(worker_id):
 
     # Calculate statistics
     today = today_ist()
+    worker = terms.on(worker, today)
     this_month = today.replace(day=1)
     month_attendance = AttendanceRecord.query.filter(
         AttendanceRecord.worker_id == worker_id,
@@ -2387,9 +2407,7 @@ def worker_profile(worker_id):
         _recs = AttendanceRecord.query.filter(
             AttendanceRecord.worker_id == worker.id,
             AttendanceRecord.date >= _ps, AttendanceRecord.date <= _pe).all()
-        _bal = calculate_leave_balance(worker, _ps, _pe)
-        salary_preview = salary.compute(worker, resolve_salary_policy(worker, _ps), _recs, _ps, _pe,
-                                        carried_leave_balance=_bal['balance_before'])
+        salary_preview = _salary_of_month(worker, _recs, _ps, _pe)
 
     # What a permanent delete would actually destroy. "This will erase all
     # their records" is true and tells an employer nothing he can weigh;
@@ -2397,6 +2415,7 @@ def worker_profile(worker_id):
     # Three counts on an indexed foreign key, on a screen for one worker.
     return render_template('worker_profile.html',
                          worker=worker,
+                         coming=terms_coming(worker), spells=past_terms(worker) if may_see_pay(worker) else [],
                          history=worker_history(worker),
                          last_day_guess=last_day_guess(worker), today_iso=today_ist().isoformat(),
                          worker_login=User.query.filter_by(
@@ -2715,6 +2734,7 @@ def contracted_monthly_wage(worker, period_start, period_end):
     wage at all, so this returns None and the caller falls back to what was
     earned, which is the behaviour this app always had.
     """
+    worker = terms.on(worker, period_end)
     pay_type = getattr(worker, 'pay_type', None)
     if pay_type == 'monthly':
         return float(worker.monthly_salary or 0) or None
@@ -2745,6 +2765,74 @@ def _statutory_rules():
             StatutoryDeduction.query.filter_by(enabled=True)
             .order_by(StatutoryDeduction.id).all())
     return rules
+
+
+def _changed_within(spans):
+    """In words, for a payslip whose month had two rates in it."""
+    said = []
+    for (was, _, _, until), (now, _, since, _) in zip(spans, spans[1:]):
+        old, new = (was.pay_type, was.pay_rate), (now.pay_type, now.pay_rate)
+        if old != new:
+            said.append('Until %s: %s %s.' % (until.strftime('%d %b %Y'), money.money(old[1] or 0), PER[old[0]]))
+            said.append('From %s: %s %s.' % (since.strftime('%d %b %Y'), money.money(new[1] or 0), PER[new[0]]))
+        else:
+            said.append('The shift or the rules changed from %s.' % since.strftime('%d %b %Y'))
+    return said
+
+
+#: What a rate is for, in the notes under a payslip.
+PER = {'daily': 'a day', 'monthly': 'a month', 'hourly': 'an hour', 'project': 'for the job'}
+
+
+def _on_salary(spans, rounding):
+    """[(worker, records, from, to)] for the parts of a period on a monthly
+    salary, neighbours joined.
+
+    A month is one salary, however many times it changed: leave is allowed once
+    and an absence is cut at one rate. So two salaries in a month become the
+    one they come to, each for the days it held: 15,000 to the 15th and 18,000
+    from the 16th of a month of 30 is 16,500."""
+    found = []
+    for then, records, first, last in spans:
+        if then.pay_type != 'monthly':
+            continue
+        if found and found[-1][3] + timedelta(days=1) == first:
+            found[-1][0].append((then, first, last))
+            found[-1][1].extend(records)
+            found[-1][3] = last
+        else:
+            found.append([[(then, first, last)], list(records), first, last])
+    whole = spans[0][2], spans[-1][3]
+    joined = []
+    for parts, records, first, last in found:
+        then = parts[-1][0]
+        said = {}
+        if len(parts) > 1:
+            begins, left = then.pay_start or first, getattr(then, 'left_on', None) or last
+            held = [(p.monthly_salary or 0, max((min(b, left) - max(a, begins)).days + 1, 0)) for p, a, b in parts]
+            days = sum(d for _, d in held)
+            if days:
+                said['monthly_salary'] = float(salary.apply_rounding(
+                    salary._dec(sum(s * d for s, d in held) / days), rounding))
+        if first > whole[0] and first > (then.pay_start or first):
+            said['pay_start'] = said['salary_from'] = first
+        if last < whole[1] and last < (getattr(then, 'left_on', None) or whole[1]):
+            said['left_on'] = said['salary_until'] = last
+        joined.append((terms.Then(then, dict(terms.now(then), **said)) if said else then, records, first, last))
+    return joined
+
+
+def _contract_begins(worker, period_end):
+    """The day the price for the whole job is counted on: when his account
+    starts, or when he went over to being paid by the job."""
+    begins = getattr(worker, 'pay_start', None) or worker.join_date
+    if not begins:
+        return begins
+    for then, first, _ in reversed(terms.spans(worker, begins, max(period_end, begins))):
+        if then.pay_type != 'project':
+            break
+        begins = first
+    return begins
 
 
 def calculate_pay_summary(worker, attendance_records, period_start=None, period_end=None):
@@ -2807,6 +2895,13 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         return float(salary.apply_rounding(
             salary._dec(amount or 0), _round_mode))
 
+    # What he was paid by over the period: one span, unless his rate or his
+    # shift was changed inside it. Every part below is worked out span by span.
+    # `worker` from here on is as at the end of the period.
+    spans = [(then, [r for r in attendance_records if first <= r.date <= last], first, last)
+             for then, first, last in terms.spans(worker, period_start, period_end)]
+    worker = spans[-1][0]
+
     attendance_summary = calculate_attendance_summary(attendance_records)
     present_days = attendance_summary['present_days']
     absent_days = attendance_summary['absent_days']
@@ -2817,25 +2912,29 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     overtime_minutes = sum(max(record.overtime_minutes or 0, 0) for record in attendance_records)
     overtime_units = 0.0
     overtime_pay = 0.0
-    if worker.overtime_enabled and worker.overtime_rate and overtime_minutes > 0:
-        if worker.overtime_type == 'minute':
-            overtime_units = float(overtime_minutes)
-        else:
-            overtime_units = overtime_minutes / 60.0
-        overtime_pay = overtime_units * float(worker.overtime_rate)
-    
-    worked_minutes = 0
-    late_minutes = 0
-    for record in attendance_records:
-        if record.status not in ('present', 'late'):
-            continue
-        if not record.check_in_time or not record.check_out_time:
-            continue
-        if record.check_out_time <= record.check_in_time:
-            continue
-        worked_minutes += int((record.check_out_time - record.check_in_time).total_seconds() // 60)
-        late_minutes += calculate_late_minutes_for_record(worker, record)
-    
+    for then, records, _, _ in spans:
+        extra = sum(max(record.overtime_minutes or 0, 0) for record in records)
+        if then.overtime_enabled and then.overtime_rate and extra > 0:
+            units = float(extra) if then.overtime_type == 'minute' else extra / 60.0
+            overtime_units += units
+            overtime_pay += units * float(then.overtime_rate)
+
+    def _hours_of(records):
+        """(minutes worked, minutes late) of the days with both times."""
+        worked = late = 0
+        for record in records:
+            if record.status not in ('present', 'late'):
+                continue
+            if not record.check_in_time or not record.check_out_time:
+                continue
+            if record.check_out_time <= record.check_in_time:
+                continue
+            worked += int((record.check_out_time - record.check_in_time).total_seconds() // 60)
+            late += calculate_late_minutes_for_record(worker, record)
+        return worked, late
+
+    worked_minutes, late_minutes = _hours_of(attendance_records)
+
     base_pay = 0.0
     deductions = 0.0
     leave_deductions = 0.0
@@ -2849,15 +2948,16 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     extra_leave_days = 0
     policy_notes = []
     
-    if worker.pay_type == 'daily':
-        daily_rate = float(worker.daily_rate or 0)
-        grace_minutes = get_half_day_grace_minutes(worker)
-
-        for record in attendance_records:
+    policy_notes.extend(_changed_within(spans))
+    absent_paid = absent_unpaid = False
+    for then, records, _, _ in spans:
+        if then.pay_type != 'daily':
+            continue
+        for record in records:
             if record.status not in ('present', 'late'):
                 continue
 
-            day_pay, pay_mode = calculate_daily_wage_for_record(worker, record)
+            day_pay, pay_mode = calculate_daily_wage_for_record(then, record)
             base_pay += day_pay
 
             if pay_mode == 'half_day':
@@ -2867,90 +2967,100 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             else:
                 full_day_days += 1
 
-        if not worker.no_work_no_pay and absent_days > 0:
-            paid_absent_days = absent_days
-            base_pay += daily_rate * absent_days
-            policy_notes.append('Absent days are paid because no-work-no-pay is disabled.')
-        elif absent_days > 0:
-            policy_notes.append('No-work-no-pay applied for absent days.')
-
-        if half_day_days > 0:
-            policy_notes.append(
-                f'Half-day rate applied for {half_day_days} day(s) '
-                f'(half-shift + {grace_minutes} min grace window).'
-            )
-        if prorated_days > 0:
-            policy_notes.append(
-                f'Pro-rata minute-based daily wage applied for {prorated_days} day(s) after grace window.'
-            )
+        away = calculate_attendance_summary(records)['absent_days']
+        if not then.no_work_no_pay and away > 0:
+            paid_absent_days += away
+            base_pay += float(then.daily_rate or 0) * away
+            absent_paid = True
+        elif away > 0:
+            absent_unpaid = True
+    if absent_paid:
+        policy_notes.append('Absent days are paid because no-work-no-pay is disabled.')
+    if absent_unpaid:
+        policy_notes.append('No-work-no-pay applied for absent days.')
+    if half_day_days > 0:
+        policy_notes.append(
+            f'Half-day rate applied for {half_day_days} day(s) '
+            f'(half-shift + {get_half_day_grace_minutes(worker)} min grace window).'
+        )
+    if prorated_days > 0:
+        policy_notes.append(
+            f'Pro-rata minute-based daily wage applied for {prorated_days} day(s) after grace window.'
+        )
     leave_balance = None
-    if worker.pay_type == 'monthly' and worker.leave_policy_enabled:
-        leave_balance = calculate_leave_balance(worker, period_start, period_end)
-
     salary_breakdown = None
-    if worker.pay_type == 'monthly':
+    for salaried, records, first, last in _on_salary(spans, _round_mode):
+        if salaried.leave_policy_enabled:
+            leave_balance = calculate_leave_balance(salaried, period_start, period_end)
         # The configurable engine in salary.py owns this calculation now. It
         # derives a daily rate from the salary, honours the joining date, and
         # applies the employer's own absence and paid-leave rules. With the
         # default policy (absence deduction off) it pays the full monthly
         # salary, which is what this branch did before, so no existing
         # worker's pay changes until an employer turns a rule on.
-        policy = resolve_salary_policy(worker, period_start)
+        policy = resolve_salary_policy(salaried, period_start)
         carried = leave_balance['balance_before'] if leave_balance else 0.0
         # Absent on a day the office shut at half day is not an absence to
         # charge for: those rows are left out of the salary calculation.
-        half_days = half_day_closure_dates(worker, period_start, period_end)
+        half_days = half_day_closure_dates(salaried, first, last)
         # A half day marked then is the office's half day, not the worker's.
         salary_records = [SimpleNamespace(date=r.date, status=r.status)
                           if r.date in half_days else r
-                          for r in attendance_records
+                          for r in records
                           if not (r.status == 'absent' and r.date in half_days)]
-        excused = len(attendance_records) - len(salary_records)
+        excused = len(records) - len(salary_records)
         salary_breakdown = salary.compute(
-            worker, policy, salary_records, period_start, period_end,
+            salaried, policy, salary_records, period_start, period_end,
             carried_leave_balance=carried,
-            unmarked_days=count_unmarked_days(worker, attendance_records,
-                                              period_start, period_end))
+            unmarked_days=count_unmarked_days(salaried, records, first, last))
 
-        base_pay = salary_breakdown['gross_eligible_salary']
-        leave_deductions = salary_breakdown['deduction_amount']
-        extra_leave_days = salary_breakdown['deduction_days']
+        base_pay += salary_breakdown['gross_eligible_salary']
+        leave_deductions += salary_breakdown['deduction_amount']
+        extra_leave_days += salary_breakdown['deduction_days']
         policy_notes.extend(salary_breakdown['explanation'])
         if excused:
             policy_notes.append(
                 'No salary cut for %d absent day(s) when the office closed at half day.' % excused)
-    elif worker.pay_type == 'hourly':
-        base_pay = (worked_minutes / 60.0) * float(worker.hourly_rate or 0)
+    for then, records, _, _ in spans:
+        if then.pay_type == 'hourly':
+            base_pay += (_hours_of(records)[0] / 60.0) * float(then.hourly_rate or 0)
+    if any(then.pay_type == 'hourly' for then, _, _, _ in spans):
         policy_notes.append('Hourly wage is based on check-in/check-out duration.')
-    elif worker.pay_type == 'project':
+    if any(then.pay_type == 'project' for then, _, _, _ in spans):
         # One price for the whole job, so it is earned once and not once a
         # month: Rs 50,000 agreed in September used to be Rs 2,00,000 by
         # December. It is counted in the month the worker's account starts,
+        # or the one the job was agreed in if he was paid otherwise before,
         # from where every instalment comes off it and what is left of it is
         # his balance. Any other month is worth nothing by itself.
-        begins = getattr(worker, 'pay_start', None) or worker.join_date
+        begins = _contract_begins(worker, period_end)
         if not begins or period_start <= begins <= period_end:
-            base_pay = float(worker.project_rate or 0)
+            job = next((then for then, _, first, last in spans
+                        if then.pay_type == 'project' and (not begins or begins <= last)), worker)
+            base_pay += float(terms.latest_contract(job) or 0)
             policy_notes.append('The contract is one amount for the whole job, counted once, in this month.')
         else:
             policy_notes.append('The contract is one amount for the whole job, counted once, in %s %d.'
                                 % (MONTH_NAMES[begins.month - 1], begins.year))
 
-    if worker.late_policy_enabled and worker.late_deduction_per_day is not None:
-        late_deduction_type = (worker.late_deduction_type or 'day').lower()
+    for then, records, _, _ in spans:
+        if not then.late_policy_enabled or then.late_deduction_per_day is None:
+            continue
+        late_deduction_type = (then.late_deduction_type or 'day').lower()
+        minutes = _hours_of(records)[1]
         if late_deduction_type == 'minute':
-            late_units = float(late_minutes)
+            units = float(minutes)
             late_unit_label = 'minute'
         elif late_deduction_type == 'hour':
-            late_units = late_minutes / 60.0
+            units = minutes / 60.0
             late_unit_label = 'hour'
         else:
-            late_units = float(late_days)
+            units = float(calculate_attendance_summary(records)['late_days'])
             late_unit_label = 'day'
-
-        late_deductions = late_units * float(worker.late_deduction_per_day or 0)
-        if late_deductions > 0:
-            policy_notes.append(f'Late policy deduction applied per {late_unit_label}.')
+        late_units += units
+        late_deductions += units * float(then.late_deduction_per_day or 0)
+    if late_deductions > 0:
+        policy_notes.append(f'Late policy deduction applied per {late_unit_label}.')
 
     deductions = leave_deductions + late_deductions
     if overtime_pay > 0:
@@ -2959,75 +3069,80 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     # Closure day extra pay
     closure_extra_pay = 0.0
     closure_day_breakdown = []  # [{'date': date, 'reason': str, 'amount': float}]
-    if getattr(worker, 'closure_extra_pay_enabled', False) and attendance_records:
-        closure_records_list = _attendance_closures_in_period(period_start, period_end)
+    for then, records, first, last in spans:
+        if not getattr(then, 'closure_extra_pay_enabled', False) or not records:
+            continue
         closure_day_info = {
-            c.date: c.reason for c in closure_records_list
-            if closure_applies_to_worker(c, worker)
+            c.date: c.reason for c in _attendance_closures_in_period(period_start, period_end)
+            if closure_applies_to_worker(c, then)
         }
-        if closure_day_info:
-            pct = float(getattr(worker, 'closure_extra_percentage', 0) or 0) / 100.0
-            method = (getattr(worker, 'closure_calculation_method', 'daily_percent') or 'daily_percent')
-            mwd = int(getattr(worker, 'monthly_working_days', 30) or 30) or 30
-            swh = int(getattr(worker, 'standard_working_hours', 8) or 8) or 8
+        if not closure_day_info:
+            continue
+        pct = float(getattr(then, 'closure_extra_percentage', 0) or 0) / 100.0
+        method = (getattr(then, 'closure_calculation_method', 'daily_percent') or 'daily_percent')
+        mwd = int(getattr(then, 'monthly_working_days', 30) or 30) or 30
+        swh = int(getattr(then, 'standard_working_hours', 8) or 8) or 8
 
-            if worker.pay_type == 'daily':
-                _daily_base = float(worker.daily_rate or 0)
-            elif worker.pay_type == 'monthly':
-                # The salary policy's basis, not the worker's own field: a
-                # closure day is priced off the same daily rate the salary
-                # is, or the same worker is worth ₹766.67 a day to the
-                # payroll and ₹884.62 a day to a closure bonus.
-                _daily_base = (float(worker.monthly_salary or 0)
-                               / (salary_breakdown['basis_days'] or mwd))
-            elif worker.pay_type == 'hourly':
-                _daily_base = float(worker.hourly_rate or 0) * swh
-            else:
-                _daily_base = 0.0
+        if then.pay_type == 'daily':
+            _daily_base = float(then.daily_rate or 0)
+        elif then.pay_type == 'monthly':
+            # The salary policy's basis, not the worker's own field: a
+            # closure day is priced off the same daily rate the salary
+            # is, or the same worker is worth ₹766.67 a day to the
+            # payroll and ₹884.62 a day to a closure bonus.
+            _daily_base = (float(then.monthly_salary or 0)
+                           / (salary_breakdown['basis_days'] or mwd))
+        elif then.pay_type == 'hourly':
+            _daily_base = float(then.hourly_rate or 0) * swh
+        else:
+            _daily_base = 0.0
 
-            _hourly_base = _daily_base / swh if swh else 0.0
-            _minute_base = _hourly_base / 60.0
+        _hourly_base = _daily_base / swh if swh else 0.0
+        _minute_base = _hourly_base / 60.0
 
-            # Half a day of a monthly worker: marked so, or by the hours, the
-            # way a daily worker's is told. The form has always said the extra
-            # is then on half a day; it was on the whole of it.
-            halves = bool(salary_breakdown and salary_breakdown['policy'].get('closure_half') == 'half')
+        # Half a day of a monthly worker: marked so, or by the hours, the
+        # way a daily worker's is told. The form has always said the extra
+        # is then on half a day; it was on the whole of it.
+        halves = bool(then.pay_type == 'monthly'
+                      and salary_breakdown['policy'].get('closure_half') == 'half')
 
-            for record in attendance_records:
-                if record.date not in closure_day_info:
-                    continue
-                if record.status not in ('present', 'late'):
-                    continue
-                day_bonus = 0.0
-                half = halves and calculate_daily_wage_for_record(worker, record)[1] == 'half_day'
-                if method == 'daily_percent':
-                    if worker.pay_type == 'daily':
-                        day_pay, _ = calculate_daily_wage_for_record(worker, record)
-                    else:
-                        day_pay = _daily_base / 2 if half else _daily_base
-                    day_bonus = day_pay * pct
+        span_extra = 0.0
+        for record in records:
+            if record.date not in closure_day_info:
+                continue
+            if record.status not in ('present', 'late'):
+                continue
+            day_bonus = 0.0
+            half = halves and calculate_daily_wage_for_record(then, record)[1] == 'half_day'
+            if method == 'daily_percent':
+                if then.pay_type == 'daily':
+                    day_pay, _ = calculate_daily_wage_for_record(then, record)
                 else:
-                    if record.check_in_time and record.check_out_time and record.check_out_time > record.check_in_time:
-                        rec_mins = int((record.check_out_time - record.check_in_time).total_seconds() // 60)
-                    else:
-                        rec_mins = swh * 30 if half else swh * 60
-                    if method == 'hourly_percent':
-                        day_bonus = (rec_mins / 60.0) * _hourly_base * pct
-                    else:
-                        day_bonus = rec_mins * _minute_base * pct
-                if day_bonus > 0:
-                    closure_extra_pay += day_bonus
-                    closure_day_breakdown.append({
-                        'date': record.date,
-                        'reason': closure_day_info[record.date],
-                        'amount': round(day_bonus, 2),
-                        'half': half,
-                    })
+                    day_pay = _daily_base / 2 if half else _daily_base
+                day_bonus = day_pay * pct
+            else:
+                if record.check_in_time and record.check_out_time and record.check_out_time > record.check_in_time:
+                    rec_mins = int((record.check_out_time - record.check_in_time).total_seconds() // 60)
+                else:
+                    rec_mins = swh * 30 if half else swh * 60
+                if method == 'hourly_percent':
+                    day_bonus = (rec_mins / 60.0) * _hourly_base * pct
+                else:
+                    day_bonus = rec_mins * _minute_base * pct
+            if day_bonus > 0:
+                span_extra += day_bonus
+                closure_day_breakdown.append({
+                    'date': record.date,
+                    'reason': closure_day_info[record.date],
+                    'amount': round(day_bonus, 2),
+                    'half': half,
+                })
 
-            if closure_extra_pay > 0:
-                policy_notes.append(
-                    f'Closure day extra pay ({getattr(worker, "closure_extra_percentage", 0)}% via {method.replace("_", " ")}) applied.'
-                )
+        closure_extra_pay += span_extra
+        if span_extra > 0:
+            policy_notes.append(
+                f'Closure day extra pay ({getattr(then, "closure_extra_percentage", 0)}% via {method.replace("_", " ")}) applied.'
+            )
 
     closure_extra_pay = _whole(closure_extra_pay)
     base_pay += closure_extra_pay
@@ -3562,9 +3677,46 @@ WORKER_TRACKED_FIELDS = (
     ('hourly_rate', 'Hourly Rate'),
     ('project_rate', 'Project Rate'),
     ('allowed_leaves_per_month', 'Allowed Leaves / Month'),
+    ('start_time', 'Start Time'),
+    ('end_time', 'End Time'),
+    ('overtime_rate', 'Overtime Rate'),
+    ('late_deduction_per_day', 'Late Fine Rate'),
 )
 
-def log_worker_changes(worker, before_values):
+def last_paid_day(worker):
+    """The last day of the last month anything was paid for, or None."""
+    last = PayrollRecord.query.filter(
+        PayrollRecord.worker_id == worker.id,
+        db.or_(PayrollRecord.paid_amount > 0,
+               db.and_(PayrollRecord.paid_amount.is_(None), PayrollRecord.status == 'paid'))
+    ).order_by(PayrollRecord.year.desc(), PayrollRecord.month.desc()).first()
+    return last and date(last.year, last.month, _cal.monthrange(last.year, last.month)[1])
+
+
+def terms_begin(worker, choice, day=None):
+    """(first day of the new rate or shift, what is wrong with it).
+
+    A day of a month that is paid is not priced again: what was handed over is
+    what it was worth. From today on is always open, that month's too."""
+    today, paid = today_ist(), last_paid_day(worker)
+    earliest = worker.pay_start or today
+    if paid:
+        earliest = max(earliest, min(paid + timedelta(days=1), today))
+    added_today = worker.created_at and worker.created_at.date() == today
+    if choice == 'start' or (not choice and added_today and not terms.kept(worker)):
+        return earliest, None
+    start = {'month': today.replace(day=1), 'date': day}.get(choice, today)
+    if not start:
+        return None, 'Choose the day the change begins.'
+    if start > today + timedelta(days=366):
+        return None, 'That day is too far ahead.'
+    if start < earliest and paid and start <= paid:
+        return None, (f'{MONTH_NAMES[paid.month - 1]} {paid.year} is paid and does not change. '
+                      f'Choose {earliest.strftime("%d %b %Y")} or later.')
+    return max(start, earliest) if paid else start, None
+
+
+def log_worker_changes(worker, before_values, begins=None):
     """Write a permanent WorkerModification row for each tracked field change."""
     for field, label in WORKER_TRACKED_FIELDS:
         old = before_values.get(field)
@@ -3586,7 +3738,7 @@ def log_worker_changes(worker, before_values):
             old_value=str(old) if old is not None else None,
             new_value=str(new) if new is not None else None,
             description=f'{label} changed',
-            effective_date=today_ist(),
+            effective_date=begins or today_ist(),
             created_by=current_user.id,
         ))
 
@@ -3597,6 +3749,7 @@ def edit_worker(worker_id):
 
     if request.method == 'POST':
         before_values = {field: getattr(worker, field) for field, _ in WORKER_TRACKED_FIELDS}
+        paid_by = terms.of(worker)
         # Update worker details
         worker.full_name = clean_text(request.form.get('full_name'), 'full_name')
         worker.phone = (normalize_mobile_number(request.form.get('phone'))
@@ -3719,6 +3872,16 @@ def edit_worker(worker_id):
                 flash(rate_error, 'error')
                 return redirect(request.url)
 
+        begins = None
+        if terms.of(worker) != paid_by:
+            begins, wrong = terms_begin(worker, request.form.get('terms_from'),
+                                        parse_date_or(request.form.get('terms_day')))
+            if wrong:
+                db.session.rollback()
+                flash(wrong, 'error')
+                return redirect(url_for('edit_worker', worker_id=worker_id))
+            terms.change(worker, paid_by, begins, by=current_user.id)
+
         # Optional profile photo upload (replaces existing photo)
         profile_image = request.files.get('profile_image')
         if profile_image and profile_image.filename:
@@ -3730,7 +3893,7 @@ def edit_worker(worker_id):
         
         worker.updated_at = now_ist()
 
-        log_worker_changes(worker, before_values)
+        log_worker_changes(worker, before_values, begins)
 
         # Payment details: optional, format-checked. A bad format is
         # reported and that one field left unset rather than losing the
@@ -3739,6 +3902,10 @@ def edit_worker(worker_id):
             flash(payment_error, 'error')
         db.session.commit()
         flash(f'Worker {worker.full_name} updated successfully', 'success')
+        # Said to whoever was asked. A name put right is not a new rate.
+        if begins and request.form.get('terms_from') and begins > (worker.pay_start or begins):
+            flash(f'The new rate or shift counts from {begins.strftime("%d %b %Y")}. '
+                  f'The days before it stay as they were.', 'info')
         if (before_values['account_from'], before_values['opening_balance']) != (
                 worker.account_from, worker.opening_balance):
             say_account_balance(worker)
@@ -3752,8 +3919,12 @@ def edit_worker(worker_id):
 
         return redirect(url_for('worker_profile', worker_id=worker_id))
 
+    paid = last_paid_day(worker)
     return render_template('edit_worker.html', worker=worker, absence=_absence_answer(),
-                           more_open=worker_has_more(worker),
+                           more_open=worker_has_more(worker), today=today_ist(),
+                           ask_from=(worker.pay_start or today_ist()) < today_ist(),
+                           paid_until=paid and min(paid, today_ist() - timedelta(days=1)),
+                           coming=terms_coming(worker),
                            departments=department_choices(worker))
 
 @app.route('/attendance')
@@ -3859,12 +4030,13 @@ def attendance():
         if attendance:
             wage, pay_mode = calculate_daily_wage_for_record(worker, attendance)
             # calculate overtime pay if any
-            if worker.overtime_enabled and worker.overtime_rate and attendance.overtime_minutes:
-                if worker.overtime_type == 'minute':
+            then = terms.on(worker, selected_date)
+            if then.overtime_enabled and then.overtime_rate and attendance.overtime_minutes:
+                if then.overtime_type == 'minute':
                     units = float(attendance.overtime_minutes)
                 else:
                     units = attendance.overtime_minutes / 60.0
-                overtime_pay = units * float(worker.overtime_rate)
+                overtime_pay = units * float(then.overtime_rate)
 
         attendance_data.append({
             'worker': worker,
@@ -4058,7 +4230,8 @@ def take_back(worker, back):
     day he is back: the same two boxes as on the worker form.
     """
     left = worker.left_on
-    if worker.pay_type == 'monthly' and left and (back - left).days > 1:
+    if left and (back - left).days > 1 and 'monthly' in (
+            worker.pay_type, terms.on(worker, left).pay_type):
         owed = worker_ledger(worker)['outstanding']
         # Money given since he came back is counted in the new account.
         for txn in WorkerTransaction.query.filter(
@@ -4130,6 +4303,100 @@ def worker_last_day(worker_id):
         flash('Last day saved.', 'success')
     return here
 
+def keep_half_day_in_step(worker, old_rate):
+    """Half a day was half of the old rate, so it is half of the new one. One
+    that was agreed apart stays."""
+    if worker.pay_type == 'daily' and worker.half_day_rate is not None and worker.half_day_rate == (old_rate or 0) / 2:
+        worker.half_day_rate = worker.daily_rate / 2
+
+
+def _salary_of_month(worker, records, start, end):
+    """The month's salary with its reasons, days nobody marked left out of it
+    as this screen always has."""
+    spans = [(then, [r for r in records if first <= r.date <= last], first, last)
+             for then, first, last in terms.spans(worker, start, end)]
+    found = None
+    for salaried, mine, _, _ in _on_salary(spans, resolve_salary_policy(worker)['rounding']):
+        carried = calculate_leave_balance(salaried, start, end)['balance_before']
+        found = salary.compute(salaried, resolve_salary_policy(salaried, start), mine, start, end,
+                               carried_leave_balance=carried)
+    return found
+
+
+def past_terms(worker):
+    """[(from, to, terms)] of what is over or has not begun yet, latest first,
+    and the ones that hold now. Empty when nothing was ever changed."""
+    kept = terms.kept(worker)
+    if not kept:
+        return []
+    first = worker.pay_start or kept[0][0]
+    return [(a, b, then) for then, a, b in reversed(
+        terms.spans(worker, min(first, kept[0][0]), max(kept[-1][0] + timedelta(days=1), today_ist())))]
+
+
+#: Fields the list of changes has always held, by the name it gave them.
+LOGGED = {label: field for field, label in WORKER_TRACKED_FIELDS if field in terms.FIELDS}
+#: Written when the owner says a rate was right from the beginning.
+RATE_SEEN = 'Rate checked'
+
+
+def rates_changed_before():
+    """Workers whose rate was changed before a change had a day to begin on.
+
+    The new rate was paid for every day before it as well, paid months among
+    them. What the rate was is in the list of changes, so the owner is shown
+    both and says which is right. [(worker, rows to keep, [(day, old, new)])]"""
+    if not current_user.is_authenticated or not current_user.is_admin:
+        return []
+    logs = {}
+    for change in WorkerModification.query.filter(
+            WorkerModification.field_name.in_(list(LOGGED) + [RATE_SEEN])).order_by(
+            WorkerModification.effective_date, WorkerModification.id).all():
+        if change.field_name == RATE_SEEN:
+            logs[change.worker_id] = []
+        elif change.effective_date:
+            logs.setdefault(change.worker_id, []).append(change)
+    # From the first kept row on, a change has had its day: older ones only.
+    kept = {}
+    for row in WorkerTerms.query.order_by(WorkerTerms.until).all():
+        kept.setdefault(row.worker_id, []).append(row)
+    for key, rows in kept.items():
+        first = min(row.created_at or datetime.min for row in rows)
+        logs[key] = [change for change in logs.get(key, []) if (change.created_at or datetime.min) < first]
+    logs = {key: log for key, log in logs.items() if log}
+    found = []
+    for worker in Worker.query.filter(Worker.id.in_(list(logs) or [0])).order_by(Worker.full_name).all():
+        past, shown, usable = [], [], True
+        rows = kept.get(worker.id, [])
+        held = json.loads(rows[0].terms) if rows else terms.of(worker)
+        for change in logs[worker.id]:
+            field, old = LOGGED[change.field_name], change.old_value
+            if field in terms.TIMES:
+                continue
+            if field != 'pay_type' and old is not None:
+                old = parse_float(old, None)
+                if old is not None and field == 'allowed_leaves_per_month':
+                    old = int(old)
+            if worker.pay_start and change.effective_date <= worker.pay_start:
+                continue
+            past.append((change.effective_date, field, old))
+            if field in terms.RATES.values() and old and parse_float(change.new_value, 0.0):
+                shown.append((change.effective_date, old, parse_float(change.new_value, 0.0)))
+            elif field in terms.RATES.values() and not old and field == terms.RATES.get(worker.pay_type) and not any(
+                    f == 'pay_type' for _, f, _ in past):
+                usable = False            # a rate written for the first time
+        if shown and usable:
+            found.append((worker, [row for row in terms.from_log(past, held)
+                                   if not rows or row[0] < rows[0].until], shown))
+    return found
+
+
+def terms_coming(worker):
+    """The day a change already written begins, if it is still ahead."""
+    ahead = [until for until, _ in terms.kept(worker) if until >= today_ist()]
+    return ahead[-1] + timedelta(days=1) if ahead else None
+
+
 def worker_history(worker):
     """What is on record for him: days, months of wages, money entries.
 
@@ -4154,7 +4421,7 @@ def erase_worker(worker):
     worker is the whole company's.
     """
     for model in (PayrollRecord, ProjectAssignment, WorkerModification,
-                  LeaveAdjustment, SalaryPolicy):
+                  LeaveAdjustment, SalaryPolicy, WorkerTerms):
         model.query.filter_by(worker_id=worker.id).delete()
     User.query.filter_by(worker_id=worker.id, role='worker').delete()
     User.query.filter_by(worker_id=worker.id).update({'worker_id': None})
@@ -4260,7 +4527,7 @@ def worker_attendance(worker_id):
     }
 
     return render_template('worker_attendance.html',
-                         worker=worker,
+                         worker=terms.on(worker, end_date),
                          calendar_data=calendar_data,
                          attendance_summary=attendance_summary,
                          pay_summary=pay_summary,
@@ -4523,6 +4790,7 @@ REGISTER_AFTER = timedelta(hours=1)
 
 def _shift_hours(worker, on_date):
     """(start, end) of his own shift that day; None for what is not set."""
+    worker = terms.on(worker, on_date)
     if not worker.start_time:
         return None, None
     start = datetime.combine(on_date, worker.start_time)
@@ -4612,6 +4880,7 @@ def _not_going_home(worker, record):
 
 def _go_home(worker, record, at):
     """Close the shift, and say what it comes to."""
+    worker = terms.on(worker, record.date)
     record.check_out_time = at
     record.overtime_minutes = calculate_overtime_minutes_for_record(worker, record)
 
@@ -4656,6 +4925,7 @@ def _said_of_half_day(worker, record):
     """What the half day does to his pay, as flash() takes it. On a monthly
     salary it may do nothing, and a button that quietly does nothing is how
     somebody is paid for a day he was not there."""
+    worker = terms.on(worker, record.date)
     name = worker.full_name
     if worker.pay_type == 'daily':
         pay = calculate_daily_wage_for_record(worker, record)[0]
@@ -4975,8 +5245,9 @@ def _build_payroll_rows(month, year):
                                 PayrollRecord.year == year)),
                     # On a monthly salary and never marked: the month is his
                     # all the same, up to the day he left.
-                    db.and_(Worker.pay_type == 'monthly', Worker.left_on >= start_date,
-                            Worker.join_date <= end_date),
+                    db.and_(db.or_(Worker.pay_type == 'monthly',
+                                   Worker.id.in_(db.session.query(WorkerTerms.worker_id))),
+                            Worker.left_on >= start_date, Worker.join_date <= end_date),
                 ))
                 .all())
     workers = workers + departed
@@ -5152,15 +5423,16 @@ def _build_payroll_rows(month, year):
         # rather than for pay. The whole signal is the difference between
         # "switched on but unpriced" and "switched off".
         _ot_minutes = int((pay_summary or {}).get('overtime_minutes') or 0)
+        _held = terms.on(worker, end_date)
         overtime_unpriced = bool(
-            getattr(worker, 'overtime_enabled', False)
+            getattr(_held, 'overtime_enabled', False)
             and _ot_minutes > 0
-            and not worker.overtime_rate)
+            and not _held.overtime_rate)
         overtime_unpriced_hours = (round(_ot_minutes / 60.0, 1)
                                    if overtime_unpriced else 0)
 
         rows.append({
-            'worker': worker,
+            'worker': terms.on(worker, end_date),
             'frozen': frozen,
             'att_summary': att_summary,
             'pay_summary': pay_summary,
@@ -5719,7 +5991,7 @@ def _worker_slip_context(worker, month, year):
     payroll = PayrollRecord.query.filter_by(
         worker_id=worker.id, month=month, year=year).first()
     return dict(
-        worker=worker, month=month, year=year,
+        worker=terms.on(worker, end_date), month=month, year=year,
         month_name=MONTH_NAMES[month - 1],
         start_date=start_date, end_date=end_date, days_in_month=days_in_month,
         calendar_data={r.date.day: r for r in records},
@@ -7244,6 +7516,48 @@ def transactions_delete(txn_id):
 # Worker Modification, Promotion & Leave Adjustment (Admin)
 # ============================================================
 
+@app.route('/payroll/old-rates')
+@admin_required
+def old_rates():
+    """Rates that were changed before the days were kept apart: what each
+    account says now, and what it says with the old rate on the old days."""
+    rows = []
+    for worker, kept, shown in rates_changed_before():
+        now = worker_ledger(worker)['outstanding']
+        terms.suppose(worker, kept)      # ahead of what is kept already
+        rows.append({'worker': worker, 'shown': shown, 'now': now,
+                     'then': worker_ledger(worker)['outstanding']})
+        terms.forget()
+    return render_template('old_rates.html', rows=rows)
+
+
+def _rate_checked(worker, said):
+    """The owner has answered: he is not asked about these again."""
+    db.session.add(WorkerModification(
+        worker_id=worker.id, mod_type='other', field_name=RATE_SEEN, description=said,
+        effective_date=today_ist(), created_by=current_user.id))
+
+
+@app.route('/worker/<int:worker_id>/old-rate', methods=['POST'])
+@admin_required
+def old_rate_answer(worker_id):
+    worker = tenant_get_or_404(Worker, worker_id)
+    found = next((x for x in rates_changed_before() if x[0].id == worker.id), None)
+    if not found:
+        flash('This has been answered already.', 'info')
+    elif request.form.get('answer') == 'old':
+        terms.keep(worker, found[1], by=current_user.id)
+        _rate_checked(worker, 'The old days are paid at the old rate')
+        db.session.commit()
+        flash(f'{worker.full_name}: the old rate is on the old days again. Still owed: '
+              f'{money.money(worker_ledger(worker)["outstanding"])}.', 'success')
+    else:
+        _rate_checked(worker, 'The rate now is right for the days before it too')
+        db.session.commit()
+        flash(f'{worker.full_name}: nothing was changed.', 'success')
+    return redirect(url_for('old_rates') if rates_changed_before() else url_for('notifications'))
+
+
 @app.route('/worker/<int:worker_id>/modify', methods=['POST'])
 @admin_required
 def worker_modify(worker_id):
@@ -7258,10 +7572,7 @@ def worker_modify(worker_id):
 
     # One effective-date box serves this whole form, with no max on it, and
     # the dropdown beside it offers Salary change next to Bonus. A date
-    # ahead is fine for a designation or a leave credit, which are records.
-    # It is wrong in two ways for the rest, and the two ways are different,
-    # so they get their own sentences rather than one with the reason in a
-    # slot.
+    # ahead is fine for a designation, a leave credit or a rate.
     #
     # Money (bonus, incentive, refreshment, extra payment) is written as a
     # transaction dated then, and a statement runs only to the end of the
@@ -7273,20 +7584,9 @@ def worker_modify(worker_id):
     # this hole; the sentence is the one the other three already use, so
     # the Hindi already written covers it.
     #
-    # A rate change is the opposite problem: the effective date is written
-    # into the log and then ignored, and the new rate is set on the worker
-    # at once. Measured, a raise to Rs 26,000 marked effective 15 February:
-    # his salary became Rs 26,000 immediately, THIS month's payroll went
-    # from Rs 23,000 to Rs 26,000, and the account's earned total went from
-    # Rs 46,000 to Rs 52,000 -- three open months all re-rated, two of them
-    # already closed in the employer's mind. Promotion does the same
-    # setattr whenever a salary is typed into it.
-    #
-    # Honouring the date properly needs a rate history the pay code can ask
-    # "what was he on in October", which is a change to how every month is
-    # computed and is not mine to make. Refusing is the honest half: a
-    # control that silently pays three months at next year's rate is worse
-    # than one that says come back on the day.
+    # A rate change begins on the day written here (terms.py). Until December
+    # 2026 the day went into the log and was ignored, and the new rate was paid
+    # for every open month.
     _money_mods = ('bonus', 'incentive', 'refreshment', 'extra_payment')
     _changes_rate = (mod_type == 'salary_change'
                      or (mod_type == 'promotion'
@@ -7296,10 +7596,12 @@ def worker_modify(worker_id):
             flash('That date is in the future. Record the money on the day '
                   'it actually changed hands.', 'error')
             return redirect(url_for('worker_profile', worker_id=worker.id))
-        if _changes_rate:
-            flash('A new rate starts the moment it is saved, and it changes '
-                  'every month still open. Save it on the day the new rate '
-                  'actually starts, not before.', 'error')
+
+    paid_by = terms.of(worker)
+    if _changes_rate:
+        effective_date, wrong = terms_begin(worker, 'date', effective_date)
+        if wrong:
+            flash(wrong, 'error')
             return redirect(url_for('worker_profile', worker_id=worker.id))
 
     if mod_type == 'promotion':
@@ -7324,6 +7626,8 @@ def worker_modify(worker_id):
             field = field_map.get(worker.pay_type, 'monthly_salary')
             old_salary = getattr(worker, field)
             setattr(worker, field, new_salary)
+            keep_half_day_in_step(worker, old_salary)
+            terms.change(worker, paid_by, effective_date, by=current_user.id)
             changes.append(f'Salary: {old_salary or 0:g} → {new_salary:g}')
             db.session.add(WorkerModification(
                 worker_id=worker.id, mod_type='salary_change', field_name=field.replace('_', ' ').title(),
@@ -7351,6 +7655,8 @@ def worker_modify(worker_id):
         field = field_map.get(worker.pay_type, 'monthly_salary')
         old_salary = getattr(worker, field)
         setattr(worker, field, new_salary)
+        keep_half_day_in_step(worker, old_salary)
+        terms.change(worker, paid_by, effective_date, by=current_user.id)
         worker.updated_at = now_ist()
         db.session.add(WorkerModification(
             worker_id=worker.id, mod_type='salary_change', field_name=field.replace('_', ' ').title(),
@@ -7361,6 +7667,9 @@ def worker_modify(worker_id):
         ))
         db.session.commit()
         flash(f'Salary updated for {worker.full_name}. Payroll recalculates automatically.', 'success')
+        if effective_date > (worker.pay_start or effective_date):
+            flash(f'The new rate or shift counts from {effective_date.strftime("%d %b %Y")}. '
+                  f'The days before it stay as they were.', 'info')
 
     elif mod_type in ('bonus', 'incentive', 'refreshment', 'extra_payment'):
         amount = parse_float(request.form.get('amount'), 0.0)
@@ -8446,6 +8755,7 @@ def ask_above(worker):
     here: with no internet nobody would be there to answer."""
     if not may_see_pay(worker):
         return ASK_ABOVE
+    worker = terms.on(worker, today_ist())
     month = {'monthly': worker.monthly_salary, 'daily': (worker.daily_rate or 0) * 30,
              'hourly': (worker.hourly_rate or 0) * 30 * float(worker.standard_working_hours or 8),
              'project': worker.project_rate}.get(worker.pay_type)
@@ -8843,14 +9153,11 @@ def worker_report(worker_id):
         _recs = AttendanceRecord.query.filter(
             AttendanceRecord.worker_id == worker.id,
             AttendanceRecord.date >= _ps, AttendanceRecord.date <= _pe).all()
-        _bal = calculate_leave_balance(worker, _ps, _pe)
-        salary_breakdown = salary.compute(
-            worker, resolve_salary_policy(worker, _ps), _recs, _ps, _pe,
-            carried_leave_balance=_bal['balance_before'])
+        salary_breakdown = _salary_of_month(worker, _recs, _ps, _pe)
         salary_policy_rows = salary.describe(salary_breakdown['policy'])
 
     return render_template('worker_report.html',
-                           worker=worker,
+                           worker=terms.on(worker, today),
                            monthly_history=monthly_history,
                            salary_breakdown=salary_breakdown,
                            salary_policy_rows=salary_policy_rows,
@@ -8939,7 +9246,9 @@ def settings_salary_policy():
 def _absence_effect(answer):
     """[(worker, owed now, owed under this answer)] for whoever it changes."""
     today = today_ist()
-    people = (Worker.query.filter(Worker.pay_type == 'monthly', Worker.status.in_(('active', 'inactive')))
+    people = (Worker.query.filter(db.or_(Worker.pay_type == 'monthly',
+                                         Worker.id.in_(db.session.query(WorkerTerms.worker_id))),
+                                  Worker.status.in_(('active', 'inactive')))
               .order_by(Worker.full_name, Worker.id).limit(DUES_WORKER_CAP).all())
     _prefetch_dues_months(people, today)
     now = [worker_ledger(w)['outstanding'] for w in people]
@@ -9420,6 +9729,48 @@ def _lterm(value):
     return i18n.translate(text.replace('_', ' ').lower(), _current_lang())
 
 
+@app.template_filter('lmod')
+def _lmod(change):
+    """One line of the list of changes: what kind, which field, from, to, note.
+
+    Everything the application wrote is said in the reader's language; what the
+    owner typed, a designation or a reason, is as it was typed."""
+    lang = _current_lang()
+    field = change.field_name or ''
+
+    def said(value):
+        if value is None or value == '':
+            return None
+        if field in LOGGED and LOGGED[field] in terms.TIMES:
+            return value[:5]
+        if re.fullmatch(r'-?\d+(\.\d+)?', value) and (field in RUPEE_FIELDS):
+            return money.money(float(value))
+        if field == 'Department':
+            return _ldept(value)
+        if field in ('Pay Type', 'Worker Category'):
+            return _lterm(value)
+        return i18n.say_months(i18n.translate_note(value, lang), lang)
+
+    note = change.description or ''
+    if note.endswith((' changed', ' marked')) or note.startswith('Attendance '):
+        note = ''                                  # the line above says the same
+    return {'kind': i18n.translate(MOD_KINDS.get(change.mod_type, change.mod_type.replace('_', ' ').capitalize()), lang),
+            'field': i18n.translate(field, lang), 'old': said(change.old_value), 'new': said(change.new_value),
+            'note': i18n.translate(note, lang)}
+
+
+#: The kinds of change, in the words the form offers them in.
+MOD_KINDS = {
+    'promotion': 'Promotion', 'salary_change': 'New rate', 'category_change': 'Pay type changed',
+    'profile_edit': 'Details changed', 'attendance_edit': 'Attendance corrected',
+    'leave_grant': 'Leave corrected', 'assignment': 'Assignment', 'bonus': 'Bonus',
+    'incentive': 'Incentive', 'refreshment': 'Refreshment Allowance', 'extra_payment': 'Extra Payment',
+    'other': 'Other Note',
+}
+RUPEE_FIELDS = ('Daily Rate', 'Monthly Salary', 'Hourly Rate', 'Project Rate', 'Overtime Rate',
+                'Late Fine Rate', 'Old Balance')
+
+
 @app.template_filter('ldept')
 def _ldept(name):
     """A department on the screen. The six usual names are the application's
@@ -9896,6 +10247,7 @@ BACKUP_TABLES = [
     ('leave_adjustments', LeaveAdjustment),
     ('closure_days', ClosureDay),
     ('worker_changes', WorkerModification),
+    ('worker_terms', WorkerTerms),
     ('sites', Site),
     ('projects', Project),
     ('project_assignments', ProjectAssignment),

@@ -345,11 +345,12 @@
             <thead><tr><th>{{ _('Date') }}</th><th>{{ _('Type') }}</th><th>{{ _('Change') }}</th><th>{{ _('Details') }}</th></tr></thead>
             <tbody>
                 {% for m in worker.modifications %}
+                {% set said = m|lmod %}
                 <tr>
-                    <td>{{ (m.effective_date or m.created_at.date()).strftime('%d %b %y') }}</td>
-                    <td class="capitalize">{{ m.mod_type.replace('_', ' ') }}</td>
-                    <td>{% if m.field_name %}{{ m.field_name }}{% if m.old_value or m.new_value %}: {{ m.old_value or '—' }} → {{ m.new_value or '—' }}{% endif %}{% else %}—{% endif %}</td>
-                    <td>{{ m.description or '—' }}</td>
+                    <td>{{ (m.effective_date or m.created_at.date())|ldate('%d %b %y') }}</td>
+                    <td>{{ said.kind }}</td>
+                    <td>{% if said.field %}{{ said.field }}{% if said.old or said.new %}: {{ said.old or '—' }} → {{ said.new or '—' }}{% endif %}{% else %}—{% endif %}</td>
+                    <td>{{ said.note or '—' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

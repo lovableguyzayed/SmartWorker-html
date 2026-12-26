@@ -136,8 +136,10 @@ with sync_playwright() as p:
     check('losing the signal says what will be kept and what will not', True, True)
     pg.fill('[name=daily_rate]', '650')
     pg.evaluate("() => [...document.forms].find((f) => f.elements.daily_rate).requestSubmit()")
+    pg.click('#terms-modal button[type=submit]')         # from which day: today
     pg.wait_for_selector('text=यह सेव नहीं हुआ')
     check('a changed wage says it was not saved', True, True)
+    check('and the question is not in front of it', pg.is_visible('#terms-modal'), False)
     check('and stays typed in', pg.input_value('[name=daily_rate]'), '650')
     check('nothing is kept to go later', pg.evaluate(WAITING), 0)
     ctx.set_offline(False)

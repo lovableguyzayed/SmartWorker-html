@@ -68,7 +68,7 @@ def scrub():
             "select id from workers where full_name like :p"),
             {'p': MARK + '%'}).all()]
         for table in ('worker_transactions', 'attendance_records',
-                      'payroll_records', 'worker_modifications',
+                      'payroll_records', 'worker_modifications', 'worker_terms',
                       'leave_adjustments', 'project_assignments'):
             for wid in ids:
                 db.session.execute(

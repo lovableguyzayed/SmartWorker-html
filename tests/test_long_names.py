@@ -95,7 +95,7 @@ def scrub():
             "select id from workers where worker_id like 'ZZLN%'")).all()]
         for table in ('attendance_records', 'payroll_records',
                       'worker_transactions', 'project_assignments',
-                      'worker_modifications', 'leave_adjustments'):
+                      'worker_modifications', 'worker_terms', 'leave_adjustments'):
             for wid in ids:
                 db.session.execute(
                     text('delete from %s where worker_id = :i' % table),

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Rates changed earlier') }}{% endblock %}
+
+{# Rates that were changed before a change had a day to begin on. One question
+   for each worker, and both answers in rupees. Nothing moves until one is given. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('notifications') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <h1 class="text-xl font-semibold min-w-0">{{ _('Rates changed earlier') }}</h1>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    {% if rows %}
+    <p class="text-sm text-gray-700">{{ _('When a rate was changed, the app used to pay the new rate for the old days too. Say for each worker which rate the old days had. Nothing changes until you press.') }}</p>
+    {% for row in rows %}
+    <section data-old-rate="{{ row.worker.id }}" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800 name-wrap">{{ row.worker.full_name }}</h2>
+        {% for day, old, new in row.shown %}
+        <p class="text-sm text-gray-600 mt-1">{{ day|ldate('%d %b %Y') }}: {{ old|money }} &rarr; {{ new|money }}</p>
+        {% endfor %}
+        <form method="POST" action="{{ url_for('old_rate_answer', worker_id=row.worker.id) }}" class="mt-3 space-y-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" name="answer" value="old" class="tap-target w-full text-left border-2 border-accent rounded-xl p-3">
+                <span class="block text-sm font-semibold text-accent">{{ _('Old rate for the old days') }}</span>
+                <span class="block text-sm text-gray-700">{{ _('Still owed: %(sum)s') % {'sum': row.then|money} }}</span>
+            </button>
+            <button type="submit" name="answer" value="new" class="tap-target w-full text-left border border-lightGray rounded-xl p-3">
+                <span class="block text-sm font-semibold text-gray-800">{{ _('New rate for all days, as now') }}</span>
+                <span class="block text-sm text-gray-700">{{ _('Still owed: %(sum)s') % {'sum': row.now|money} }}</span>
+            </button>
+        </form>
+    </section>
+    {% endfor %}
+    {% else %}
+    <p class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 text-sm text-gray-700">{{ _('Nothing to answer here.') }}</p>
+    {% endif %}
+</main>
+{% endblock %}

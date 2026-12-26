@@ -7,6 +7,7 @@ included, and out of the questions themselves. In English nothing is changed.
 
 Runs on a database of its own, made here and thrown away.
 """
+import json
 import os
 import re
 import sys
@@ -26,6 +27,7 @@ import main  # noqa: E402,F401
 import bulk  # noqa: E402,F401
 import i18n  # noqa: E402
 import models as m  # noqa: E402
+import terms
 import routes as R  # noqa: E402
 from app import app, db  # noqa: E402
 from timeutil import now_ist, today_ist  # noqa: E402
@@ -71,6 +73,17 @@ with app.app_context():
                 overtime_minutes=30 if back == 4 else 0,
                 check_out_time=datetime.combine(day, time(13 if back == 2 else 17, 30)) if back % 4 in (0, 2) else None))
         db.session.add(m.WorkerTransaction(account_id=A, worker_id=w.id, txn_type='advance', amount=500, date=T))
+        # Every kind of line the list of changes can hold.
+        for kind, field, old, new, note in (
+                ('salary_change', 'Daily Rate', '450.0', '500.0', 'Daily Rate changed'), ('promotion', 'Designation', 'बेलदार', 'हेल्पर', 'Promotion'),
+                ('category_change', 'Pay Type', 'hourly', 'daily', 'Pay Type changed'), ('profile_edit', 'Start Time', '08:00:00', '09:00:00', 'Start Time changed'),
+                ('attendance_edit', 'check_in', '09:10', '09:00', 'Attendance check_in edited for 2026-12-01'), ('bonus', 'Payment', None, '₹500.00', 'Bonus'),
+                ('leave_grant', 'Leave Balance', None, '+2 day(s)', 'Manual leave balance adjustment'), ('other', 'Last Day', None, '05 Dec 2026', None)):
+            db.session.add(m.WorkerModification(account_id=A, worker_id=w.id, mod_type=kind, field_name=field, old_value=old, new_value=new,
+                                                description=note, effective_date=T - timedelta(days=20), created_at=datetime.combine(T, time(8))))
+        if n == 1:
+            db.session.add(m.WorkerTerms(account_id=A, worker_id=w.id, until=T - timedelta(days=4), created_at=datetime.combine(T, time(9)),
+                                         terms=json.dumps(dict(terms.of(w), pay_type='daily', daily_rate=450, start_time='08:00'))))
     db.session.add_all([
         m.ProjectAssignment(account_id=A, worker_id=W[0], site_id=here.id, project_id=late.id, start_date=T - timedelta(days=30), status='active'),
         m.ProjectAssignment(account_id=A, worker_id=W[0], site_id=shut.id, start_date=T - timedelta(days=60), end_date=T - timedelta(days=31),
@@ -115,7 +128,7 @@ SCREENS = {
     '9811101901': ['/dashboard', '/workers', '/attendance', '/attendance?date=' + Y, '/scan', '/payroll', '/dues', '/transactions', '/assignments',
                    '/assignments?search=zzz', '/closures', '/settings', '/settings/absence', '/profile', '/notifications', '/reminders', '/add_worker',
                    '/worker/%d' % W[0], '/worker/%d' % W[1], '/edit_worker/%d' % W[0], '/worker_attendance/%d' % W[1], '/worker/%d/account' % W[0],
-                   '/worker/%d/report' % W[0], '/payroll/slip/%d' % W[0], '/payroll/slip/%d' % W[1], '/payroll/preview', '/payroll/twice',
+                   '/worker/%d/report' % W[0], '/payroll/slip/%d' % W[0], '/payroll/slip/%d' % W[1], '/payroll/preview', '/payroll/twice', '/payroll/old-rates',
                    '/id_card/%d' % W[0], '/settings/restore', '/account/delete', '/no-such-page'],
     '9811101902': ['/dashboard', '/attendance', '/workers', '/scan', '/settings', '/profile'],
     '9811101903': ['/me', '/me/payslip', '/profile'],

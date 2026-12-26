@@ -82,6 +82,7 @@ def business(mobile, tag, uid=None):
         put(m.PayrollRecord, worker_id=w.id, month=1, year=2026, total_days=1, present_days=1,
             gross_pay=1, net_pay=1)
         put(m.LeaveAdjustment, worker_id=w.id, days=1)
+        put(m.WorkerTerms, worker_id=w.id, until=TODAY, terms='{}')
         put(m.WorkerModification, worker_id=w.id, mod_type='other')
         put(m.ClosureDay, date=TODAY, reason='x', type='holiday', site_id=site.id)
         put(m.SalaryPolicy, worker_id=w.id)

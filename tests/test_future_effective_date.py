@@ -33,9 +33,8 @@ Three open months re-rated, two of them already closed in the employer's
 mind, from a raise that had not started. Promotion runs the same setattr
 whenever a salary is typed into it.
 
-Honouring the date properly needs a rate history the pay code can ask what
-he was on in October. That is a change to how every month is computed, and
-it is not made here. Refusing is the honest half.
+It was refused until the pay code had a history to ask (terms.py). Now the new
+rate waits for its day; tests/test_dated_terms.py has the arithmetic.
 
 What must keep working, and has a twin check for each: money dated today
 and money dated in the past; a rate change dated today; and a promotion
@@ -88,7 +87,7 @@ def scrub():
             "select id from workers where full_name like :p"),
             {'p': MARK + '%'}).all()]
         for table in ('worker_transactions', 'attendance_records',
-                      'payroll_records', 'worker_modifications',
+                      'payroll_records', 'worker_modifications', 'worker_terms',
                       'leave_adjustments', 'project_assignments'):
             for wid in ids:
                 db.session.execute(
@@ -181,7 +180,7 @@ try:
         earned, gross, _sal = figures(wid)
         check('and counted', (earned, gross), (52000.0, 29000.0))
 
-        print('\n--- a rate dated ahead is refused ---')
+        print('\n--- a rate dated ahead waits for its day ---')
         wid = make('03')
         base = figures(wid)
         r = c.post('/worker/%d/modify' % wid,
@@ -189,17 +188,16 @@ try:
                          'effective_date': AHEAD.isoformat(),
                          'description': 'increment'},
                    follow_redirects=True)
-        said = r.get_data(as_text=True)
-        check('his rate is untouched', figures(wid), base)
+        check('his money until then does not move', figures(wid)[:2], base[:2])
+        check('and he is told from which day', AHEAD.strftime('%d %b %Y') in r.get_data(as_text=True)
+              or 'नया रेट या शिफ़्ट' in r.get_data(as_text=True), True)
         with app.app_context():
-            check('and nothing was logged',
-                  m.WorkerModification.query.filter_by(worker_id=wid).count(),
-                  0)
-        check('and it says why a rate cannot be dated ahead',
-              'A new rate starts the moment it is saved' in said
-              or 'नई दर सेव करते ही' in said, True)
+            w = db.session.get(m.Worker, wid)
+            check('the day before: the old rate',
+                  routes.terms.on(w, AHEAD - datetime.timedelta(days=1)).monthly_salary, 23000.0)
+            check('from that day: the new one', routes.terms.on(w, AHEAD).monthly_salary, 26000.0)
 
-        print('\n--- promotion carrying a salary is the same setattr ---')
+        print('\n--- and so does a promotion carrying a salary ---')
         wid = make('04')
         base = figures(wid)
         c.post('/worker/%d/modify' % wid,
@@ -207,10 +205,7 @@ try:
                      'new_salary': '26000',
                      'effective_date': AHEAD.isoformat()},
                follow_redirects=True)
-        check('so it is refused as well', figures(wid), base)
-        with app.app_context():
-            check('and his designation is unchanged too',
-                  db.session.get(m.Worker, wid).position, 'Operator')
+        check('his money until then does not move', figures(wid)[:2], base[:2])
 
         print('\n--- a promotion dated ahead with NO salary is a record ---')
         wid = make('05')
@@ -236,9 +231,8 @@ try:
     print('\n--- the two sentences in Hindi ---')
     reused = ('That date is in the future. Record the money on the day it '
               'actually changed hands.')
-    fresh = ('A new rate starts the moment it is saved, and it changes every '
-             'month still open. Save it on the day the new rate actually '
-             'starts, not before.')
+    fresh = ('The new rate or shift counts from 15 Feb 2027. '
+             'The days before it stay as they were.')
     check('the money sentence is the one already written',
           i18n.translate_flash(reused, 'hi') != reused, True)
     check('the rate sentence is translated too',
