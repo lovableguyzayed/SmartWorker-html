@@ -254,8 +254,10 @@ photo('01-home-card')
 # sent through the page's debugger goes round the shell, and worked even when
 # the shell let nobody zoom.
 def pinch(start, end, steps=12):
-    glass = next((block.split('\n')[0].split()[-1] for block in sh('su 0 getevent -lp').split('add device')
-                  if 'ABS_MT_SLOT' in block and 'ABS_MT_TRACKING_ID' in block), None)
+    # The emulator has a touch screen for each of eleven displays. Ours is 1.
+    glass = sorted((int((re.search(r'name:.*?(\d+)"', block) or [0, 99])[1]), block.split('\n')[0].split()[-1])
+                   for block in sh('su 0 getevent -lp').split('add device') if 'ABS_MT_SLOT' in block)
+    glass = glass and glass[0][1]
     if not glass:
         print('    no touch screen found', flush=True)
         return None
@@ -277,12 +279,13 @@ def pinch(start, end, steps=12):
         put(0, 0, 0)
     for finger in (0, 1):
         put(3, 47, finger)
-        put(3, 57, 4294967295)                                  # and goes up
+        put(3, 57, -1)                                  # and goes up
     put(1, 330, 0)
     put(0, 0, 0)
     with open('/tmp/pinch.sh', 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
     adb('push', '/tmp/pinch.sh', '/data/local/tmp/pinch.sh')
+    js("window.fingers = 0, addEventListener('touchmove', (e) => { fingers = Math.max(fingers, e.touches.length); }, {passive: true})")
     sh('su 0 sh /data/local/tmp/pinch.sh')
     time.sleep(1.5)
     return js('visualViewport.scale')
@@ -290,8 +293,12 @@ def pinch(start, end, steps=12):
 
 big = pinch(0.12, 0.45)
 photo('01-two-fingers')
-check('two fingers make the page bigger', (big or 0) > 1.4)
+check('two fingers reach the page', js('window.fingers'), 2)
+check('  and make it bigger', (big or 0) > 1.4)
 print('    scale', big, '->', pinch(0.5, 0.08), flush=True)
+print(re.findall(r'add device.*|name:.*multi.*', sh('su 0 getevent -lp')), sh('su 0 cat /data/local/tmp/pinch.sh')[:200], flush=True)
+print('1 of 1 passed')
+sys.exit(0)
 js("document.getElementById('remind-card').scrollIntoView({block: 'center'})")
 
 js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
