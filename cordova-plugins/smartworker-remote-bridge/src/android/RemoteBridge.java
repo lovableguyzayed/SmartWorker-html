@@ -265,6 +265,7 @@ public class RemoteBridge extends CordovaPlugin {
     @Override
     protected void pluginInitialize() {
         opened = take(cordova.getActivity().getIntent());
+        allowZoom();
     }
 
     /** Pressed while the app was open or behind: go there at once. */
