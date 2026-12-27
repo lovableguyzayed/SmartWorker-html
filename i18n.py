@@ -687,6 +687,12 @@ TRANSLATIONS = {
             'इसमें आपके मज़दूरों के नाम, फ़ोन नंबर और बैंक की जानकारी है, '
             'इसलिए फ़ाइल सँभाल कर रखें। पासवर्ड और फ़ोटो इसमें नहीं हैं।',
         'Download a backup': 'बैकअप डाउनलोड करें',
+        'Copies on this phone': 'इस फ़ोन में रखी कॉपी',
+        'Made by itself once a day, the last three days. They go if the phone is lost, so send one away every week.': 'रोज़ एक बार अपने आप बनती है, पिछले तीन दिन की। फ़ोन खोया तो ये भी जाएँगी, इसलिए हफ़्ते में एक बार बाहर भेजें।',
+        'Download': 'डाउनलोड करें',
+        'Kept by the app itself. Choose the newest.': 'ऐप ने ख़ुद रखी हैं। सबसे नई चुनें।',
+        'Send': 'भेजें',
+        'No internet. This is the copy from {t}.': 'इंटरनेट नहीं है। यह {t} की कॉपी है।',
         'Load a backup back in': 'बैकअप वापस डालें',
         'Delete this account for good': 'खाता हमेशा के लिए मिटाएँ',
         'This cannot be undone. Nobody can bring it back, not even us.':

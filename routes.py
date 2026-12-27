@@ -3,6 +3,7 @@ import qrcode
 import io
 import base64
 import csv
+import hashlib
 import hmac
 import json
 import logging
@@ -1257,7 +1258,17 @@ def inject_globals():
         company = CompanySetting.query.first()
         if current_user.is_admin:
             unread = Notification.query.filter_by(is_read=False).count()
-    return dict(company=company, unread_notifications=unread, ask_above_for=ask_above)
+    return dict(company=company, unread_notifications=unread, ask_above_for=ask_above, backup_mark=backup_mark)
+
+
+def backup_mark():
+    """Whose the copies on this phone are (static/js/backupcopy.js), or nothing
+    for anybody but the owner. Made of the mobile number and not of the row's
+    own: in a new account, after the database is lost, it has to be the same."""
+    if not current_user.is_authenticated or not current_user.is_admin:
+        return ''
+    number = normalize_mobile_number(current_user.phone or '') or current_user.username
+    return hashlib.sha256(('smartworker-backup|' + str(number)).encode()).hexdigest()[:32]
 
 def roster_query(status='active'):
     """Workers with their assignments (and each assignment's site/project/task)
@@ -10642,6 +10653,9 @@ def settings_backup():
     employer's workers.
     """
     account = current_user.account_id
+    # Fetched by the phone for itself, once a day (static/js/backupcopy.js).
+    if request.args.get('copy') and not Worker.query.first():
+        return '', 204
 
     def scoped(model):
         mine = Account.id if model is Account else model.account_id
@@ -10659,6 +10673,10 @@ def settings_backup():
     response.headers['Content-Type'] = 'application/zip'
     response.headers['Content-Disposition'] = (
         'attachment; filename="%s"' % filename)
+    # So that the phone can tell a whole file from one the signal cut short.
+    response.headers['X-File-Size'] = str(len(data))
+    response.headers['X-Taken'] = taken.strftime('%Y-%m-%dT%H:%M:%S')
+    response.headers['Cache-Control'] = 'no-store'
     logging.info('Backup taken for account %s: %d workers, %d attendance '
                  'rows, %d bytes', account, counts.get('workers', 0),
                  counts.get('attendance', 0), len(data))
@@ -10677,7 +10695,14 @@ def settings_backup_saved():
     account = db.session.get(Account, current_user.account_id or 0)
     if account is None:
         return jsonify({'success': False}), 404
-    account.last_backup_at = now_ist()
+    # A copy from the phone is of the day it was made, not of today.
+    now, taken = now_ist(), None
+    try:
+        taken = datetime.fromisoformat(request.form.get('taken') or '')
+    except ValueError:
+        pass
+    taken = min(taken, now) if taken and not taken.tzinfo else now
+    account.last_backup_at = max(taken, account.last_backup_at or taken)
     db.session.commit()
     return jsonify({'success': True, 'when': _ldate(account.last_backup_at, '%d %b %Y')})
 

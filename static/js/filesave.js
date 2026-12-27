@@ -186,7 +186,7 @@
          * with err.name === 'NotAllowedError' when the browser wants a fresh
          * tap first (the PDF took too long to build); call again with the
          * same blob and it goes straight through. */
-        share: function (blob, filename, mime, text) {
+        share: function (blob, filename, mime, text, keepToo) {
             mime = mime || blob.type || 'application/octet-stream';
             var file = null;
             try { file = new File([blob], filename, { type: mime }); } catch (e) { /* old WebView */ }
@@ -200,7 +200,15 @@
             }
             if (inCordova() && window.resolveLocalFileSystemURL && window.cordova.exec) {
                 return cordovaSave(blob, filename, mime, false).then(function (saved) {
-                    return nativeShare(saved.path, mime, text);
+                    // The app is not told whether anything was sent. A file
+                    // that matters is put in Downloads first (keepToo).
+                    var first = keepToo ? toDownloads(saved.path, mime, filename) : Promise.resolve(false);
+                    return first.then(function (found) {
+                        return nativeShare(saved.path, mime, text).then(function (result) {
+                            result.inDownloads = found;
+                            return result;
+                        });
+                    });
                 });
             }
             return browserDownload(blob, filename).then(function () {
@@ -240,10 +248,11 @@
      * date it shows is the date of a file somebody has. Not said when the file
      * went where nobody can find it. If this does not arrive, the older date
      * stays, and that is the safe way to be wrong. */
-    function tellSaved(address, result) {
-        if (!address || (result.via === 'cordova' && !result.inDownloads)) return;
+    function tellSaved(address, result, taken) {
+        if (!address || (inCordova() && !result.inDownloads)) return;
         var token = document.querySelector('meta[name="csrf-token"]');
         fetch(address, { method: 'POST', credentials: 'same-origin',
+                         body: new URLSearchParams(taken ? { taken: taken } : {}),
                          headers: { 'X-CSRFToken': token ? token.getAttribute('content') : '' } })
             .then(function (res) {
                 if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -259,6 +268,8 @@
             })
             .catch(function (err) { console.error('Backup date not written', err); });
     }
+
+    SmartWorkerSave.told = tellSaved;
 
     /* Any element can become an export button:
      *     <button data-export-url="/payroll/export.csv" data-export-name="pay.csv">
@@ -277,6 +288,14 @@
                 done();
                 tellSaved(el.getAttribute('data-export-saved'), r);
             })
-            .catch(function (err) { SmartWorkerSave.fail(err); done(); });
+            .catch(function (err) {
+                done();
+                // No signal: the copy this phone keeps (backupcopy.js).
+                if (el.getAttribute('data-export-url').indexOf('/settings/backup') === 0 && window.lastPhoneCopy) {
+                    return window.lastPhoneCopy().then(function (copy) { if (!copy) SmartWorkerSave.fail(err); });
+                }
+                SmartWorkerSave.fail(err);
+            })
+            .catch(function (err) { SmartWorkerSave.fail(err); });
     });
 })();

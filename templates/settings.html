@@ -139,6 +139,19 @@
                class="block w-full text-center border border-accent text-accent py-3 rounded-2xl font-semibold">
                 <i class="fa-solid fa-download mr-2"></i>{{ _('Download a backup') }}
             </button>
+            <div data-phone-copies hidden class="mt-4 border-t border-gray-100 pt-3">
+                <h3 class="text-sm font-semibold text-gray-800">{{ _('Copies on this phone') }}</h3>
+                <p class="text-sm text-gray-600 mt-1">{{ _('Made by itself once a day, the last three days. They go if the phone is lost, so send one away every week.') }}</p>
+                <template>
+                    <div class="mt-3">
+                        <p data-copy-when class="text-sm font-medium text-gray-800"></p>
+                        <div class="grid grid-cols-2 gap-2 mt-1">
+                            <button type="button" data-copy-do="save" class="tap-target p-3 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Download') }}</button>
+                            <button type="button" data-copy-do="send" class="tap-target p-3 border border-accent text-accent rounded-xl text-sm font-medium">{{ _('Send') }}</button>
+                        </div>
+                    </div>
+                </template>
+            </div>
             <a href="{{ url_for('settings_restore') }}" class="tap-target flex items-center justify-center mt-2 text-sm font-medium text-accent">{{ _('Load a backup back in') }}</a>
         </div>
 

@@ -56,6 +56,13 @@
     </section>
 
     {% else %}
+    <section data-phone-copies hidden class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Copies on this phone') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Kept by the app itself. Choose the newest.') }}</p>
+        <template>
+            <div class="mt-2"><button type="button" data-copy-do="load" class="tap-target w-full p-3 border-2 border-accent text-accent rounded-xl text-sm font-medium"><span data-copy-when></span></button></div>
+        </template>
+    </section>
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <form method="POST" action="{{ url_for('settings_restore') }}" enctype="multipart/form-data" data-native class="space-y-3">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
