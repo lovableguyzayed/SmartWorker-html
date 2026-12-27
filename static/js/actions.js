@@ -55,6 +55,14 @@
             if (target) target.remove();
         },
 
+        /* Further down on the same screen. Not a link to "#there": a press on
+         * one is a step in the browser's history, which app.js answers by
+         * opening the screen again, at the top. */
+        'scroll-to': function (el) {
+            var target = document.getElementById(el.getAttribute('data-act-target'));
+            if (target) target.scrollIntoView({ block: 'start' });
+        },
+
         /* Dismiss something by id, for a panel that is not an ancestor. */
         'remove-target': function (el) {
             var target = document.getElementById(el.getAttribute('data-act-target'));

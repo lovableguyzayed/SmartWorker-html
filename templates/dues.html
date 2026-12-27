@@ -79,10 +79,11 @@
 
     {% if summary.took_more %}
     {# Their names were nowhere, and least of all when they had left. #}
-    <a href="#took-more" class="tap-target flex items-center justify-between gap-3 bg-red-50 border border-red-200 rounded-2xl p-3">
+    <button type="button" data-act="scroll-to" data-act-target="took-more" style="min-height:44px"
+            class="w-full text-left flex items-center justify-between gap-3 bg-red-50 border border-red-200 rounded-2xl p-3">
         <span class="text-sm text-red-900">{{ _('%(n)s took more than they earned') % {'n': summary.took_more|length} }}</span>
         <span class="text-sm font-bold text-red-800 shrink-0">{{ summary.total_took_more|money0 }}<i class="fa-solid fa-chevron-down ml-2 text-xs"></i></span>
-    </a>
+    </button>
     {% endif %}
 
     {% if not summary.owed %}
@@ -170,8 +171,8 @@
         <h2 class="font-semibold text-gray-800">{{ _('Took more than they earned') }}</h2>
         <p class="text-xs text-gray-500 mt-1">{{ _('To be worked off, or to come back.') }}</p>
         {% for row in summary.took_more %}
-        <a href="{{ url_for('worker_account', worker_id=row.worker.id) }}"
-           class="tap-target flex items-center justify-between gap-3 py-3{{ '' if loop.last else ' border-b border-gray-100' }}">
+        <a href="{{ url_for('worker_account', worker_id=row.worker.id) }}" style="min-height:44px"
+           class="flex items-center justify-between gap-3 py-3{{ '' if loop.last else ' border-b border-gray-100' }}">
             <span class="min-w-0">
                 <span class="block font-medium text-gray-800 name-wrap">{{ row.full_name }}</span>
                 <span class="block text-xs {{ 'text-red-700' if row.has_left else 'text-gray-500' }}">{{ row.worker_id }}{% if row.has_left %} · {{ _('Has left') }}{% endif %}{% if row.phone %} · {{ row.phone }}{% endif %}</span>

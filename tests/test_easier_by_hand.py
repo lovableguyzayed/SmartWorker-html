@@ -262,6 +262,14 @@ with sync_playwright() as p:
     man.wait_for_timeout(800)
     check('and his payslip opens', (man.evaluate('location.pathname'), 'Zz Mazdoor 00' in man.inner_text('body')), ('/me/payslip', True))
 
+    print('\n== who has taken more than he earned ==')
+    tab.goto(BASE + '/dues')
+    tab.locator('[data-act-target=took-more]').tap()
+    tab.wait_for_timeout(700)
+    check('the strip at the top leads down to their names', tab.evaluate(
+        "(() => { const r = document.getElementById('took-more').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; })()"))
+    check('  and the name is there', 'Zz Zyada' in tab.inner_text('#took-more'))
+
     print('\n== money of somebody who has left ==')
     tab.goto(BASE + '/transactions')
     tab.locator('[data-ms-label="Zz Gaya"] [aria-label=Edit]').first.tap()
