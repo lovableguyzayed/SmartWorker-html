@@ -84,7 +84,7 @@
     </section>
     {% endif %}
 
-    {% with find_in = 'dues-list', find_count = summary.owed|length, find_states = none %}
+    {% with find_in = 'dues-list', find_count = summary.owed|length, find_states = none, find_all = none %}
         {% include '_find.html' %}
     {% endwith %}
     <div id="dues-list" class="space-y-4">

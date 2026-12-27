@@ -2,7 +2,8 @@
    Include with: find_in (id of the list), find_count (how many are in it), and
    find_states [(state, name)] for buttons beside it, or none. The list's rows
    carry data-find-text, and data-find-state where there are states.
-   static/js/actions.js does the rest. Not shown for a list of a few. #}
+   find_all is the address that searches everybody, for a list that goes on over
+   the page, or none. static/js/actions.js does the rest. Not shown for a list of a few. #}
 {% if find_count > 8 %}
 <div data-find-in="{{ find_in }}" class="space-y-2">
     <div class="relative">
@@ -17,6 +18,11 @@
                 class="find-pick tap-target flex-1 px-3 py-2 rounded-xl border border-lightGray text-sm font-medium">{{ _(name) }}</button>
         {% endfor %}
     </div>
+    {% endif %}
+    {% if find_all %}
+    {# More of them than are on this screen: the server looks through all. #}
+    <a data-find-all="{{ find_all }}" href="{{ find_all }}" hidden
+       class="tap-target flex items-center justify-center p-3 border-2 border-accent text-accent rounded-xl text-sm font-medium">{{ _('Search all workers') }}</a>
     {% endif %}
     <p data-find-none hidden class="text-sm text-gray-600 px-1">{{ _('Nobody here by that name.') }}</p>
 </div>

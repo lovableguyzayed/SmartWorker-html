@@ -219,7 +219,11 @@
         <h2 class="text-lg font-semibold text-gray-800 px-1">
             {{ _('Workers') }} ({{ totals.worker_count }})
         </h2>
-        {% with find_in = 'payroll-list', find_count = rows|length,
+        {% if asked %}
+        <a href="{{ url_for('payroll', month=month, year=year) }}" class="tap-target flex items-center justify-between gap-3 p-3 bg-blue-50 border border-blue-200 rounded-xl text-sm text-gray-800">
+            <span class="name-wrap">{{ _('Search') }}: {{ asked }} · {{ total_rows }}</span><span class="text-accent font-medium shrink-0">{{ _('Show all') }}</span></a>
+        {% endif %}
+        {% with find_in = 'payroll-list', find_count = rows|length, find_all = url_for('payroll', month=month, year=year, q='') if has_prev or has_next else none,
                 find_states = [('', 'All'), ('open', 'Pending'), ('paid', 'Paid')] %}
             {% include '_find.html' %}
         {% endwith %}
@@ -398,7 +402,7 @@
     {% if has_prev or has_next %}
     <nav class="flex items-center justify-between gap-3 mt-4" aria-label="{{ _('Worker list pages') }}">
         {% if has_prev %}
-        <a href="{{ url_for('payroll', page=page-1, month=month, year=year) }}"
+        <a href="{{ url_for('payroll', page=page-1, month=month, year=year, q=asked or none) }}"
            class="tap-target flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             <i class="fa-solid fa-chevron-left mr-2"></i>{{ _('Previous') }}
         </a>
@@ -409,7 +413,7 @@
         <span class="text-xs text-gray-500 shrink-0">{{ shown_from }}&ndash;{{ shown_to }} / {{ total_rows }}</span>
 
         {% if has_next %}
-        <a href="{{ url_for('payroll', page=page+1, month=month, year=year) }}"
+        <a href="{{ url_for('payroll', page=page+1, month=month, year=year, q=asked or none) }}"
            class="tap-target flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             {{ _('Next') }}<i class="fa-solid fa-chevron-right ml-2"></i>
         </a>

@@ -26,7 +26,7 @@ from werkzeug.utils import secure_filename
 from PIL import Image as PILImage, ImageOps as PILImageOps
 from flask_wtf.csrf import CSRFError, generate_csrf
 
-from app import app, db, csrf
+from app import app, db, csrf, GIT_COMMIT
 from timeutil import IST, now_ist, today_ist, ISTDate
 import sms
 import storage
@@ -5705,7 +5705,7 @@ def _build_payroll_rows(month, year):
 WORKERS_PER_PAGE = 50
 #: Payroll pages at the same size; the totals above the list stay
 #: whole-roster regardless of which page is open.
-PAYROLL_PER_PAGE = 50
+PAYROLL_PER_PAGE = 100
 
 #: Attendance rows per page. The counters and bulk actions still cover the
 #: whole roster; only the list is paged.
@@ -5766,6 +5766,12 @@ def payroll():
         page = max(1, int(request.args.get('page', 1)))
     except (TypeError, ValueError):
         page = 1
+    # The search box looks through the rows on the screen; past one screenful
+    # it asks here, of everybody.
+    asked = clean_text(request.args.get('q'), 'full_name')
+    if asked:
+        rows = [r for r in rows if all(word in ('%s %s' % (r['worker'].full_name, r['worker'].worker_id)).lower()
+                                       for word in asked.lower().split())]
     total_rows = len(rows)
     last_page = max(1, (total_rows + PAYROLL_PER_PAGE - 1) // PAYROLL_PER_PAGE)
     page = min(page, last_page)
@@ -5781,6 +5787,7 @@ def payroll():
     return render_template(
         'payroll.html', absence_not_asked=absence_not_asked(),
         rows=page_rows,
+        asked=asked,
         totals=totals,
         month=month,
         year=year,
@@ -8096,6 +8103,74 @@ def attendance_adjust(record_id):
 # Service worker (served from root so its scope covers the whole app)
 # ============================================================
 
+#: More workers than this are not all put on a phone ahead of time.
+PHONE_WORKERS = 400
+
+
+@app.route('/api/phone/pages')
+@login_required
+def phone_pages():
+    """The screens the owner's phone keeps, each with a stamp of what is in it
+    (static/js/wholeapp.js). A stamp that is the same is a screen that need not
+    be fetched. A change it cannot see, to a day long ago, comes when the
+    screen is opened, as it always has."""
+    if not current_user.is_admin:
+        return '', 204
+    today = today_ist()
+
+    def stamp(*parts):
+        return hashlib.md5(repr(parts).encode(), usedforsecurity=False).hexdigest()[:12]
+
+    def rows(model, *more):
+        return [tuple(row) for row in db.session.execute(
+            db.select(*[c for c in model.__table__.columns if c.name not in ('logo', 'qr_code', 'shift_applied')])
+            .where(model.__table__.c.account_id == current_user.account_id, *more).order_by(model.__table__.c.id)).all()]
+
+    # What every worker's figures hang on.
+    shared = stamp(GIT_COMMIT, _current_lang(), today.replace(day=1), current_user.full_name,
+                   *[rows(t) for t in (CompanySetting, ClosureDay, SalaryPolicy, StatutoryDeduction, MinimumWage,
+                                       Department, Site, Project, WorkTask)])
+    his = {}
+    for model in (WorkerTransaction, PayrollRecord, WorkerTerms, WorkerModification, LeaveAdjustment, ProjectAssignment):
+        at = [c.name for c in model.__table__.columns if c.name not in ('logo', 'qr_code', 'shift_applied')].index('worker_id')
+        for row in rows(model):
+            his.setdefault(row[at], []).append(row)
+    # Every day of the last three months, and the rest by its sums.
+    since, day = today - timedelta(days=92), AttendanceRecord.__table__.c
+    at = [c.name for c in AttendanceRecord.__table__.columns].index('worker_id')
+    for row in rows(AttendanceRecord, day.date >= since):
+        his.setdefault(row[at], []).append(row)
+    for row in db.session.execute(
+            db.select(day.worker_id, day.status, func.count(), func.max(day.id), func.sum(day.overtime_minutes))
+            .where(day.account_id == current_user.account_id, day.date < since)
+            .group_by(day.worker_id, day.status).order_by(day.worker_id, day.status)).all():
+        his.setdefault(row[0], []).append(tuple(row))
+
+    workers = Worker.query.order_by(Worker.status, Worker.full_name).all()
+    own = {w.id: stamp(shared, [getattr(w, c.name) for c in Worker.__table__.columns if c.name != 'qr_code'],
+                       his.get(w.id)) for w in workers}
+    whole = stamp(shared, today, sorted(own.items()),
+                  Notification.query.count(), Notification.query.filter_by(is_read=False).count())
+    if request.args.get('have') == whole:
+        return '', 204
+
+    here = [w for w in workers if w.status == 'active']
+    main = [url_for(name) for name in (
+        'dashboard', 'attendance', 'workers', 'scan', 'payroll', 'dues', 'transactions', 'assignments', 'settings',
+        'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'reminders_page')]
+    main += [url_for('payroll', page=n, month=today.month, year=today.year)
+             for n in range(2, (len(here) - 1) // PAYROLL_PER_PAGE + 2)]
+    main += [url_for('workers', page=n, search='', department='') for n in range(2, (len(here) - 1) // WORKERS_PER_PAGE + 2)]
+    pages = [(address, whole) for address in main]
+    for worker in workers[:PHONE_WORKERS]:
+        pages += [(address, own[worker.id]) for address in (
+            url_for('worker_profile', worker_id=worker.id), url_for('worker_account', worker_id=worker.id),
+            url_for('worker_attendance', worker_id=worker.id),
+            url_for('payroll_slip', worker_id=worker.id, month=today.month, year=today.year))]
+    return jsonify({'stamp': whole, 'pages': pages,
+                    'photos': [w.profile_image for w in workers if (w.profile_image or '').startswith(('http', '/'))]})
+
+
 @app.route('/sw.js')
 def service_worker():
     """Serve the service worker from the site root.
@@ -8109,6 +8184,13 @@ def service_worker():
     response = make_response(app.send_static_file('sw.js'))
     response.headers['Content-Type'] = 'application/javascript'
     response.headers['Service-Worker-Allowed'] = '/'
+    # The worker fetches the photos of the workers, and is held to the policy
+    # this file came with. The one of the screens allows it nothing but this
+    # app, so every photo in the bucket was refused and showed as a blank. The
+    # one bucket, and here only: no page may send anything there.
+    bucket = urlparse(storage.SUPABASE_URL or '')
+    photos = ' %s://%s' % (bucket.scheme, bucket.netloc) if bucket.netloc else ''
+    response.headers['Content-Security-Policy'] = "default-src 'self'; connect-src 'self'" + photos
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
 
@@ -10654,7 +10736,7 @@ def settings_backup():
     """
     account = current_user.account_id
     # Fetched by the phone for itself, once a day (static/js/backupcopy.js).
-    if request.args.get('copy') and not Worker.query.first():
+    if request.args.get('copy') and (request.args.get('still') or not Worker.query.first()):
         return '', 204
 
     def scoped(model):

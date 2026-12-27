@@ -136,6 +136,23 @@ with sync_playwright() as p:
     page.evaluate('MultiSelect.exit()')
     page.wait_for_timeout(300)
 
+    print('More of them than one screen holds')
+    R.PAYROLL_PER_PAGE = 10
+    page.goto(URL + '/payroll?month=%d&year=%d' % (FIRST.month, FIRST.year))
+    names = page.evaluate(SHOWN, 'payroll-list')
+    far = next(n for n in NAMES if n not in names)
+    page.fill('[data-find]', far.split()[0])
+    check('not on this screen, and a way to look through all', page.is_visible('[data-find-all]'))
+    page.click('[data-find-all]')
+    page.wait_for_function('() => location.search.includes("q=")')
+    page.wait_for_timeout(600)
+    check('found there', far in page.evaluate("() => document.getElementById('payroll-list').innerText"))
+    page.click('text=सब दिखाएँ')
+    page.wait_for_function('() => !location.search.includes("q=")')
+    R.PAYROLL_PER_PAGE = 100
+    page.goto(URL + '/payroll?month=%d&year=%d' % (FIRST.month, FIRST.year))
+    check('they fit on one: no such button', page.locator('[data-find-all]').count(), 0)
+
     print('Wages owed')
     page.goto(URL + '/dues')
     page.wait_for_timeout(400)

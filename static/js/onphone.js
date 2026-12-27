@@ -225,6 +225,16 @@
         });
     }
 
+    /* For the list of screens that are on the phone (wholeapp.js). */
+    window.phoneKeep = {
+        get: function (key) {
+            return store('readonly', function (all) { return all.get(key); }).then(function (row) { return row && row.data; });
+        },
+        put: function (key, data) {
+            return store('readwrite', function (all) { return all.put({ key: key, at: Date.now(), data: data }); });
+        }
+    };
+
     function keepAnswer(key, data) {
         store('readwrite', function (all) {
             all.put({ key: key, at: Date.now(), data: data });

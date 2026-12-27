@@ -61,6 +61,14 @@
             && view.getUint32(0, true) === 0x04034b50 && view.getUint32(size - 22, true) === 0x06054b50;
     }
 
+    /* Somebody can sign out while the file is on its way. It must not be
+     * written into the place that was just emptied. */
+    function stillHere() {
+        return fetch('/settings/backup?copy=1&still=1', { credentials: 'same-origin' }).then(function (res) {
+            return res.status === 204 && !res.redirected;
+        });
+    }
+
     function take() {
         var who = mark();
         if (!who || !window.indexedDB || !navigator.onLine || busy || Date.now() < restUntil) return Promise.resolve(false);
@@ -74,8 +82,13 @@
                 var name = (/filename="?([^"';]+)/.exec(res.headers.get('Content-Disposition') || '') || [])[1];
                 var taken = res.headers.get('X-Taken') || '';
                 if (size > LARGEST) return false;
-                return res.arrayBuffer().then(function (bytes) {
+                var bytes;
+                return res.arrayBuffer().then(function (all) {
+                    bytes = all;
                     if (!whole(bytes, size) || !name || mark() !== who) return false;
+                    return stillHere();
+                }).then(function (yes) {
+                    if (!yes) return false;
                     var one = { key: who + ':' + taken.slice(0, 10), mark: who, day: taken.slice(0, 10), taken: taken,
                                 name: name, size: size, bytes: bytes };
                     return store('readwrite', function (box) {

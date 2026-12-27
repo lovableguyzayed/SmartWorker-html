@@ -199,6 +199,11 @@
             if (!row.hidden) left += 1;
         });
         box.querySelector('[data-find-none]').hidden = left > 0;
+        var all = box.querySelector('[data-find-all]');
+        if (all) {
+            all.hidden = !words[0];
+            all.href = all.getAttribute('data-find-all') + encodeURIComponent(words.join(' '));
+        }
         if (window.MultiSelect && window.MultiSelect.scope) window.MultiSelect.refresh();
     }
     document.addEventListener('input', function (event) {

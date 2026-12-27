@@ -288,6 +288,8 @@
             "hiddenFile": _("This app is old: {n} was opened but is not in Downloads. Install the new app."),
             "oldApp": _("This app is old and cannot save files. Install the new app, or open the site in Chrome."),
             "notSaved": _("Could not save the file. Please try again."),
+            "partHere": _("Coming: {n} of {all} screens"),
+            "allHere": _("{n} screens and {p} photos. Newest: {t}"),
             "oldCopy": _("No internet. This is the copy from {t}."),
             "again": _("Send again"),
             "remove": _("Remove"),
@@ -481,6 +483,7 @@
        through the Cordova file plugins when running inside the APK. #}
     <script src="{{ url_for('static', filename='js/filesave.js') }}"></script>
     <script src="{{ url_for('static', filename='js/backupcopy.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/wholeapp.js') }}"></script>
     
     <!-- Page-specific JavaScript -->
     {% block scripts %}{% endblock %}

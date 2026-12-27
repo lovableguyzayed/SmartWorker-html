@@ -116,6 +116,8 @@ try:
         for path in PATHS + extra:
             pg.goto(B + path, wait_until='domcontentloaded')
             pg.wait_for_timeout(1200)
+            # A card below the screen is not drawn yet, and says nothing until it is.
+            pg.evaluate("() => { const s = document.createElement('style'); s.textContent = '* { content-visibility: visible !important }'; document.head.append(s); }")
             rows = pg.evaluate(PROBE)
             print('  %-4s %-30s %d wordless and unnamed'
                   % ('OK' if not rows else 'FAIL', path, len(rows)))

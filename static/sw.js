@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v53';
+const CACHE_NAME = 'smartworker-v54';
 
 // Only the sign-in screen is pre-cached: it is what every miss falls back to
 // with no signal. Every /static/ URL carries a ?v= content stamp (see
@@ -166,10 +166,12 @@ function forgetCopies() {
 // nothing behind, and again after it, for whatever the old session asked for
 // while the answer was on its way.
 async function changePerson(request) {
+  const leaving = ['/logout', '/account/delete'].includes(new URL(request.url).pathname);
   await forgetPerson();
-  if (['/logout', '/account/delete'].includes(new URL(request.url).pathname)) await forgetCopies();
+  if (leaving) await forgetCopies();
   const response = await fetch(request);
   await forgetPerson();
+  if (leaving) await forgetCopies();
   // The browser follows the redirect to /login without asking this worker, so
   // the screen to fall back to with no signal has to be fetched here.
   if (new URL(request.url).pathname === '/logout') storeSignInScreen().catch(() => {});
@@ -278,7 +280,10 @@ self.addEventListener('fetch', (event) => {
     if (url.hostname.endsWith('.supabase.co')) {
       event.respondWith(
         caches.match(request).then((cached) =>
-          cached || fetch(request).then((res) => {
+          // Asked for with CORS, which the bucket allows: the way an <img> asks,
+          // the answer is sealed, "ok" is never true, and no photo was ever kept.
+          cached || fetch(request.url, { mode: 'cors', credentials: 'omit' })
+            .catch(() => fetch(request)).then((res) => {
             // Only cache successful image responses — never a 403/404 (e.g.
             // before Storage is configured), which would otherwise be served
             // as a permanently broken image even after the bucket is fixed.
@@ -347,6 +352,18 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(homeOnPhone().then((home) => (home
       ? Response.redirect(home, 302)
       : fetch(request).then((res) => cachePage(request, res, epoch)).catch(nothingKept))));
+    return;
+  }
+
+  // Fetched ahead for later (wholeapp.js): from the server, whatever is here.
+  if (request.headers.get('X-For-Phone')) {
+    event.respondWith(fetch(request).then((res) => {
+      if (res && res.ok && !res.redirected && epoch === sessionEpoch) {
+        event.waitUntil(keepPage(request, res.clone(), epoch).catch(() => {}));
+        return res;
+      }
+      return cachePage(request, res, epoch);
+    }));
     return;
   }
 

@@ -1148,3 +1148,11 @@ img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAA
 .find-pick { background: #fff; color: #334155; }
 .find-pick[aria-pressed="true"] { background: #001f3f; border-color: #001f3f; color: #fff; }
 [data-find-text][hidden] { display: none !important; }
+
+/* A card that is not on the screen is drawn when it comes near. On a phone six
+   times slower than this one, sixty workers appeared in 0.34 s and not 0.63.
+   The heights are the usual ones, measured, less the 34 of the padding and the
+   border, so that Back lands where it was. */
+[data-ms-scope="workers"] > [data-ms-item] { content-visibility: auto; contain-intrinsic-size: auto 194px; }
+#payroll-list > [data-find-text] { content-visibility: auto; contain-intrinsic-size: auto 265px; }
+#dues-list > [data-find-text] { content-visibility: auto; contain-intrinsic-size: auto 169px; }

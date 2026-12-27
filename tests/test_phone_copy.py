@@ -209,9 +209,17 @@ with sync_playwright() as p:
     until('() => entriesHere().then((h) => h.waiting.length === 0)')
 
     print('Nobody else')
-    check('it goes with signing out', page.evaluate("""() => fetch('/logout', {method: 'POST', headers: {
-        'X-CSRFToken': document.querySelector('meta[name=csrf-token]').content}}).then(() => indexedDB.databases())
-        .then((all) => all.some((one) => one.name === 'smartworker-backup'))"""), False)
+    LEFT = """new Promise((done) => { const open = indexedDB.open('smartworker-backup', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('copies', {keyPath: 'key'});
+        open.onsuccess = () => { const all = open.result.transaction('copies').objectStore('copies').getAll();
+            all.onsuccess = () => { open.result.close(); done(all.result.length); }; }; })"""
+    check('it goes with signing out, a copy on its way at that moment too', page.evaluate("""async () => {
+        const token = document.querySelector('meta[name=csrf-token]').content;
+        await %s; await new Promise((r) => { const d = indexedDB.deleteDatabase('smartworker-backup'); d.onsuccess = d.onerror = r; });
+        const coming = takePhoneCopy();
+        await fetch('/logout', {method: 'POST', headers: {'X-CSRFToken': token}});
+        await coming; await new Promise((r) => setTimeout(r, 300));
+        return %s; }""" % (LEFT, LEFT)), 0)
     sign_in(MUNSHI)
     asked = MODE['asked']
     check('a munshi: none, and none asked for', [page.evaluate(KEPT), page.evaluate('() => takePhoneCopy()'), MODE['asked']],

@@ -148,6 +148,8 @@ try:
             pg.goto(B + '/payroll?month=%d&year=%d' % (MONTH, YEAR),
                     wait_until='domcontentloaded')
             pg.wait_for_timeout(2000)
+            # A card below the screen is not drawn yet, and says nothing until it is.
+            pg.evaluate("() => { const s = document.createElement('style'); s.textContent = '* { content-visibility: visible !important }'; document.head.append(s); }")
             return pg.evaluate(ROW, who)
 
         def add_advance(worker_id, amount):
