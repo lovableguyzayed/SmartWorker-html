@@ -204,7 +204,7 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">{{ _('Notes') }} <span class="text-gray-500">{{ _('(optional)') }}</span></label>
-                <input type="text" name="notes" placeholder="{{ _('e.g. Transferred for finishing work') }}"
+                <input type="text" name="notes" maxlength="200" placeholder="{{ _('e.g. Transferred for finishing work') }}"
                        class="w-full p-3 border border-lightGray rounded-xl">
             </div>
             <p class="text-[11px] text-gray-500">{{ _('If the worker already has an active assignment, it is closed automatically as a transfer the day before the new start date.') }}</p>

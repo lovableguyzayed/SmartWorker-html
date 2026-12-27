@@ -149,8 +149,11 @@ with sync_playwright() as p:
     tab.evaluate("[...document.querySelectorAll('.ep-bulk button')][1].click()")
     tab.wait_for_timeout(1500)
     now = counts(tab, None)
-    check('all absent: nobody is left', (now['absent'], now['unmarked']), (7, 0))
-    three('the same everywhere', (0, 0, 7, 0, 0, 0), tab)
+    # The button is for whoever nobody has marked. It used to turn the three
+    # who are on leave into absent as well, and anybody who had come, his
+    # times with it.
+    check('the rest absent: nobody is left unmarked, and the three on leave stay', (now['absent'], now['unmarked']), (4, 0))
+    three('the same everywhere', (0, 0, 4, 3, 0, 0), tab)
     check('nothing broke', broken, [])
     browser.close()
 server.shutdown()

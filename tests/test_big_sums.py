@@ -106,8 +106,7 @@ with sync_playwright() as p:
         c = browser.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True, service_workers='block')
         tab = c.new_page()
         tab.asked, tab.answer = [], False
-        tab.on('dialog', lambda d: (tab.asked.append(d.message), d.accept(tab.typed.pop(0)) if d.type == 'prompt'
-                                    else d.accept() if tab.answer else d.dismiss()))
+        tab.on('dialog', lambda d: (tab.asked.append(d.message), d.accept() if tab.answer else d.dismiss()))
         tab.goto(BASE + '/login')
         tab.fill('#signin-form [name=username]', who)
         tab.fill('#signin-form [name=password]', 'malik12345')
@@ -156,11 +155,14 @@ with sync_playwright() as p:
     three_ways('The scanner', tab, on_scanner, '50000', '5000', OF_A_MONTH)
 
     def on_day_panel(sum_):
-        tab.typed = ['1', '1', sum_]
         tab.goto(BASE + '/attendance')
         tab.evaluate("dvLoad('%s')" % TODAY)
         tab.wait_for_timeout(600)
-        tab.evaluate("setTimeout(dvAddTxn, 0)")
+        tab.evaluate("dvAddTxn()")
+        tab.select_option('#dv-txn-worker', str(ids[0]))
+        tab.select_option('#dv-txn-type', 'advance')
+        tab.fill('#dv-txn-amount', sum_)
+        tab.locator('[data-act=dvSaveTxn]').tap()
         tab.wait_for_timeout(500)
     three_ways('The day panel', tab, on_day_panel, '50000', '5000', OF_A_MONTH)
 

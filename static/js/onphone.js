@@ -151,6 +151,7 @@
                     return field.checked !== field.defaultChecked;
                 }
                 if (field.tagName === 'SELECT') {
+                    if (!field.options.length) return false;
                     var first = Array.prototype.findIndex.call(field.options,
                         function (o) { return o.defaultSelected; });
                     return field.selectedIndex !== Math.max(0, first);

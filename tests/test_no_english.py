@@ -188,22 +188,43 @@ with sync_playwright() as p:
     owner.goto(BASE + '/attendance?date=' + Y)
     owner.wait_for_selector('[data-act=dvAddTxn]')
     asked.clear()
-    answers[:] = ['1', '6', '250']
+
+    def last_money():
+        with app.app_context():
+            t = m.WorkerTransaction.query.execution_options(include_all_tenants=True).order_by(m.WorkerTransaction.id.desc()).first()
+            return t.txn_type, t.amount, t.date.isoformat(), t.description
+    before = last_money()
     owner.locator('[data-act=dvAddTxn]').click()
+    form = owner.locator('#dv-txn')
+    names = [o for o in form.locator('#dv-txn-worker option').all_inner_texts()[1:]]
+    seen = form.inner_text()
+    for name in names:
+        seen = seen.replace(name, '')
+    check('a small form of its own, in Hindi, asking nothing in a box', (form.is_visible(), len(names) > 1, english([seen]), asked), (True, True, [], []))
+    owner.locator('[data-act=dvSaveTxn]').click()
+    owner.wait_for_timeout(300)
+    check('  with nobody chosen nothing is saved', (last_money() == before, form.is_visible()), (True, True))
+    owner.select_option('#dv-txn-worker', index=1)
+    owner.select_option('#dv-txn-type', 'bonus')
+    owner.fill('#dv-txn-amount', '250')
+    if SHOTS:
+        owner.screenshot(path=os.path.join(SHOTS, 'din_form.png'))
+    owner.locator('[data-act=dvSaveTxn]').click()
     owner.wait_for_timeout(700)
-    check('worker, type and sum are asked in Hindi', (len(asked), english(asked)), (3, []))
-    with app.app_context():
-        last = m.WorkerTransaction.query.execution_options(include_all_tenants=True).order_by(m.WorkerTransaction.id.desc()).first()
-        check('  and the sixth type is a bonus', (last.txn_type, last.amount), ('bonus', 250.0))
-    asked.clear()
-    answers[:] = ['1', '77']
-    owner.locator('[data-act=dvAddTxn]').click()
-    check('  a number that is not there is refused', (len(asked), 'सूची में नहीं' in owner.inner_text('body')), (2, True))
-    asked.clear()
-    answers[:] = ['मरम्मत']
+    check('  filled in, it is saved on that day, with no English note', last_money(), ('bonus', 250.0, Y, None))
+    check('  the form is gone and the day shows it', (form.is_visible(), i18n.translate('Bonus', 'hi') in owner.inner_text('#day-panel-body')), (False, True))
     owner.locator('[data-act=dvAddClosure]').click()
+    form = owner.locator('#dv-closed')
+    check('why it was shut, half or whole, may they be marked', (form.is_visible(), english([form.inner_text()]), asked), (True, [], []))
+    owner.fill('#dv-closed-reason', 'मरम्मत')
+    owner.locator('[data-act=dvSaveClosure]').click()
     owner.wait_for_timeout(500)
-    check('why it was shut, half or whole, may they be marked', (len(asked), english(asked)), (3, []))
+    banner = owner.locator('#day-panel-body .dv-banner').first.inner_text()
+    check('  and the day says so, in Hindi', ('मरम्मत' in banner, english([banner])), (True, []))
+    with app.app_context():
+        shut = m.ClosureDay.query.execution_options(include_all_tenants=True).filter_by(reason='मरम्मत').all()
+        check('  one company closure, attendance allowed', [(c.date.isoformat(), c.scope, c.half_day, c.allow_attendance) for c in shut],
+              [(Y, 'company', False, True)])
 
     print('\n== the department button ==')
     for lang, width in (('hi', 360), ('hi', 320), ('en', 360), ('en', 320)):

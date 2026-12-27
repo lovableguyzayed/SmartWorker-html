@@ -104,19 +104,19 @@
             <div class="space-y-4">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Full Name') }}</label>
-                    <input type="text" name="full_name" value="{{ (worker.full_name if worker else '') or '' }}" required
+                    <input type="text" name="full_name" maxlength="100" value="{{ (worker.full_name if worker else '') or '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Phone Number') }}</label>
-                    <input type="tel" name="phone" value="{{ (worker.phone if worker else '') or '' }}" required
+                    <input type="tel" name="phone" maxlength="20" value="{{ (worker.phone if worker else '') or '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Position/Role') }}</label>
-                    <input type="text" name="position" value="{{ (worker.position if worker else '') or '' }}" required
+                    <input type="text" name="position" maxlength="100" value="{{ (worker.position if worker else '') or '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
 
@@ -146,7 +146,7 @@
                         <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Daily Rate') }}</label>
                         <div class="relative">
                             <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                            <input type="number" name="daily_rate" value="{{ (worker.daily_rate if worker else '') or '' }}" step="0.01"
+                            <input type="number" name="daily_rate" value="{{ ((worker.daily_rate if worker else '') or '')|plain }}" step="0.01"
                                    class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                         </div>
                     </div>
@@ -156,7 +156,7 @@
                             <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Monthly Salary') }}</label>
                             <div class="relative">
                                 <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                                <input type="number" name="monthly_salary" value="{{ (worker.monthly_salary if worker else '') or '' }}" step="0.01"
+                                <input type="number" name="monthly_salary" value="{{ ((worker.monthly_salary if worker else '') or '')|plain }}" step="0.01"
                                        class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                             </div>
                         </div>
@@ -166,7 +166,7 @@
                         <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Hourly Rate') }}</label>
                         <div class="relative">
                             <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                            <input type="number" name="hourly_rate" value="{{ (worker.hourly_rate if worker else '') or '' }}" step="0.01"
+                            <input type="number" name="hourly_rate" value="{{ ((worker.hourly_rate if worker else '') or '')|plain }}" step="0.01"
                                    class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                         </div>
                     </div>
@@ -175,7 +175,7 @@
                         <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Project Amount') }}</label>
                         <div class="relative">
                             <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                            <input type="number" name="project_rate" value="{{ (worker.project_rate if worker else '') or '' }}" step="0.01"
+                            <input type="number" name="project_rate" value="{{ ((worker.project_rate if worker else '') or '')|plain }}" step="0.01"
                                    class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                         </div>
                         <p class="text-xs text-gray-600 mt-1">{{ _('For the whole job, counted once. What the worker has already taken of it goes in the old balance under More details, as already taken.') }}</p>
@@ -337,7 +337,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Email (Optional)') }}</label>
-                    <input type="email" name="email" value="{{ (worker.email if worker else '') or '' }}"
+                    <input type="email" name="email" maxlength="120" value="{{ (worker.email if worker else '') or '' }}"
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
 
@@ -399,7 +399,7 @@
                                 <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Leave Deduction per Day') }}</label>
                                 <div class="relative">
                                     <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                                    <input type="number" name="leave_deduction" value="{{ (worker.leave_deduction_per_day if worker else '500') or '' }}" step="0.01"
+                                    <input type="number" name="leave_deduction" value="{{ ((worker.leave_deduction_per_day if worker else '500') or '')|plain }}" step="0.01"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
                                 <div class="text-xs text-gray-600 mt-1">{{ _('Amount deducted for each extra leave day') }}</div>
@@ -441,7 +441,7 @@
                                 <div class="relative">
                                     <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
                                     <input type="number" name="half_day_rate"
-                                           value="{{ worker.half_day_rate if worker and worker.half_day_rate is not none else '' }}"
+                                           value="{{ (worker.half_day_rate if worker else none)|plain }}"
                                            step="0.01" min="0" placeholder="{{ _('Half day payment amount') }}"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
@@ -477,7 +477,7 @@
                                 </select>
                                 <div class="relative flex-1">
                                     <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                                    <input type="number" name="overtime_rate" value="{{ worker.overtime_rate if worker and worker.overtime_rate is not none else '' }}" step="0.01" min="0" required placeholder="{{ _('Your rate') }}"
+                                    <input type="number" name="overtime_rate" value="{{ (worker.overtime_rate if worker else none)|plain }}" step="0.01" min="0" required placeholder="{{ _('Your rate') }}"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
                             </div>
@@ -512,7 +512,7 @@
                                 <div class="relative flex-1">
                                     <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
                                     <input type="number" name="late_deduction"
-                                           value="{{ (worker or shift.fined).late_deduction_per_day if (worker or shift.fined).late_deduction_per_day is not none else '25' }}"
+                                           value="{{ ((worker or shift.fined).late_deduction_per_day if (worker or shift.fined).late_deduction_per_day is not none else '25')|plain }}"
                                            step="0.01" min="0"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
@@ -559,7 +559,7 @@
                                 <div class="relative">
                                     <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
                                     <input type="number" name="half_day_rate"
-                                           value="{{ worker.half_day_rate if worker and worker.half_day_rate is not none else '' }}"
+                                           value="{{ (worker.half_day_rate if worker else none)|plain }}"
                                            step="0.01" min="0" placeholder="{{ _('Half day payment amount') }}"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
@@ -595,7 +595,7 @@
                                 </select>
                                 <div class="relative flex-1">
                                     <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
-                                    <input type="number" name="overtime_rate" value="{{ worker.overtime_rate if worker and worker.overtime_rate is not none else '' }}" step="0.01" min="0" required placeholder="{{ _('Your rate') }}"
+                                    <input type="number" name="overtime_rate" value="{{ (worker.overtime_rate if worker else none)|plain }}" step="0.01" min="0" required placeholder="{{ _('Your rate') }}"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
                             </div>
@@ -630,7 +630,7 @@
                                 <div class="relative flex-1">
                                     <span class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-600">₹</span>
                                     <input type="number" name="late_deduction"
-                                           value="{{ (worker or shift.fined).late_deduction_per_day if (worker or shift.fined).late_deduction_per_day is not none else '25' }}"
+                                           value="{{ ((worker or shift.fined).late_deduction_per_day if (worker or shift.fined).late_deduction_per_day is not none else '25')|plain }}"
                                            step="0.01" min="0"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
@@ -707,6 +707,8 @@
                 </section>
             </div>
         </details>
+        {# Where the filling in ends. The one at the top is out of sight by then. #}
+        <button type="submit" id="save-worker" class="tap-target w-full bg-accent text-white p-4 rounded-2xl text-base font-semibold shadow-lg">{{ _('Save') }}</button>
     </form>
 </main>
 

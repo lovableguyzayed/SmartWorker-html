@@ -162,6 +162,16 @@ def read(data, tables):
     return {'taken': taken.group(1) if taken else '', 'rows': rows}
 
 
+def _once(rows, *key):
+    """One row for each worker's day or month. A file from before that was a
+    rule can hold a month twice; the one with money in it is the month."""
+    def money(row):
+        paid = row.get('paid_amount')
+        return paid if paid is not None else row.get('net_pay') or 0 if row.get('status') == 'paid' else 0
+    kept = {tuple(row.get(k) for k in key): row for row in sorted(rows, key=lambda r: (money(r) > 0, r['id']))}
+    return [row for row in rows if kept[tuple(row.get(k) for k in key)] is row]
+
+
 def load(session, tables, backup, account, me, same_person, taken_login):
     """Write the backup into ``account``. The caller commits.
 
@@ -177,7 +187,9 @@ def load(session, tables, backup, account, me, same_person, taken_login):
     ids = {m.__table__.name: {} for m in models.values()}
     out = {'loaded': {}, 'left': 0, 'logins': [], 'not_made': []}
 
-    rows_of = backup['rows']
+    rows_of = dict(backup['rows'])
+    rows_of['payroll'] = _once(rows_of.get('payroll', ()), 'worker_id', 'year', 'month')
+    rows_of['attendance'] = _once(rows_of.get('attendance', ()), 'worker_id', 'date')
 
     def moved(table, row):
         """The row with the numbers this database gave, or None if it is

@@ -149,7 +149,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(1500)
         return state
 
-    check('overtime at 100: shown as it is', edit(PAID), [True, '100.0'])
+    check('overtime at 100: shown as it is', edit(PAID), [True, '100'])
     check('  and still so after another change', saved(id=PAID), (True, 100.0))
     check('on without a rate: no 100 is put in', edit(UNPRICED), [True, ''])
     check('  the form asks for one instead', page.evaluate(

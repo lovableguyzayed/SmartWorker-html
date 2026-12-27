@@ -160,6 +160,7 @@
 .ep-pill::after { content: ''; position: absolute; inset: -0.25rem; }
 .ep-pill:active:not(:disabled) { filter: brightness(0.92); }
 .ep-pill:disabled { opacity: 0.4; }
+.ep-pill.ep-pressed:disabled { opacity: 1; box-shadow: inset 0 0 0 2px currentColor; }
 .ep-pill span { font-size: min(0.875rem, 5vw - 4px); font-weight: 600; line-height: 1.25; white-space: nowrap; }
 .ep-pill-present { background: #dcfce7; color: #166534; }
 .ep-pill-absent  { background: #fee2e2; color: #991b1b; }
@@ -411,7 +412,7 @@
     </section>
     {% else %}
     <section class="mb-5">
-        <div class="ep-section-label" id="ep-date-label">{{ _('Mark') }} {{ _('today') if selected_date == today else selected_date|ldate('%d %b') }}</div>
+        <div class="ep-section-label" id="ep-date-label">{{ _("Mark today's attendance") if selected_date == today else _('Mark attendance for %(day)s') % {'day': selected_date|ldate('%d %b')} }}</div>
         <div class="ep-field-label">{{ _('Scan or type employee ID') }}</div>
         <form class="ep-quick" data-act="quickMark">
             <input type="text" id="ep-quick-id" placeholder="CO001" autocomplete="off"
@@ -425,11 +426,11 @@
     <section class="mb-5">
         <div class="ep-bulk">
             {% if current_user.is_admin %}
-            <button type="button" data-act="bulkAction" data-act-args='["present"]'>{{ _('All present') }}</button>
-            <button type="button" data-act="bulkAction" data-act-args='["absent"]'>{{ _('All absent') }}</button>
+            <button type="button" data-act="bulkAction" data-act-args='["present"]'>{{ _('The rest: present') }}</button>
+            <button type="button" data-act="bulkAction" data-act-args='["absent"]'>{{ _('The rest: absent') }}</button>
             {% endif %}
             <button type="button" data-act="bulkAction" data-act-args='["close"]'
-                    {% if not current_user.is_admin %}style="grid-column: span 3"{% endif %}>{{ _('Close shifts') }}</button>
+                    {% if not current_user.is_admin %}style="grid-column: span 3"{% endif %}>{{ _('All gone home') }}</button>
         </div>
 
         <div class="ep-hint">{{ _('When a worker leaves, press Gone home under the name. Overtime is added then.') }}</div>
@@ -437,7 +438,7 @@
         <div class="ep-stats">
             {# Whom nobody has marked is not absent. Leave shows when there is any. #}
             {% for key, label in [('present', _('Present')), ('late', _('Late')), ('absent', _('Absent')),
-                                  ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('Shift open'))] %}
+                                  ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('At work now'))] %}
             <div id="ep-box-{{ key }}" class="ep-stat{{ ' hidden' if key == 'leave' and not stats.leave }}"><b id="ep-stat-{{ key }}" data-count="{{ key }}" data-base="{{ stats[key] }}"
                 {%- if key == 'leave' %} data-hide-at-zero="#ep-box-leave"{% endif %}>{{ stats[key] }}</b><span>{{ label }}</span></div>
             {% endfor %}
@@ -500,6 +501,11 @@
                         data-gone="{{ data.worker.id }}" data-date="{{ selected_date.isoformat() }}"
                         data-act="goneHome" data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
                 {% endif %}
+                {% if data.last_night and not row_locked %}
+                <div class="ep-extra" data-night="{{ data.worker.id }}">{{ _('At work since last evening, %s')|replace('%s', data.last_night.check_in_time.strftime('%I:%M %p').lstrip('0')) }}
+                    <button type="button" class="ep-gone" data-act="goneFromNight"
+                            data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}, "{{ data.last_night.date.isoformat() }}"]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button></div>
+                {% endif %}
                 {% if current_user.is_admin and data.attendance %}
                 <button type="button" class="ep-adjust"
                         data-act="openAdjustModal" data-act-args='[{{ data.attendance.id }}, {{ data.worker.full_name|tojson }}, {{ data.attendance.status|tojson }}, "{{ data.attendance.check_in_time.strftime('%H:%M') if data.attendance.check_in_time else '' }}", "{{ data.attendance.check_out_time.strftime('%H:%M') if data.attendance.check_out_time else '' }}", {{ (data.attendance.leave_type or '')|tojson }}]'>{{ _('Adjust times') }}</button>
@@ -511,12 +517,14 @@
                 {# No record is NOT the same as marked absent — leave every pill pale. #}
                 {% set current_status = ('half' if data.attendance.is_half_day else data.attendance.status) if data.attendance else none %}
                 {# Half a day cuts pay, so only the owner is offered it. #}
+                {# Absent and leave are the owner's to say too: a munshi had both
+                   buttons, and either one only told him so. #}
                 {% for value, cls, icon, label in [
                     ('present', 'present', 'fa-check',  _('Present')),
                     ('absent',  'absent',  'fa-xmark',  _('Absent')),
                     ('late',    'late',    'fa-clock',  _('Late')),
-                    ('leave',   'leave',   'fa-house',  _('Leave'))]
-                    + ([('half', 'half', 'fa-adjust', _('Half Day'))] if current_user.is_admin else []) %}
+                    ('leave',   'leave',   'fa-house',  _('Leave')),
+                    ('half',    'half',    'fa-adjust', _('Half Day'))] if current_user.is_admin or value in ('present', 'late') %}
                 <button type="button" data-status="{{ value }}"
                         class="ep-pill ep-pill-{{ cls }}{{ ' ep-pill-on' if current_status == value else '' }}"
                         aria-label="{{ _('Mark') }} {{ label }}"
@@ -651,6 +659,47 @@
     <section id="day-panel" class="bg-white rounded-3xl shadow-lg border border-gray-100 mb-4"
              tabindex="-1" aria-live="polite">
         <div id="day-panel-body" class="p-4"><div class="dv-muted">{{ _('Pick a date above to see that day in full.') }}</div></div>
+        {% if current_user.is_admin %}
+        {# Money, or a closed day, written on the day that is open above. It was
+           three questions one after the other, with the workers and the kinds
+           as numbered lists to pick a number out of. #}
+        <div id="dv-txn" class="hidden p-4 pt-0 space-y-3">
+            <label class="block text-sm font-medium text-gray-700">{{ _('Worker') }}
+                <select id="dv-txn-worker" required class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base"><option value="">{{ _('Select worker…') }}</option></select></label>
+            <div class="grid grid-cols-2 gap-3">
+                <label class="block text-sm font-medium text-gray-700">{{ _('Type') }}
+                    <select id="dv-txn-type" class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base">
+                        {# Wages paid are written on the Transactions screen, with how they were paid. #}
+                        {% for kind in ('advance', 'loan', 'cash_advance', 'recovery', 'deduction', 'bonus', 'extra_payment', 'incentive', 'refreshment') %}
+                        <option value="{{ kind }}">{{ kind|ltxn }}</option>
+                        {% endfor %}
+                    </select></label>
+                <label class="block text-sm font-medium text-gray-700">{{ _('Amount (₹)') }}
+                    <input id="dv-txn-amount" type="number" inputmode="decimal" min="0.01" step="0.01" required
+                           class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base"></label>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" data-act="dvOpen" class="tap-target p-3 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Cancel') }}</button>
+                <button type="button" data-act="dvSaveTxn" class="tap-target p-3 bg-accent text-white rounded-xl text-sm font-semibold">{{ _('Save') }}</button>
+            </div>
+        </div>
+        <div id="dv-closed" class="hidden p-4 pt-0 space-y-3">
+            <label class="block text-sm font-medium text-gray-700">{{ _('Closure Reason/Remark') }}
+                <input id="dv-closed-reason" type="text" maxlength="200" required
+                       class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base"></label>
+            <label class="block text-sm font-medium text-gray-700">{{ _('Closed for') }}
+                <select id="dv-closed-time" class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base">
+                    <option value="full">{{ _('Full day') }}</option>
+                    <option value="half">{{ _('Half day') }}</option>
+                </select></label>
+            <label class="flex items-center gap-3 text-sm text-gray-700">
+                <input id="dv-closed-allow" type="checkbox" checked class="w-5 h-5 shrink-0">{{ _('Allow attendance if worker present') }}</label>
+            <div class="grid grid-cols-2 gap-3">
+                <button type="button" data-act="dvOpen" class="tap-target p-3 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Cancel') }}</button>
+                <button type="button" data-act="dvSaveClosure" class="tap-target p-3 bg-accent text-white rounded-xl text-sm font-semibold">{{ _('Save') }}</button>
+            </div>
+        </div>
+        {% endif %}
     </section>
 
 </main>
@@ -699,7 +748,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Note') }} <span class="text-gray-500">{{ _('(optional)') }}</span></label>
-                    <input type="text" name="notes" class="w-full p-3 border border-lightGray rounded-xl" placeholder="{{ _('Reason for adjustment') }}">
+                    <input type="text" name="notes" maxlength="200" class="w-full p-3 border border-lightGray rounded-xl" placeholder="{{ _('Reason for adjustment') }}">
                 </div>
                 <p class="text-xs text-gray-500">{{ _("Late minutes and overtime are recalculated automatically from the worker's shift settings.") }}</p>
                 <div class="flex space-x-3 pt-1">
@@ -794,6 +843,8 @@ async function markWorker(workerId, status, btn) {
     var row = btn.closest('.ep-row');
     var pills = row ? row.querySelectorAll('.ep-pill, .ep-gone') : [];
     pills.forEach(function (p) { p.disabled = true; });
+    // On a weak line the answer takes seconds: the one that was pressed stays lit.
+    btn.classList.add('ep-pressed');
     try {
         var body = new FormData();
         body.append('csrf_token', EP_CSRF);
@@ -814,11 +865,12 @@ async function markWorker(workerId, status, btn) {
         epApplyStats(data.stats);
         epApplyRow(data.row);
         dvFollow(data);
-        epShowMessages(data, data.success ? 'Attendance updated.' : 'Could not update attendance.');
+        epShowMessages(data, data.success ? {{ _('Attendance updated.')|tojson }} : {{ _('Could not update attendance.')|tojson }});
     } catch (err) {
         epToast({{ _('No connection — attendance was not saved.')|tojson }}, 'error');
     } finally {
         pills.forEach(function (p) { p.disabled = false; });
+        btn.classList.remove('ep-pressed');
     }
 }
 
@@ -829,6 +881,20 @@ function askGone(name) {
 
 function goneHome(workerId, name, btn) {
     if (askGone(name)) markWorker(workerId, 'gone', btn);
+}
+
+// He came last evening and is leaving this morning: it is yesterday's shift
+// that closes, and nothing on today's row changes.
+async function goneFromNight(workerId, name, day, btn) {
+    if (!askGone(name)) return;
+    btn.disabled = true;
+    try {
+        if (await markWorkerById(workerId, 'gone', day, 'manual')) btn.closest('[data-night]').remove();
+    } catch (err) {
+        epToast({{ _('No connection — attendance was not saved.')|tojson }}, 'error');
+    } finally {
+        btn.disabled = false;
+    }
 }
 
 // Type an employee ID and mark without hunting for the row. Somebody already
@@ -843,7 +909,7 @@ async function quickMark(form, event) {
     if (!code) return false;
     epSetBusy(btn, true);
     try {
-        var lookup = await fetch('/api/worker_lookup?code=' + encodeURIComponent(code),
+        var lookup = await fetch('/api/worker_lookup?date=' + EP_DATE + '&code=' + encodeURIComponent(code),
                                  { credentials: 'same-origin' });
         var found = await lookup.json();
         if (!found.success) {
@@ -852,7 +918,7 @@ async function quickMark(form, event) {
         }
         var leaving = found.attendance.can_check_out;
         if (leaving && !askGone(found.worker.name)) return false;
-        await markWorkerById(found.worker.id, leaving ? 'gone' : 'present');
+        await markWorkerById(found.worker.id, leaving ? 'gone' : 'present', found.worker.date);
         input.value = '';
         input.focus();
     } catch (err) {
@@ -863,29 +929,46 @@ async function quickMark(form, event) {
     return false;
 }
 
-async function markWorkerById(workerId, status) {
+// True once it is saved, or kept on the phone.
+async function markWorkerById(workerId, status, day, via) {
     var body = new FormData();
     body.append('csrf_token', EP_CSRF);
     body.append('worker_id', workerId);
-    body.append('date', EP_DATE);
+    body.append('date', day || EP_DATE);
     body.append('status', status);
-    body.append('marked_via', 'worker_id');
+    body.append('marked_via', via || 'worker_id');
     var res = await fetch('/api/mark_attendance', {
         method: 'POST', body: body, credentials: 'same-origin'
     });
     var data = await res.json();
-    if (data.queued) return;   // offline-sync.js has kept it and said so
-    if (!res.ok) { epToast({{ _('Not saved. The server answered %s.')|tojson }}.replace('%s', res.status), 'error'); return; }
-    epApplyStats(data.stats);
-    epApplyRow(data.row);
+    if (data.queued) return true;   // offline-sync.js has kept it and said so
+    if (!res.ok) { epToast({{ _('Not saved. The server answered %s.')|tojson }}.replace('%s', res.status), 'error'); return false; }
+    // Last night's shift is on another day than the one on the screen.
+    if (!day || day === EP_DATE) {
+        epApplyStats(data.stats);
+        epApplyRow(data.row);
+    }
     dvFollow(data);
-    epShowMessages(data, data.success ? 'Attendance updated.' : 'Could not update attendance.');
+    epShowMessages(data, data.success ? {{ _('Attendance updated.')|tojson }} : {{ _('Could not update attendance.')|tojson }});
+    return data.success;
 }
 
-// All present / All absent / Close shifts — one tap, no modal.
+// For whoever nobody has marked yet, and for whoever is at work. Asked about,
+// with how many it will be: one wrong press at eleven in the morning sent
+// everybody home on half a day's pay.
+var BULK_ASK = {
+    present: {{ _('Mark the %n not marked yet as present? Whoever is marked already stays as they are.')|tojson }},
+    absent: {{ _('Mark the %n not marked yet as absent? Whoever is marked already stays as they are.')|tojson }},
+    close: {{ _('%n are at work. Has everybody gone home? The time now will be written.')|tojson }}
+};
 async function bulkAction(action, btn) {
-    if (action !== 'close' &&
-        !confirm({{ _('Mark every listed worker as this status for this date?')|tojson }})) return;
+    var n = Number(document.getElementById(action === 'close' ? 'ep-stat-open' : 'ep-stat-unmarked').textContent) || 0;
+    if (!n) {
+        epToast(action === 'close' ? {{ _('Nobody is at work now.')|tojson }}
+            : {{ _('Everybody is marked already. Nothing was changed.')|tojson }}, 'info');
+        return;
+    }
+    if (!confirm(BULK_ASK[action].replace('%n', n))) return;
     epSetBusy(btn, true);
     try {
         var body = new FormData();
@@ -905,7 +988,7 @@ async function bulkAction(action, btn) {
         epApplyStats(data.stats);
         epApplyRows(data.rows);
         dvFollow(data);
-        epShowMessages(data, 'Done.');
+        epShowMessages(data, {{ _('Done.')|tojson }});
     } catch (err) {
         epToast({{ _('No connection — nothing was changed.')|tojson }}, 'error');
     } finally {
@@ -950,28 +1033,17 @@ var DV_TEXT = {
     worked: {{ _('{h} h {m} min worked')|tojson }},
     overtime: {{ _('+{m} min overtime')|tojson }},
     late: {{ _('{m} min late')|tojson }},
-    which_worker: {{ _('Transaction on {date}. Number of the worker:')|tojson }},
-    which_type: {{ _('Number of the type:')|tojson }},
-    how_much: {{ _('Amount (₹)')|tojson }},
-    why_closed: {{ _('Why is {date} closed?')|tojson }},
-    half_closed: {{ _('Is it closed for half the day only? OK: half a day, no salary is cut. Cancel: the whole day.')|tojson }},
-    may_mark: {{ _('May attendance still be marked on this day? OK: yes. Cancel: no.')|tojson }},
+    // What a closure does to the day.
+    shut_half: {{ _('Half day - no salary cut')|tojson }},
+    shut_open: {{ _('Attendance allowed if present')|tojson }},
+    shut_locked: {{ _('No attendance allowed')|tojson }},
+    remove: {{ _('Remove')|tojson }},
+    loading: {{ _('Loading day…')|tojson }},
+    again: {{ _('Try again')|tojson }},
     remove_closure: {{ _('Remove this closure?')|tojson }},
     allow_marking: {{ _('Allow attendance to be marked on this closure day?')|tojson }},
     not_found: {{ _('No matching worker.')|tojson }},
     not_loaded: {{ _('Could not load this day.')|tojson }},
-    // Wages paid are written on the Transactions screen, with how they were paid.
-    types: [
-        ['advance', {{ _('Advance Salary')|tojson }}],
-        ['loan', {{ _('Loan')|tojson }}],
-        ['cash_advance', {{ _('Cash Advance')|tojson }}],
-        ['recovery', {{ _('Recovery')|tojson }}],
-        ['deduction', {{ _('Deduction')|tojson }}],
-        ['bonus', {{ _('Bonus')|tojson }}],
-        ['extra_payment', {{ _('Extra Payment')|tojson }}],
-        ['incentive', {{ _('Incentive')|tojson }}],
-        ['refreshment', {{ _('Refreshment Allowance')|tojson }}]
-    ],
     add_closure: {{ _('Add closure')|tojson }},
     close_detail: {{ _('Close day detail')|tojson }},
     // The same words the server paints into the resting panel, so closing
@@ -1016,7 +1088,8 @@ async function dvLoad(dateStr, opts) {
     dvMarkSelectedCell(dateStr);
     var body = document.getElementById('day-panel-body');
     if (!body) return;
-    body.innerHTML = '<div class="dv-muted">Loading ' + dvEsc(dateStr) + '…</div>';
+    dvOpen();
+    body.innerHTML = '<div class="dv-muted">' + dvEsc(DV_TEXT.loading) + '</div>';
     var ctl = ('AbortController' in window) ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctl) ctl.abort(); }, DV_TIMEOUT_MS);
     try {
@@ -1035,7 +1108,7 @@ async function dvLoad(dateStr, opts) {
             : {{ _('No connection — could not load this day.')|tojson }};
         body.innerHTML = '<div class="dv-empty">' + dvEsc(why) +
             ' <button type="button" class="dv-adjust" style="color:#0062CC;font-weight:600"' +
-            ' data-act="dvRetryDay">Try again</button></div>';
+            ' data-act="dvRetryDay">' + dvEsc(DV_TEXT.again) + '</button></div>';
     } finally {
         clearTimeout(timer);
     }
@@ -1097,9 +1170,9 @@ function dvRender(day) {
 
     (day.closures || []).forEach(function (c) {
         h += '<div class="dv-banner ' + (c.allow_attendance ? 'dv-banner-warn' : 'dv-banner-block') + '">' +
-             '<b>Closure — ' + dvEsc(c.reason) + '</b> (' + dvEsc(c.type) + ', ' + dvEsc(c.scope) + '). ' +
-             (c.half_day ? 'Half day. No salary cut for this date.' : (c.allow_attendance ? 'Attendance is still allowed.' : 'Attendance is locked for this date.')) +
-             (DV_IS_ADMIN ? ' <button type="button" class="dv-adjust" style="color:#0062CC;font-weight:600" data-act="dvRemoveClosure" data-act-args="[' + c.id + ']">Remove</button>' : '') +
+             '<b>' + dvEsc(DV_TEXT.closed + ' — ' + c.reason) + '</b> (' + dvEsc(c.type) + (c.where ? ', ' + dvEsc(c.where) : '') + '). ' +
+             dvEsc(c.half_day ? DV_TEXT.shut_half : c.allow_attendance ? DV_TEXT.shut_open : DV_TEXT.shut_locked) + '.' +
+             (DV_IS_ADMIN ? ' <button type="button" class="dv-adjust" style="color:#0062CC;font-weight:600" data-act="dvRemoveClosure" data-act-args="[' + c.id + ']">' + dvEsc(DV_TEXT.remove) + '</button>' : '') +
              '</div>';
     });
     if (!editable && day.reason === 'future') {
@@ -1194,6 +1267,7 @@ function dvRender(day) {
 }
 
 function dvClose() {
+    dvOpen();
     var body = document.getElementById('day-panel-body');
     if (body) body.innerHTML = '<div class="dv-muted">' + DV_TEXT.pick_a_date + '</div>';
 }
@@ -1202,6 +1276,8 @@ function dvApply(data) {
     if (data.messages && data.messages.length) {
         data.messages.forEach(function (m) { epToast(m.text, m.category); });
     }
+    // Turned down: what was typed stays, to be put right.
+    if (data.success) dvOpen();
     if (data.day) dvRender(data.day);
     if (data.stats) epApplyStats(data.stats);
     if (data.rows) epApplyRows(data.rows);
@@ -1230,33 +1306,55 @@ async function dvPost(url, fields, btn) {
    happens in one place. The endpoints they called are untouched and still
    serve the panel; only this second way in is gone. */
 
-function dvAddTxn() {
-    if (!dvDay || !dvDay.rows.length) { epToast({{ _('No workers available on this date.')|tojson }}, 'error'); return; }
-    var names = dvDay.rows.map(function (r, i) { return (i + 1) + '. ' + r.name; }).join('\n');
-    var pick = prompt(DV_TEXT.which_worker.replace('{date}', dvDay.date_label) + '\n' + names);
-    if (!pick) return;
-    var row = dvDay.rows[parseInt(pick, 10) - 1];
-    if (!row) { epToast({{ _('That worker number is not in the list.')|tojson }}, 'error'); return; }
-    var kinds = DV_TEXT.types.map(function (t, i) { return (i + 1) + '. ' + t[1]; }).join('\n');
-    var kind = prompt(DV_TEXT.which_type + '\n' + kinds, '1');
-    if (!kind) return;
-    var type = (DV_TEXT.types[parseInt(kind, 10) - 1] || [])[0];
-    if (!type) { epToast({{ _('That number is not in the list.')|tojson }}, 'error'); return; }
-    var amount = prompt(DV_TEXT.how_much);
-    if (!amount || !sureOfSum(amount, row.ask_above, row.name, true)) return;
-    dvPost('/api/attendance/transaction',
-           { worker_id: row.id, txn_type: type, amount: amount.trim(),
-             description: 'Added from the day view' }, null);
+/* One of the two small forms under the day, or neither. Put away it is empty
+ * again: a box with something typed in it stops the screen from being renewed
+ * (onphone.js, busy). */
+function dvOpen(which) {
+    ['dv-txn', 'dv-closed'].forEach(function (id) {
+        var box = document.getElementById(id);
+        if (!box) return;
+        box.classList.toggle('hidden', id !== which);
+        box.querySelectorAll('input, select').forEach(function (field) {
+            if (field.tagName === 'SELECT') field.selectedIndex = 0;
+            else if (field.type === 'checkbox') field.checked = field.defaultChecked;
+            else field.value = field.defaultValue;
+        });
+    });
+    if (typeof which === 'string') document.getElementById(which).scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-function dvAddClosure() {
-    var reason = prompt(DV_TEXT.why_closed.replace('{date}', dvDay ? dvDay.date_label : DV_SELECTED));
-    if (!reason) return;
-    var half = confirm(DV_TEXT.half_closed);
-    var allow = half || confirm(DV_TEXT.may_mark);
+/* Filled in? The browser points at the first box that is not. */
+function dvFilled(ids) {
+    return ids.every(function (id) { return document.getElementById(id).reportValidity(); });
+}
+
+function dvAddTxn() {
+    if (!dvDay || !dvDay.rows.length) { epToast({{ _('No workers available on this date.')|tojson }}, 'error'); return; }
+    var who = document.getElementById('dv-txn-worker');
+    who.length = 1;
+    dvDay.rows.forEach(function (r) { who.add(new Option(r.name + ' (' + r.worker_id + ')', r.id)); });
+    dvOpen('dv-txn');
+}
+
+function dvSaveTxn(btn) {
+    if (!dvFilled(['dv-txn-worker', 'dv-txn-amount'])) return;
+    var who = document.getElementById('dv-txn-worker').value;
+    var amount = document.getElementById('dv-txn-amount').value;
+    var row = dvDay.rows.filter(function (r) { return String(r.id) === who; })[0];
+    if (!sureOfSum(amount, row.ask_above, row.name, true)) return;
+    dvPost('/api/attendance/transaction',
+           { worker_id: who, txn_type: document.getElementById('dv-txn-type').value, amount: amount }, btn);
+}
+
+function dvAddClosure() { dvOpen('dv-closed'); }
+
+function dvSaveClosure(btn) {
+    if (!dvFilled(['dv-closed-reason'])) return;
+    var half = document.getElementById('dv-closed-time').value === 'half';
     dvPost('/api/attendance/closure',
-           { action: 'add', reason: reason, type: 'holiday', allow_attendance: allow ? 'true' : 'false',
-             half_day: half ? 'true' : 'false' }, null);
+           { action: 'add', reason: document.getElementById('dv-closed-reason').value, type: 'holiday',
+             allow_attendance: half || document.getElementById('dv-closed-allow').checked ? 'true' : 'false',
+             half_day: half ? 'true' : 'false' }, btn);
 }
 
 function dvRemoveClosure(id) {

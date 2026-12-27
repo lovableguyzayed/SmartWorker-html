@@ -178,8 +178,8 @@ owner.post('/api/attendance/bulk', data={'date': DAY, 'action': 'present', 'bulk
                                          'status': 'present'})
 check('"All present": the one here keeps his time', times('Ek'), ('00:10', None))
 check('  the one who came late and left, his', [day('Do')[0], times('Do')], ['late', ('00:20', '00:40')])
-check('  the unmarked and the absent are marked', [day('Teen')[:3], day('Chaar')[:3]],
-      [('present', True, False)] * 2)
+check('  the unmarked is marked, and who was marked absent stays absent', [day('Teen')[:3], day('Chaar')[:3]],
+      [('present', True, False), ('absent', False, False)])
 owner.post('/api/bulk/attendance', data={'date': DAY, 'action': 'present', 'ids': [IDS['Do']]})
 check('chosen from the list: his times stay too', times('Do'), ('00:20', '00:40'))
 

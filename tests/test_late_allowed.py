@@ -168,7 +168,7 @@ check('the bell is quiet', 'How many minutes late' in owner.get('/notifications'
 form = owner.get('/add_worker').get_data(as_text=True)
 check('the form of a new worker has them', [bool(re.search(x, form)) for x in (
     r'name="start_time" value="08:00"', r'name="end_time" value="18:00"', r'value="15"\s+class',
-    r'name="late_policy_enabled" checked', r'value="hour" selected>Per Hour', r'name="late_deduction"\s+value="60.0"')],
+    r'name="late_policy_enabled" checked', r'value="hour" selected>Per Hour', r'name="late_deduction"\s+value="60"')],
       [True] * 6)
 owner.post('/add_worker', data=dict(
     full_name='Zz Naya', phone='9811100999', position='Helper', department='Crushing', employee_type='Daily Wage',

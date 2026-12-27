@@ -280,7 +280,9 @@
         e.preventDefault();
         if (el.dataset.exporting) return;      // guard the double-tap
         el.dataset.exporting = '1';
-        var done = function () { delete el.dataset.exporting; };
+        // A big file takes the server some seconds. The button shows it was heard.
+        el.setAttribute('aria-busy', 'true');
+        var done = function () { delete el.dataset.exporting; el.removeAttribute('aria-busy'); };
         SmartWorkerSave.url(el.getAttribute('data-export-url'),
                             el.getAttribute('data-export-name') || null)
             .then(function (r) {

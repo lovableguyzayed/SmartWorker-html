@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime
 from timeutil import now_ist, today_ist
 from app import db
@@ -53,8 +54,23 @@ class User(UserMixin, db.Model):
     profile_image = db.Column(db.Text, nullable=True)  # public URL or static path
     created_at = db.Column(db.DateTime, default=now_ist)
 
+    #: Part of what the sign-in cookie says, and a new one with every change of
+    #: password: a phone signed in with the old password is out from that
+    #: moment. Changing it used to leave them all in, for thirty days and
+    #: more. NULL until the first change, so that nobody was signed out by
+    #: this having been written.
+    session_key = db.Column(db.String(32), nullable=True)
+
     def set_password(self, password):
+        if self.password_hash:
+            self.sign_out_everywhere()
         self.password_hash = generate_password_hash(password)
+
+    def sign_out_everywhere(self):
+        self.session_key = secrets.token_hex(8)
+
+    def get_id(self):
+        return '%d.%s' % (self.id, self.session_key) if self.session_key else str(self.id)
 
     def check_password(self, password):
         if not self.password_hash:
@@ -90,9 +106,14 @@ class User(UserMixin, db.Model):
 
         Not a separate role: the same person, with powers an administrator
         granted. Their own attendance is never theirs to mark; see
-        supervisor_team_ids.
+        supervisor_team_ids. Nor anybody's once they have left: the login
+        stays, for their own account, and went on marking the old team and
+        writing advances in their names.
         """
-        return self.is_worker and self.can_mark_attendance
+        if not (self.is_worker and self.can_mark_attendance):
+            return False
+        worker = db.session.get(Worker, self.worker_id) if self.worker_id else None
+        return worker is None or worker.status == 'active'
 
     @property
     def supervisor_team_ids(self):
@@ -102,7 +123,7 @@ class User(UserMixin, db.Model):
         exists to prevent, so the exclusion lives here, at the one place
         every caller has to come through, rather than in each view.
         """
-        return [wid for wid in self.worker_id_list if wid != self.worker_id]
+        return [wid for wid in self.worker_id_list if wid != self.worker_id] if self.is_supervisor else []
 
     @property
     def is_worker(self):
@@ -730,6 +751,9 @@ class ClosureDay(db.Model):
 
 class PayrollRecord(db.Model):
     __tablename__ = 'payroll_records'
+    __table_args__ = (
+        db.UniqueConstraint('worker_id', 'year', 'month', name='uq_payroll_worker_month'),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
     account_id = db.Column(db.Integer, db.ForeignKey('accounts.id'), nullable=True, index=True)
@@ -1013,3 +1037,24 @@ class SalaryPolicyAudit(db.Model):
     new_value = db.Column(db.String(60), nullable=True)
     changed_by = db.Column(db.Integer, nullable=True)
     created_at = db.Column(db.DateTime, default=now_ist)
+
+
+class TooLong(ValueError):
+    """Text longer than the column it was meant for."""
+
+    def __init__(self, field, limit):
+        super().__init__('%s is longer than %d' % (field, limit))
+        self.field, self.limit = field, limit
+
+
+@db.event.listens_for(db.Model, 'before_insert', propagate=True)
+@db.event.listens_for(db.Model, 'before_update', propagate=True)
+def _fits_its_column(mapper, connection, row):
+    """SQLite, which development runs on, keeps any length in a column of
+    thirty. Postgres, which is live, refuses the row and with it everything
+    that was on the form. Asked here, so that both say the same."""
+    for column in mapper.columns:
+        limit = getattr(column.type, 'length', None)
+        value = getattr(row, mapper.get_property_by_column(column).key, None) if limit else None
+        if isinstance(value, str) and len(value) > limit:
+            raise TooLong(column.name, limit)

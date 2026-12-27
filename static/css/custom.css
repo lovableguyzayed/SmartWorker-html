@@ -1156,3 +1156,20 @@ img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAA
 [data-ms-scope="workers"] > [data-ms-item] { content-visibility: auto; contain-intrinsic-size: auto 194px; }
 #payroll-list > [data-find-text] { content-visibility: auto; contain-intrinsic-size: auto 265px; }
 #dues-list > [data-find-text] { content-visibility: auto; contain-intrinsic-size: auto 169px; }
+
+/* A press that was heard, while the answer is on its way (app.js). */
+[aria-busy="true"] { opacity: .55; pointer-events: none; }
+.wait-pill {
+    position: fixed;
+    left: 50%;
+    bottom: calc(104px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 60;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: #001F3F;
+    color: #fff;
+    font-size: .9375rem;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 31, 63, .3);
+}

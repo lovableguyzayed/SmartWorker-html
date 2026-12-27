@@ -218,7 +218,7 @@
                 <div class="bg-gray-50 rounded-2xl p-3">
                     <div class="text-xs text-gray-500">{{ _('Daily salary') }}</div>
                     <div class="text-lg font-bold text-gray-800">{{ salary_preview.daily_rate|money }}</div>
-                    <div class="text-xs text-gray-500">{{ _('exact') }} {{ salary_preview.daily_rate_exact|money2 }} · {{ _('%s-day basis') % salary_preview.basis_days }}</div>
+                    <div class="text-xs text-gray-500">{% if (salary_preview.daily_rate_exact - salary_preview.daily_rate)|abs >= 0.00005 %}{{ _('exact') }} ₹{{ salary_preview.daily_rate_exact|round(4)|plain }} · {% endif %}{{ _('%s-day basis') % salary_preview.basis_days }}</div>
                 </div>
                 <div class="bg-gray-50 rounded-2xl p-3">
                     <div class="text-xs text-gray-500">{{ _('Eligible days') }}</div>
@@ -228,7 +228,7 @@
                 <div class="bg-red-50 rounded-2xl p-3">
                     <div class="text-xs text-red-700">{{ _('Deduction') }}</div>
                     <div class="text-lg font-bold text-red-700">{{ salary_preview.deduction_amount|money }}</div>
-                    <div class="text-xs text-red-700">{{ salary_preview.deduction_days }} {{ _('day(s)') }}</div>
+                    <div class="text-xs text-red-700">{{ salary_preview.deduction_days|plain }} {{ _('day(s)') }}</div>
                 </div>
                 <div class="bg-green-50 rounded-2xl p-3">
                     <div class="text-xs text-green-700">{{ _('Net payable') }}</div>
@@ -294,7 +294,7 @@
                         <input type="checkbox" name="paid_leave_enabled" {{ 'checked' if effective_policy.paid_leave_enabled }}>
                     </label>
                     <input type="number" name="monthly_leave_allowance" min="0" step="0.5"
-                           value="{{ effective_policy.monthly_leave_allowance }}"
+                           value="{{ effective_policy.monthly_leave_allowance|plain }}"
                            class="w-full p-3 border border-lightGray rounded-xl" placeholder="{{ _('Leave days per month') }}">
                     <label class="flex items-center justify-between text-sm text-gray-700">
                         <span>{{ _('Carry unused leave forward') }}</span>
@@ -305,7 +305,7 @@
                         <input type="checkbox" name="absence_deduction_enabled" {{ 'checked' if effective_policy.absence_deduction_enabled }}>
                     </label>
                     <input type="number" name="deduction_rate" min="0" step="0.01"
-                           value="{{ effective_policy.deduction_rate if effective_policy.deduction_rate is not none else '' }}"
+                           value="{{ effective_policy.deduction_rate|plain }}"
                            class="w-full p-3 border border-lightGray rounded-xl"
                            placeholder="{{ _('Deduction per day (blank = daily salary)') }}">
 
@@ -336,20 +336,20 @@
         </div>
         <div class="grid grid-cols-3 gap-3 mb-3">
             <div class="text-center p-3 bg-blue-50 rounded-2xl">
-                <div class="text-xl font-bold text-blue-600">{{ leave_balance.balance_after }}</div>
+                <div class="text-xl font-bold text-blue-600">{{ leave_balance.balance_after|plain }}</div>
                 <div class="text-xs text-gray-600">{{ _('Available') }}</div>
             </div>
             <div class="text-center p-3 bg-green-50 rounded-2xl">
-                <div class="text-xl font-bold text-green-700">{{ leave_balance.accrued_total }}</div>
+                <div class="text-xl font-bold text-green-700">{{ leave_balance.accrued_total|plain }}</div>
                 <div class="text-xs text-gray-600">{{ _('Accrued') }}</div>
             </div>
             <div class="text-center p-3 bg-amber-50 rounded-2xl">
-                <div class="text-xl font-bold text-amber-700">{{ leave_balance.used_before + leave_balance.used_this_month }}</div>
+                <div class="text-xl font-bold text-amber-700">{{ (leave_balance.used_before + leave_balance.used_this_month)|plain }}</div>
                 <div class="text-xs text-gray-600">{{ _('Used') }}</div>
             </div>
         </div>
         <div class="text-xs text-gray-500">
-            {{ _('Unused monthly leaves (%s/month) accumulate automatically since joining.') % leave_balance.monthly_quota }}
+            {{ _('Unused monthly leaves (%s/month) accumulate automatically since joining.') % (leave_balance.monthly_quota|plain) }}
             {# This used to promise the balance was spent before any
                deduction, flatly, whatever the salary rule said. With
                carry-forward off -- which is the default -- it is not: the
@@ -359,7 +359,7 @@
             {% else %}
             {{ _('Carry-forward is off in the salary rule, so only each month\'s own quota is paid. The total above is a record of what went unused, not days that can be taken now.') }}
             {% endif %}
-            {% if leave_balance.manual_adjustment %}{{ _('Includes %s day(s) manual adjustment.') % leave_balance.manual_adjustment }}{% endif %}
+            {% if leave_balance.manual_adjustment %}{{ _('Includes %s day(s) manual adjustment.') % (leave_balance.manual_adjustment|plain) }}{% endif %}
         </div>
     </section>
     {% endif %}
@@ -680,7 +680,7 @@
             <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
                 <div>
                     <div class="text-sm font-medium text-gray-800">{{ txn.txn_type|ltxn }}</div>
-                    <div class="text-xs text-gray-500">{{ txn.date|ldate('%d %b %Y') }}{% if txn.description %} • {{ txn.description }}{% endif %}</div>
+                    <div class="text-xs text-gray-500">{{ txn.date|ldate('%d %b %Y') }}{% if txn|lsaid %} • {{ txn|lsaid }}{% endif %}</div>
                 </div>
                 <div class="font-semibold {{ 'text-green-700' if txn.is_earning else 'text-red-700' }}">
                     {{ '+' if txn.is_earning else '−' }}{{ txn.amount|money }}
@@ -750,7 +750,7 @@
                 </div>
                 <div id="mod-position-field">
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('New Designation') }}</label>
-                    <input type="text" name="new_position" placeholder="{{ _('e.g. Senior Supervisor') }}" value=""
+                    <input type="text" name="new_position" maxlength="100" placeholder="{{ _('e.g. Senior Supervisor') }}" value=""
                            class="w-full p-3 border border-lightGray rounded-xl">
                 </div>
                 <div id="mod-salary-field">
@@ -826,7 +826,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Notes') }}</label>
-                    <input type="text" name="notes" class="w-full p-3 border border-lightGray rounded-xl" placeholder="{{ _('Optional') }}">
+                    <input type="text" name="notes" maxlength="200" class="w-full p-3 border border-lightGray rounded-xl" placeholder="{{ _('Optional') }}">
                 </div>
                 <div class="flex space-x-3 pt-1">
                     <button type="submit" class="flex-1 bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Assign') }}</button>
@@ -898,7 +898,7 @@
                                value="{{ last_day_guess.isoformat() if worker.status == 'active' else today_iso }}"
                                class="p-3 border border-lightGray rounded-xl">
                     </label>
-                    <button type="submit"
+                    <button type="submit" name="to" value="{{ 'inactive' if worker.status == 'active' else 'active' }}"
                             class="w-full flex items-center space-x-3 p-4 {{ 'bg-amber-50 hover:bg-amber-100' if worker.status == 'active' else 'bg-green-50 hover:bg-green-100' }} rounded-2xl transition-colors">
                         <div class="w-10 h-10 {{ 'bg-amber-100' if worker.status == 'active' else 'bg-green-100' }} rounded-xl flex items-center justify-center shrink-0">
                             <i class="fa-solid {{ 'fa-user-slash text-amber-700' if worker.status == 'active' else 'fa-user-check text-green-700' }}"></i>

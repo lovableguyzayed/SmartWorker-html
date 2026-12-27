@@ -1,7 +1,7 @@
 // Bump this whenever the caching rules change. Bumping it also wipes every
 // older cache on activate, which is how a device holding stale assets from a
 // previous version gets cleaned out.
-const CACHE_NAME = 'smartworker-v54';
+const CACHE_NAME = 'smartworker-v55';
 
 // Only the sign-in screen is pre-cached: it is what every miss falls back to
 // with no signal. Every /static/ URL carries a ?v= content stamp (see
@@ -153,8 +153,9 @@ function forgetKept() {
 }
 
 // The daily copies of the business (backupcopy.js). They go when somebody signs
-// out or deletes the account, and not when a session merely ends: a server that
-// has lost everything ends every session, and that is the day they are for.
+// out or deletes the account, or is turned out by a new password, and not when a
+// session merely ends: a server that has lost everything ends every session, and
+// that is the day they are for.
 function forgetCopies() {
   return new Promise((resolve) => {
     const gone = indexedDB.deleteDatabase('smartworker-backup');
@@ -201,6 +202,9 @@ function cachePage(request, response, epoch) {
       && new URL(response.url).pathname === '/login'
       && new URL(request.url).pathname !== '/login') {
     forgetPerson().catch(() => {});
+    // Turned out by a new password, or switched off: on a phone that was lost
+    // the kept copies of the business must not outlive it.
+    if (response.headers.get('X-Signed-Out')) forgetCopies().catch(() => {});
     return response;
   }
   // Never cache auth redirects (e.g. /dashboard answered by /login) or errors

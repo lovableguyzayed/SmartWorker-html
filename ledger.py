@@ -58,7 +58,7 @@ from datetime import date
 from timeutil import today_ist
 
 from models import (AttendanceRecord, PayrollRecord, WorkerTransaction,
-                    TRANSACTION_DEDUCTION_TYPES, TRANSACTION_SETTLEMENT_TYPES)
+                    TRANSACTION_DEDUCTION_TYPES, TRANSACTION_EARNING_TYPES, TRANSACTION_SETTLEMENT_TYPES)
 
 #: The two house rules. 'month' is what the app did before the choice
 #: existed, so it stays the default everywhere.
@@ -91,8 +91,43 @@ def _empty(worker=None):
             'oldest_open': None, 'open_months': 0}
 
 
-def build(worker, upto=None, compute_month=None, allocation='month'):
+def money_of(workers, upto):
+    """{worker id: (what he was given, his payroll months)} for a whole roster,
+    asked once: an account of one man at a time was two questions each."""
+    found = {worker.id: ([], []) for worker in workers}
+    _, span_end = _month_range(upto.year, upto.month)
+    for txn in WorkerTransaction.query.filter(
+            WorkerTransaction.worker_id.in_(found), WorkerTransaction.date <= span_end,
+            WorkerTransaction.status != 'cancelled').order_by(WorkerTransaction.date, WorkerTransaction.id):
+        found[txn.worker_id][0].append(txn)
+    for month in PayrollRecord.query.filter(PayrollRecord.worker_id.in_(found)):
+        found[month.worker_id][1].append(month)
+    return found
+
+
+class Day:
+    """What the pay reads of a marked day, and nothing more. The whole record of
+    every day of two years, for everybody, was a third of the wait for the
+    wages owed, and most of the memory."""
+    __slots__ = ('date', 'status', 'check_in_time', 'check_out_time', 'leave_type', 'overtime_minutes', 'late_minutes', 'shift')
+    HALF, is_half_day = AttendanceRecord.HALF, AttendanceRecord.is_half_day
+
+    def __init__(self, *row):
+        for name, value in zip(self.__slots__, row):
+            setattr(self, name, value)
+
+
+def _days_of(worker, first, last):
+    asked = AttendanceRecord.query.with_entities(*(getattr(AttendanceRecord, name) for name in Day.__slots__))
+    return [Day(*row) for row in asked.filter(
+        AttendanceRecord.worker_id == worker.id, AttendanceRecord.date >= first,
+        AttendanceRecord.date <= last).order_by(AttendanceRecord.date)]
+
+
+def build(worker, upto=None, compute_month=None, allocation='month', money=None):
     """The worker's statement, oldest month first, plus the totals.
+
+    `money` is his part of money_of(), when it was asked for everybody.
 
     `compute_month(worker, year, month, records)` returns this month's
     (gross, deductions, net). It is passed in rather than imported so this
@@ -110,39 +145,34 @@ def build(worker, upto=None, compute_month=None, allocation='month'):
     upto = upto or today_ist()
     starts = worker.pay_start
     owed_before = round(float(worker.opening_balance or 0), 2)
-    if starts > upto:
-        return dict(_empty(worker), allocation=allocation)
-
     first, _ = _month_range(starts.year, starts.month)
     _, span_end = _month_range(upto.year, upto.month)
-
-    records = AttendanceRecord.query.filter(
-        AttendanceRecord.worker_id == worker.id,
-        AttendanceRecord.date >= first,
-        AttendanceRecord.date <= span_end,
-    ).order_by(AttendanceRecord.date).all()
-    by_month = {}
-    for r in records:
-        by_month.setdefault((r.date.year, r.date.month), []).append(r)
 
     # Deductions and wage payments are both money handed over, and both are
     # allocated. Earnings are not: a bonus is already inside the month's
     # gross, and counting it here as well would pay it twice.
-    txns = WorkerTransaction.query.filter(
-        WorkerTransaction.worker_id == worker.id,
-        # An advance given before joining counts against the first month, as
-        # it always has. One from before the account starts does not: it is
-        # already inside the opening balance.
-        WorkerTransaction.date >= max(first, worker.account_from or first),
-        WorkerTransaction.date <= span_end,
-        WorkerTransaction.status != 'cancelled',
-    ).order_by(WorkerTransaction.date, WorkerTransaction.id).all()
+    #
+    # From before he joined too: it counts in his first month (_allocate). It
+    # did only if it was given in that same month, and an advance handed over
+    # a week before the first of it was in nobody's account. What is from
+    # before the account starts is already inside the opening balance.
+    given, paid_months = money or money_of([worker], upto)[worker.id]
+    txns = [t for t in given if not worker.account_from or t.date >= worker.account_from]
     payments = [t for t in txns
                 if t.txn_type in TRANSACTION_DEDUCTION_TYPES
                 or t.txn_type in TRANSACTION_SETTLEMENT_TYPES]
+    if starts > upto:
+        # He has not begun yet. What he has been given already is his to work off.
+        extra, drawn, settled = (round(sum(float(t.amount or 0) for t in txns if t.txn_type in kinds), 2) for kinds in (
+            TRANSACTION_EARNING_TYPES, TRANSACTION_DEDUCTION_TYPES, TRANSACTION_SETTLEMENT_TYPES))
+        return dict(_empty(worker), allocation=allocation, earned=extra, drawn=drawn, settled=settled,
+                    outstanding=round(owed_before + extra - drawn - settled, 2))
 
-    payroll = {(p.year, p.month): p for p in PayrollRecord.query.filter(
-        PayrollRecord.worker_id == worker.id).all()}
+    by_month = {}
+    for r in _days_of(worker, first, span_end):
+        by_month.setdefault((r.date.year, r.date.month), []).append(r)
+
+    payroll = {(p.year, p.month): p for p in paid_months}
 
     # He earned nothing after his last day, so the months stop there; or at the
     # last money given to him, which is often the settlement a month later, or
@@ -282,8 +312,9 @@ def _allocate(span, earned, from_payroll, payments, allocation, owed_before=0.0)
 
     if allocation != 'oldest_first':
         for t in payments:
-            key = (t.date.year, t.date.month)
-            # A payment dated outside the statement's span cannot be placed.
+            # Given before he joined: his first month's.
+            key = max((t.date.year, t.date.month), span[0])
+            # A payment dated after the statement's span cannot be placed.
             # The query already bounds it, so this only guards a caller that
             # passes payments in by hand.
             if key in hits:
@@ -301,7 +332,7 @@ def _allocate(span, earned, from_payroll, payments, allocation, owed_before=0.0)
     for t in payments:
         left = float(t.amount or 0)
         dated = (t.date.year, t.date.month)
-        start = index.get(dated, len(span) - 1)
+        start = index.get(max(dated, span[0]), len(span) - 1)
         shares = {}
         # Only months up to and including the one the money was handed over
         # in can be cleared by it. Paying in October cannot settle a November

@@ -296,7 +296,7 @@
             "sureRemove": _("Remove this entry from the phone? It will not be saved."),
             "all": _("All workers"),
             "present": _("Present"), "absent": _("Absent"), "late": _("Late"),
-            "leave": _("Leave"), "close": _("Close shifts"),
+            "leave": _("Leave"), "close": _("All gone home"),
             "gone": _("Gone home"), "half": _("Half Day"),
             "notHere": _("No internet. This screen is not on this phone yet."),
             "unsure": _("No answer from the server. Open this screen again and see what changed."),
@@ -304,6 +304,7 @@
             "backAgain": _("Press back again to exit"),
             "noPrint": _("This device cannot print directly from the app. Save the PDF and print it from there."),
             "wentWrong": _("Something went wrong. Please try again."),
+            "saving": _("Saving…"), "opening": _("Opening…"),
             "reached": _("On the server now"),
             "notCounted": _("{n} entries are still on this phone. They are not in these figures."),
             "nowOffline": _("No internet. Attendance and payments stay on this phone and go by themselves. Other changes will not be saved."),
@@ -335,7 +336,7 @@
     <!-- Flash Messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div id="flash-messages" class="fixed top-4 right-4 z-50 space-y-2">
+            <div id="flash-messages" class="fixed top-4 left-4 right-4 z-50 space-y-2 flex flex-col items-end" style="pointer-events:none">
                 {% for category, message in messages %}
                     {% if category != 'restricted' %}
                     {% if category == 'error' %}
@@ -347,7 +348,7 @@
                     {% else %}
                         {% set bg = 'bg-blue-700' %}{% set icon = 'fa-circle-info' %}
                     {% endif %}
-                    <div class="alert {{ bg }} text-white px-4 py-3 rounded-xl shadow-xl max-w-sm border border-white/20">
+                    <div class="alert {{ bg }} text-white px-4 py-3 rounded-xl shadow-xl max-w-sm border border-white/20" style="pointer-events:auto">
                         <div class="flex items-start gap-3">
                             <i class="fa-solid {{ icon }} mt-0.5 shrink-0"></i>
                             <span class="flex-1 text-sm leading-snug">{{ message|lflash }}</span>

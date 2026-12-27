@@ -14,7 +14,11 @@ openpyxl rather than pandas or xlsxwriter: it reads as well as writes, so
 the tests open the finished file and assert on real cells instead of
 trusting that the writer did what it was told.
 """
+import re
+from copy import copy
+
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -44,6 +48,7 @@ def _title_block(ws, title, subtitle, company, width):
     """
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=width)
     cell = ws.cell(row=1, column=1, value=(company or 'SmartWorker'))
+    cell.data_type = 's'
     cell.font = Font(size=15, bold=True, color=ACCENT)
 
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=width)
@@ -56,6 +61,46 @@ def _title_block(ws, title, subtitle, company, width):
     ws.row_dimensions[1].height = 21
     ws.row_dimensions[3].height = 14
     return 5                      # first body row: 4 is left blank
+
+
+def words(value):
+    """For a CSV: what a person typed, as words and never as a sum.
+
+    Excel takes a cell that begins with = + - or @ for something to work out.
+    A name typed "=1+1" came out as 2, and one written on purpose could make
+    the owner's computer fetch things. A phone number stays as it is."""
+    if isinstance(value, str) and value[:1] in ('=', '+', '-', '@', '\t', '\r') and not re.fullmatch(r'[+-]?[\d\s.,()-]+', value):
+        return "'" + value
+    return value
+
+
+def _put(ws, row, column, value, look):
+    """One cell. In a workbook a cell knows for itself that it holds words."""
+    cell = ws.cell(row=row, column=column, value=value)
+    if cell.data_type == 'f':
+        cell.data_type = 's'
+    cell._style = copy(look)
+
+
+def _looks(ws, columns, total=False):
+    """The look of each column, worked out once. Made anew for every cell it was
+    most of the minute that a year of attendance took to write."""
+    looks = []
+    for _heading, _key, kind, _width in columns:
+        cell = WriteOnlyCell(ws)
+        cell.font = Font(bold=total, size=9)
+        if total:
+            cell.fill = PatternFill('solid', fgColor=HEADER_BG)
+        if kind == 'money':
+            cell.number_format = MONEY
+        elif kind == 'money0':
+            cell.number_format = MONEY_0
+        elif kind == 'date' and not total:
+            cell.number_format = DATE
+        elif kind == 'int' and not total:
+            cell.alignment = Alignment(horizontal='right')
+        looks.append(cell._style)
+    return looks
 
 
 def write_sheet(ws, columns, rows, title, subtitle, company, totals=None):
@@ -76,31 +121,15 @@ def write_sheet(ws, columns, rows, title, subtitle, company, totals=None):
         ws.column_dimensions[get_column_letter(i)].width = width
     ws.row_dimensions[head_row].height = 28
 
+    plan = [(i, key, look) for i, ((_h, key, _k, _w), look) in enumerate(zip(columns, _looks(ws, columns)), start=1)]
     for r, row in enumerate(rows, start=head_row + 1):
-        for i, (_heading, key, kind, _w) in enumerate(columns, start=1):
-            value = row.get(key)
-            cell = ws.cell(row=r, column=i, value=value)
-            cell.font = Font(size=9)
-            if kind == 'money':
-                cell.number_format = MONEY
-            elif kind == 'money0':
-                cell.number_format = MONEY_0
-            elif kind == 'date':
-                cell.number_format = DATE
-            elif kind == 'int':
-                cell.alignment = Alignment(horizontal='right')
+        for i, key, look in plan:
+            _put(ws, r, i, row.get(key), look)
 
     if totals:
         r = head_row + len(rows) + 1
-        for i, (_heading, key, kind, _w) in enumerate(columns, start=1):
-            value = totals.get(key)
-            cell = ws.cell(row=r, column=i, value=value)
-            cell.font = Font(bold=True, size=9)
-            cell.fill = PatternFill('solid', fgColor=HEADER_BG)
-            if kind == 'money':
-                cell.number_format = MONEY
-            elif kind == 'money0':
-                cell.number_format = MONEY_0
+        for i, ((_h, key, _k, _w), look) in enumerate(zip(columns, _looks(ws, columns, total=True)), start=1):
+            _put(ws, r, i, totals.get(key), look)
 
     # Freeze under the header, so scrolling a thousand rows never loses the
     # column names, and turn on filters — the first thing anyone does with

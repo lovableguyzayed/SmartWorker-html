@@ -67,7 +67,7 @@ class Plan:
             roles |= {OWNER, MARKER}
         elif current_user.is_worker:
             roles.add(WORKER)
-            if current_user.can_mark_attendance:
+            if current_user.is_supervisor:
                 roles.add(MARKER)
         else:
             roles.add(MARKER)
@@ -125,6 +125,10 @@ def _ms(moment):
 #: {account: (when, rows)}. Working out what is owed walks every month of every
 #: worker: about three seconds for three hundred. It is asked for whenever the
 #: app is opened, so it is kept for ten minutes, or until something is saved.
+#:
+#: Each copy of the server keeps its own, and hears only of what was saved
+#: through it. The phone therefore says when it asks because of something it
+#: saved (``fresh``): it was reminded of wages it had just marked as paid.
 _KEPT = {}
 _KEEP_S = 600
 
@@ -146,11 +150,12 @@ def _owed():
     if kept and _time.time() - kept[0] < _KEEP_S:
         return kept[1]
     today = today_ist()
-    workers = Worker.query.order_by(Worker.join_date, Worker.id).limit(R.DUES_WORKER_CAP).all()
+    workers, _ = R.workers_with_accounts()
     R._prefetch_dues_months(workers, today)
+    rule, given = R._dues_allocation(), R.ledger.money_of(workers, today)
     rows = []
     for worker in workers:
-        statement = R.worker_ledger(worker)
+        statement = R.worker_ledger(worker, allocation=rule, money=given[worker.id])
         this_month = sum(r['earned'] for r in statement['rows']
                          if (r['year'], r['month']) == (today.year, today.month))
         oldest = next((r for r in statement['rows'] if r['closing'] > 0.005), None)
@@ -501,6 +506,8 @@ def api_reminders():
     if (current_user.status or 'active') != 'active':
         return jsonify({'success': False, 'signed_out': True}), 401
     off = {k for k in (request.args.get('off') or '').split(',') if k}
+    if request.args.get('fresh'):
+        _KEPT.pop(current_user.account_id, None)
     p, items = plan(off=off)
     if 'on_phone' in off:
         on_phone = None

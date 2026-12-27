@@ -450,8 +450,8 @@
                         <span class="amount text-sm font-medium text-gray-800">{{ (worker.monthly_salary or 0)|money2 }}</span>
                     </div>
                     <div class="pay-row">
-                        <span class="text-sm text-gray-600">{{ _('Leave Days') }} <span class="text-gray-500">({{ pay_summary.extra_leave_days }} {{ _('extra') }})</span></span>
-                        <span class="amount text-sm font-medium text-gray-800">{{ pay_summary.leave_days }}</span>
+                        <span class="text-sm text-gray-600">{{ _('Leave Days') }} <span class="text-gray-500">({{ pay_summary.extra_leave_days|plain }} {{ _('extra') }})</span></span>
+                        <span class="amount text-sm font-medium text-gray-800">{{ pay_summary.leave_days|plain }}</span>
                     </div>
 
                     {% elif worker.pay_type == 'hourly' %}
@@ -502,7 +502,7 @@
 
                     {% if pay_summary.leave_deductions > 0 %}
                     <div class="pay-row">
-                        <span class="text-sm text-gray-600">{{ _('Leave Deduction') }}{% if pay_summary.extra_leave_days %} ({{ pay_summary.extra_leave_days }} {{ _('day(s) beyond balance') }}){% endif %}</span>
+                        <span class="text-sm text-gray-600">{{ _('Leave Deduction') }}{% if pay_summary.extra_leave_days %} ({{ pay_summary.extra_leave_days|plain }} {{ _('day(s) beyond balance') }}){% endif %}</span>
                         <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.leave_deductions|money2 }}</span>
                     </div>
                     {% endif %}
@@ -557,18 +557,18 @@
                         <i class="fa-solid fa-umbrella-beach mr-1"></i>{{ _('Leave Balance (since joining)') }}
                     </div>
                     <div class="grid grid-cols-4 gap-2 text-center">
-                        <div><div class="text-sm font-bold text-blue-700">{{ lb.monthly_quota }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Quota/mo') }}</div></div>
+                        <div><div class="text-sm font-bold text-blue-700">{{ lb.monthly_quota|plain }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Quota/mo') }}</div></div>
                         {# "Carried" has to be what the pay actually carried,
                            not what has piled up. With carry-forward off this
                            printed 18 beside a deduction for 19 days of unpaid
                            leave on the same slip -- the one piece of paper the
                            worker himself reads. #}
-                        <div><div class="text-sm font-bold text-blue-700">{{ lb.spendable_before }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Carried') }}</div></div>
-                        <div><div class="text-sm font-bold text-blue-700">{{ lb.used_this_month }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Used') }}</div></div>
-                        <div><div class="text-sm font-bold {{ 'text-red-700' if lb.balance_after < 0 else 'text-blue-700' }}">{{ lb.balance_after }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Remaining') }}</div></div>
+                        <div><div class="text-sm font-bold text-blue-700">{{ lb.spendable_before|plain }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Carried') }}</div></div>
+                        <div><div class="text-sm font-bold text-blue-700">{{ lb.used_this_month|plain }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Used') }}</div></div>
+                        <div><div class="text-sm font-bold {{ 'text-red-700' if lb.balance_after < 0 else 'text-blue-700' }}">{{ lb.balance_after|plain }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Remaining') }}</div></div>
                     </div>
                     {% if not lb.carry_forward %}
-                    <p class="text-[0.6rem] text-gray-600 mt-1.5">{{ _('Carry-forward is off, so only this month\'s quota of %(quota)s day(s) is paid. The %(accrued)s day(s) accrued since joining are a record, not days that can be taken.') % {'quota': lb.monthly_quota, 'accrued': lb.balance_before} }}</p>
+                    <p class="text-[0.6rem] text-gray-600 mt-1.5">{{ _('Carry-forward is off, so only this month\'s quota of %(quota)s day(s) is paid. The %(accrued)s day(s) accrued since joining are a record, not days that can be taken.') % {'quota': lb.monthly_quota|plain, 'accrued': lb.balance_before|plain} }}</p>
                     {% endif %}
                 </div>
                 {% endif %}
@@ -598,8 +598,8 @@
                                    block exists: a figure says how much, a note
                                    says what for, and only one of those settles
                                    an argument at the office. #}
-                                {% if txn.description and txn.description != txn_labels.get(txn.txn_type) %}
-                                <div class="txn-note text-[0.65rem] text-gray-600 leading-snug break-words">{{ txn.description }}</div>
+                                {% if txn|lsaid %}
+                                <div class="txn-note text-[0.65rem] text-gray-600 leading-snug break-words">{{ txn|lsaid }}</div>
                                 {% endif %}
                                 {# How the money moved, and the UTR or cheque
                                    number it can be matched against. A slip
@@ -714,8 +714,12 @@
                         {{ srow(_('Joining date'), worker.join_date|ldate('%d %b %Y') if worker.join_date else '—') }}
                         {{ srow(_('Monthly fixed salary'), sb.monthly_salary|money2) }}
                         {{ srow(_('Calculation basis'), (_(salary_basis_label) ~ ' (' ~ sb.basis_days ~ ' ' ~ _('days') ~ ')')) }}
-                        {{ srow(_('Daily salary (exact)'), '₹%.4f'|format(sb.daily_rate_exact)) }}
+                        {% if (sb.daily_rate_exact - sb.daily_rate)|abs >= 0.00005 %}
+                        {{ srow(_('Daily salary (exact)'), '₹' ~ sb.daily_rate_exact|round(4)|plain) }}
                         {{ srow(_('Daily salary (rounded)'), sb.daily_rate|money2, True) }}
+                        {% else %}
+                        {{ srow(_('Daily salary'), sb.daily_rate|money2, True) }}
+                        {% endif %}
                         {{ srow(_('Total calendar days'), sb.total_calendar_days) }}
                         {{ srow(_('Eligible salary days'), sb.eligible_days) }}
                         {{ srow(_('Present days'), sb.present_days + sb.late_days) }}

@@ -37,7 +37,7 @@ TRANSLATIONS = {
         "Didn't get it?": 'नहीं मिला?',
         'Enter all 6 digits of the code.': 'कोड के सभी 6 अंक डालें।',
         'Enter the code': 'कोड डालें',
-        'For staff accounts made by your admin, and owners who set one.': 'एडमिन के बनाए स्टाफ़ खातों के लिए, और उन मालिकों के लिए जिन्होंने पासवर्ड रखा है।',
+        'For staff accounts made by your admin, and owners who set one.': 'मालिक के बनाए स्टाफ़ खातों के लिए, और उन मालिकों के लिए जिन्होंने पासवर्ड रखा है।',
         'Forgot password? Sign in with OTP instead': 'पासवर्ड भूल गए? OTP से लॉगिन करें',
         'Get OTP': 'OTP भेजें',
         'Hide password': 'पासवर्ड छिपाएँ',
@@ -75,10 +75,10 @@ TRANSLATIONS = {
         'optional — for reports': 'ज़रूरी नहीं — रिपोर्ट के लिए',
         'or': 'या',
         'Scan': 'स्कैन',
-        'ID card ready. Tap Share again to send it.': 'पहचान पत्र तैयार है। भेजने के लिए फिर से Share दबाएँ।',
-        'DRAFT': 'ड्राफ़्ट',
+        'ID card ready. Tap Share again to send it.': 'आईडी कार्ड तैयार है। भेजने के लिए फिर से Share दबाएँ।',
+        'DRAFT': 'अभी पक्की नहीं',
         'Draft: payroll for this month has not been generated yet, so these figures may still change.':
-            'ड्राफ़्ट: इस महीने का वेतन अभी बना नहीं है, इसलिए ये आँकड़े अभी बदल सकते हैं।',
+            'अभी पक्की नहीं: इस महीने का वेतन अभी बना नहीं है, इसलिए ये आँकड़े अभी बदल सकते हैं।',
         'Payslip actions': 'तनख़्वाह पर्ची के काम',
         'Payslip ready. Tap Share again to send it.': 'पर्ची तैयार है। भेजने के लिए फिर से Share दबाएँ।',
         'tap to change': 'बदलने के लिए दबाएँ',
@@ -90,7 +90,7 @@ TRANSLATIONS = {
         'Own policy': 'अपना नियम',
         'Company policy': 'कंपनी का नियम',
         'This month': 'इस महीने',
-        'preview, nothing is saved until payroll is generated.': 'सिर्फ़ झलक है, पेरोल बनने तक कुछ सेव नहीं होता।',
+        'preview, nothing is saved until payroll is generated.': 'सिर्फ़ झलक है, वेतन बनने तक कुछ सेव नहीं होता।',
         'exact': 'सटीक',
         '%s-day basis': '%s दिन के हिसाब से',
         'of %s calendar days': 'कुल %s दिनों में से',
@@ -169,7 +169,7 @@ TRANSLATIONS = {
         'Add a transaction': 'लेन-देन जोड़ें',
         'Statistics': 'आँकड़े',
         'More actions': 'और विकल्प',
-        'ID card': 'पहचान पत्र',
+        'ID card': 'आईडी कार्ड',
         'Open this worker': 'इस मज़दूर को खोलें',
         'Mark all as read': 'सब पढ़ा हुआ चिह्नित करें',
 
@@ -197,9 +197,19 @@ TRANSLATIONS = {
             'ऊपर कोई तारीख़ चुनें, उस दिन का पूरा ब्यौरा यहाँ दिखेगा।',
         'Paid Days': 'वेतन वाले दिन',
         'Mark Attendance': 'हाज़िरी लगाएँ',
-        'All present': 'सब हाज़िर',
-        'All absent': 'सब ग़ैरहाज़िर',
-        'Close shifts': 'शिफ़्ट बंद करें',
+        'The rest: present': 'बाक़ी सब हाज़िर',
+        'The rest: absent': 'बाक़ी सब ग़ैरहाज़िर',
+        'All gone home': 'सब घर गए',
+        "Mark today's attendance": 'आज की हाज़िरी लगाएँ',
+        'Mark attendance for %(day)s': '%(day)s की हाज़िरी लगाएँ',
+        'Mark the %n not marked yet as present? Whoever is marked already stays as they are.':
+            'जिन %n की हाज़िरी अभी नहीं लगी, उन्हें “हाज़िर” लगाना है? जिनकी लग चुकी है, वह नहीं बदलेगी।',
+        'Mark the %n not marked yet as absent? Whoever is marked already stays as they are.':
+            'जिन %n की हाज़िरी अभी नहीं लगी, उन्हें “ग़ैरहाज़िर” लगाना है? जिनकी लग चुकी है, वह नहीं बदलेगी।',
+        '%n are at work. Has everybody gone home? The time now will be written.':
+            '%n लोग काम पर हैं। क्या सब घर गए? अभी का समय लिखा जाएगा।',
+        'Nobody is at work now.': 'अभी कोई काम पर नहीं है।',
+        'At work since last evening, %s': 'कल शाम %s से काम पर',
         'Adjust times': 'समय बदलें',
         "Today's Attendance": 'आज की हाज़िरी',
         'Attendance Calendar': 'हाज़िरी कैलेंडर',
@@ -216,7 +226,7 @@ TRANSLATIONS = {
         'Workers on this date': 'इस दिन के मज़दूर',
         'No workers were on the roll on this date.':
             'इस तारीख़ को कोई मज़दूर रजिस्टर में नहीं था।',
-        'shift open': 'शिफ़्ट खुली',
+        'shift open': 'काम पर',
         'Transactions on this date': 'इस दिन के लेन-देन',
         'Transaction': 'लेन-देन',
         'Scan or type employee ID': 'आईडी स्कैन करें या टाइप करें',
@@ -237,7 +247,6 @@ TRANSLATIONS = {
         'No connection — nothing was saved.': 'इंटरनेट नहीं है। सेव नहीं हुआ।',
         'No connection — could not load this day.': 'इंटरनेट नहीं है। यह दिन नहीं खुला।',
         'No workers available on this date.': 'इस तारीख़ पर कोई मज़दूर नहीं है।',
-        'That worker number is not in the list.': 'यह नंबर सूची में नहीं है।',
         'The server did not answer in time.': 'सर्वर ने समय पर जवाब नहीं दिया।',
         'Not saved. The server answered %s.': 'सेव नहीं हुआ। सर्वर का जवाब: %s',
         'On the server now': 'सर्वर पर पहुँच गया',
@@ -434,6 +443,8 @@ TRANSLATIONS = {
         'No backup for %(n)s days': '%(n)s दिन से बैकअप नहीं लिया',
         'No backup has been taken yet': 'अभी तक कोई बैकअप नहीं लिया',
         'If the server is lost, it is the only copy. Press and download it.': 'सर्वर ख़राब हुआ तो यही कॉपी काम आएगी। दबाकर डाउनलोड करें।',
+        'Money given before joining counts now': 'भर्ती से पहले दिया पैसा अब हिसाब में है',
+        'It was in no account until now. See Wages Owed.': 'पहले यह किसी हिसाब में नहीं था। “बाक़ी मज़दूरी” देखें।',
         'Signed in on a new phone': 'नए फ़ोन से लॉगिन हुआ',
         'Password changed': 'पासवर्ड बदला गया',
         'If it was not you, change your password now.': 'यह आप नहीं थे तो अभी पासवर्ड बदलें।',
@@ -482,18 +493,13 @@ TRANSLATIONS = {
         'as of {t}': '{t} तक की जानकारी',
         'No internet. This was not saved. Do it again when the internet is back.':
             'इंटरनेट नहीं है। यह सेव नहीं हुआ। इंटरनेट आने पर फिर से करें।',
-        'Shift open': 'शिफ़्ट खुली',
+        'At work now': 'काम पर',
         'Add transaction': 'लेन-देन जोड़ें',
         'Add closure': 'छुट्टी जोड़ें',
         'Mark %n %s absent for this date?':
             'इस तारीख़ के लिए %n %s को ग़ैरहाज़िर लगाना है?',
         'Mark %n %s on leave for this date?':
             'इस तारीख़ के लिए %n %s को छुट्टी पर लगाना है?',
-        'Mark every listed worker as this status for this date?':
-            'इस तारीख़ के लिए सूची के सभी मज़दूरों पर यही हालत लगानी है?',
-        'Mark every listed worker as this status on':
-            'सूची के सभी मज़दूरों पर यही हालत लगानी है',
-        'Close every open shift on': 'इस दिन की सभी खुली शिफ़्ट बंद करनी हैं',
         # Leave types, stored in English on the record. 'Paid' and 'Unpaid'
         # are deliberately absent: 'Paid' is already the payroll status
         # ('दे दिया') and a second entry would silently overwrite it.
@@ -539,7 +545,7 @@ TRANSLATIONS = {
         'Pending': 'बाक़ी',
         'Overtime': 'ओवरटाइम',
         'Generate Payroll': 'वेतन बनाएँ',
-        'Payroll Preview': 'वेतन का पूर्वावलोकन',
+        'Payroll Preview': 'वेतन की झलक',
         'Payslip': 'तनख़्वाह पर्ची',
         'Salary Calculation': 'तनख़्वाह का हिसाब',
         'How this was calculated': 'यह हिसाब कैसे लगा',
@@ -744,7 +750,7 @@ TRANSLATIONS = {
         'Last attendance in it': 'इसमें आख़िरी हाज़िरी',
         'Attendance entries': 'हाज़िरी के दिन',
         'Payments and advances': 'भुगतान और एडवांस',
-        'Payroll months': 'पेरोल के महीने',
+        'Payroll months': 'वेतन के महीने',
         'Anything entered after that day is not in it.':
             'उस दिन के बाद लिखा हुआ कुछ भी इसमें नहीं है।',
         'Photographs do not come back. Staff logins come back without passwords, and you will set new ones.':
@@ -943,8 +949,17 @@ TRANSLATIONS = {
             'मज़दूरी दी गई से महीने की रक़म नहीं बदलती — यह सिर्फ़ दर्ज करता है कि '
             'बाक़ी के बदले कितना पैसा दिया गया।',
         # Part settlement — payroll screen and the running account
-        'Part Paid': 'आधा दिया',
-        'Part paid': 'आधा दिया',
+        'Part Paid': 'कुछ दिया',
+        'Part paid': 'कुछ दिया',
+        'The other %(amount)s is paid too': 'बाक़ी %(amount)s भी दे दिया',
+        'Took more than they earned': 'कमाई से ज़्यादा ले चुके',
+        'Bring it back': 'फिर से चालू करें',
+        'Saving…': 'सेव हो रहा है…',
+        'Opening…': 'खुल रहा है…',
+        'Cancel this entry': 'यह एंट्री रद्द करें',
+        '%(n)s took more than they earned': '%(n)s मज़दूर कमाई से ज़्यादा ले चुके हैं',
+        'To be worked off, or to come back.': 'यह पैसा काम से कटेगा, या वापस लेना है।',
+        'Took more than earned': 'कमाई से ज़्यादा लिया',
         'No work': 'काम नहीं',
         'Record a payment': 'भुगतान दर्ज करें',
         'Record a part payment for': 'इनके लिए आंशिक भुगतान दर्ज करें',
@@ -987,6 +1002,7 @@ TRANSLATIONS = {
             'कारोबार के लिए ठीक है जो पैसा आने पर पुराना बाक़ी चुकाता है।',
         # Confirming money was received
         'Confirm I received this': 'पुष्टि करें कि यह मुझे मिला',
+        'Write: handed over in person': 'लिख दें: हाथ में दे दिए',
         'Confirmed received': 'मिलने की पुष्टि हुई',
         'Confirmed received by the worker': 'मज़दूर ने मिलने की पुष्टि की',
         'Handed over in person': 'सामने दिया गया',
@@ -1025,7 +1041,7 @@ TRANSLATIONS = {
         'Something wrong with your attendance or pay? Speak to your supervisor — this screen is read-only.':
             'हाज़िरी या मज़दूरी में कुछ ग़लत लगे तो अपने सुपरवाइज़र से कहें — यह स्क्रीन सिर्फ़ दिखाने के लिए है।',
         'This login is not linked to a worker record. Please contact the Administrator.':
-            'यह लॉगिन किसी मज़दूर से जुड़ा नहीं है। एडमिन से कहें।',
+            'यह लॉगिन किसी मज़दूर से जुड़ा नहीं है। मालिक से कहें।',
         'Worker Login': 'मज़दूर का लॉगिन',
         'Lets this worker see their own attendance and payslip, and nothing else.':
             'इससे यह मज़दूर सिर्फ़ अपनी हाज़िरी और पर्ची देख सकेगा, और कुछ नहीं।',
@@ -1035,9 +1051,9 @@ TRANSLATIONS = {
         'Remove this login?': 'यह लॉगिन हटाना है?',
         'My Team': 'मेरी टोली',
         'No workers have been assigned to you yet. Ask the Administrator.':
-            'अभी आपको कोई मज़दूर नहीं सौंपा गया है। एडमिन से कहें।',
+            'अभी आपको कोई मज़दूर नहीं सौंपा गया है। मालिक से कहें।',
         "You can mark present and late. Absences, leave and any correction are the Administrator's to make.":
-            'आप हाज़िर और देर से लगा सकते हैं। ग़ैरहाज़िरी, छुट्टी और कोई भी सुधार एडमिन का काम है।',
+            'आप हाज़िर और देर से लगा सकते हैं। ग़ैरहाज़िरी, छुट्टी और कोई भी सुधार मालिक का काम है।',
         'Team': 'टोली',
         'Assign Workers': 'मज़दूर सौंपें',
         'Can mark attendance': 'हाज़िरी लगा सकता है',
@@ -1081,26 +1097,21 @@ TRANSLATIONS = {
         'Worker Management System': 'मज़दूर प्रबंधन प्रणाली',
 
         # --- ID card --------------------------------------------------------
-        'Employee ID Card': 'मज़दूर पहचान पत्र',
+        'Employee ID Card': 'मज़दूर का आईडी कार्ड',
         'Digital Identity': 'डिजिटल पहचान',
-        'Preparing ID card…': 'पहचान पत्र तैयार हो रहा है…',
+        'Preparing ID card…': 'आईडी कार्ड तैयार हो रहा है…',
         'Phone Number': 'फ़ोन नंबर',
         'Joined Date': 'भर्ती की तारीख़',
         'QR Code for Attendance': 'हाज़िरी के लिए QR कोड',
         'Valid for attendance marking': 'हाज़िरी लगाने के लिए मान्य',
         'Generated': 'बनाया गया',
-        'Download ID': 'पहचान पत्र डाउनलोड करें',
+        'Download ID': 'आईडी कार्ड डाउनलोड करें',
         'Generate New QR': 'नया QR बनाएँ',
-        'ID Card Information': 'पहचान पत्र की जानकारी',
+        'ID Card Information': 'आईडी कार्ड की जानकारी',
         'Card Type': 'कार्ड की किस्म',
         'Digital Employee ID': 'डिजिटल मज़दूर पहचान',
         'QR Code Status': 'QR कोड की हालत',
         'Last Generated': 'पिछली बार बना',
-        'QR Usage Statistics': 'QR के इस्तेमाल का हिसाब',
-        'Successful Check-ins': 'सफल हाज़िरी',
-        'This Week': 'इस हफ़्ते',
-        'Other Records': 'बाक़ी रिकॉर्ड',
-        'Success Rate': 'सफलता दर',
         'Download Options': 'डाउनलोड के विकल्प',
         'Choose your preferred format': 'अपनी पसंद का रूप चुनें',
         'PNG Image': 'PNG तस्वीर',
@@ -1356,6 +1367,7 @@ TRANSLATIONS = {
         # The running account: what a worker has earned, what they have
         # drawn, and what is still theirs.
         'Still owed': 'अभी बाक़ी है',
+        'Still owed, all months': 'सारे महीनों का बाक़ी',
         # The itemised money on a payslip.
         'Recorded by': 'दर्ज किया',
         'Total taken this month': 'इस महीने कुल लिया',
@@ -1414,14 +1426,6 @@ TRANSLATIONS = {
         '{h} h {m} min worked': '{h} घंटे {m} मिनट काम',
         '+{m} min overtime': '{m} मिनट ओवरटाइम',
         '{m} min late': '{m} मिनट देर से',
-        'Transaction on {date}. Number of the worker:': '{date} का लेन-देन। मज़दूर का नंबर लिखें:',
-        'Number of the type:': 'किस्म का नंबर लिखें:',
-        'That number is not in the list.': 'यह नंबर सूची में नहीं है।',
-        'Why is {date} closed?': '{date} को छुट्टी क्यों है?',
-        'Is it closed for half the day only? OK: half a day, no salary is cut. Cancel: the whole day.':
-            'क्या सिर्फ़ आधे दिन की छुट्टी है? OK (ठीक है): आधा दिन, तनख़्वाह नहीं कटेगी। Cancel (रद्द): पूरा दिन।',
-        'May attendance still be marked on this day? OK: yes. Cancel: no.':
-            'क्या इस दिन हाज़िरी लग सकती है? OK (ठीक है): हाँ। Cancel (रद्द): नहीं।',
         'Remove this closure?': 'यह छुट्टी हटाएँ?',
         'Allow attendance to be marked on this closure day?': 'छुट्टी के इस दिन हाज़िरी लगने दें?',
         'Could not load this day.': 'यह दिन नहीं खुला। फिर कोशिश करें।',
@@ -1490,7 +1494,7 @@ TRANSLATIONS = {
             'जानकारी देखने के लिए कोई तारीख़ चुनें।',
         'No matching worker on your site. Check the ID or contact the '
         'Administrator.':
-            'आपकी साइट पर इस आईडी का कोई मज़दूर नहीं है। आईडी देखें या एडमिन '
+            'आपकी साइट पर इस आईडी का कोई मज़दूर नहीं है। आईडी देखें या मालिक '
             'से कहें।',
         'No connection — check your internet and try again, or mark '
         'attendance from the Attendance screen.':
@@ -1499,6 +1503,7 @@ TRANSLATIONS = {
         'The server returned an unexpected response. Please try again.':
             'सर्वर से अनपेक्षित जवाब आया। दोबारा कोशिश करें।',
         'Attendance updated.': 'हाज़िरी दर्ज हो गई।',
+        'Done.': 'हो गया।',
         'Could not update attendance.': 'हाज़िरी दर्ज नहीं हो सकी।',
         'Could not save attendance. Please try again.':
             'हाज़िरी सेव नहीं हुई। दोबारा कोशिश करें।',
@@ -1560,7 +1565,7 @@ TRANSLATIONS = {
         'Assigned': 'लगे हुए',
         'Unassigned': 'कहीं नहीं लगे',
         'Not assigned': 'कहीं नहीं लगे',
-        'Assign': 'लगाएँ',
+        'Assign': 'साइट पर लगाएँ',
         'Transfer': 'बदलें',
         'End': 'हटाएँ',
         'All sites': 'सभी साइट',
@@ -1570,8 +1575,8 @@ TRANSLATIONS = {
             'एक साथ कई को लगाने या हटाने के लिए किसी मज़दूर को दबाकर रखें।',
 
         # --- profile roles and permissions ----------------------------------
-        'Admin Account': 'एडमिन खाता',
-        'System Administrator': 'सिस्टम एडमिन',
+        'Admin Account': 'मालिक का खाता',
+        'System Administrator': 'मालिक',
         'Manage workers & payroll': 'मज़दूर और वेतन देखें',
         'Mark and edit attendance': 'हाज़िरी लगाएँ और बदलें',
         'Company settings & closures': 'कंपनी सेटिंग और छुट्टियाँ',
@@ -1646,7 +1651,7 @@ TRANSLATIONS = {
         'Your rate': 'अपना रेट',
         'Archive/Restore': 'संग्रह / वापस लाएँ',
         'Archived': 'संग्रह में',
-        'Assign Worker': 'मज़दूर को नियुक्त करें',
+        'Assign Worker': 'मज़दूर को साइट पर लगाएँ',
         'Assigned Projects': 'दिए गए प्रोजेक्ट',
         'Assigned Sites': 'दी गई साइटें',
         'At least 8 characters': 'कम से कम 8 अक्षर',
@@ -1706,7 +1711,7 @@ TRANSLATIONS = {
         'Mark as inactive — keeps all records':
             'हाज़िरी की सूची से हटेगा, सारा रिकॉर्ड रहेगा',
         'No modifications yet. Promotions, salary changes and category changes are logged here permanently.':
-            'अभी कोई बदलाव नहीं। पदोन्नति, तनख़्वाह और श्रेणी के बदलाव यहाँ हमेशा के लिए दर्ज होते हैं।',
+            'अभी कोई बदलाव नहीं। पद, तनख़्वाह और श्रेणी के बदलाव यहाँ हमेशा के लिए दर्ज होते हैं।',
         'These users log in with their mobile number. They can only mark attendance, scan QR codes and view workers on their assigned sites — nothing else.':
             'ये उपयोगकर्ता अपने मोबाइल नंबर से लॉगिन करते हैं। ये सिर्फ़ हाज़िरी लगा सकते हैं, QR स्कैन कर सकते हैं और अपनी दी गई साइटों के मज़दूर देख सकते हैं — इसके अलावा कुछ नहीं।',
         # Keywords the application stored itself — a pay type, a status, an
@@ -1983,7 +1988,7 @@ TRANSLATIONS = {
             'आधी शिफ़्ट के बाद इतने मिनट तक आधे दिन का रेट चलता है',
         'Hourly Wage': 'घंटे की मज़दूरी',
         'Hours logged × hourly rate × (1 + %)': 'दर्ज घंटे × घंटे का रेट × (1 + %)',
-        'ID Card': 'पहचान पत्र',
+        'ID Card': 'आईडी कार्ड',
         'Individual project': 'एक प्रोजेक्ट',
         'Individual site': 'एक साइट',
         'Join Date': 'भर्ती की तारीख़',
@@ -2008,6 +2013,7 @@ TRANSLATIONS = {
         'Live Insights': 'लाइव जानकारी',
         'Live Reports': 'लाइव रिपोर्ट',
         'Loading day…': 'दिन लोड हो रहा है…',
+        'Try again': 'फिर से करें',
         'Locked': 'बंद',
         'Logo': 'लोगो',
         'Made For Every Worksite': 'हर साइट के लिए बना',
@@ -2044,7 +2050,7 @@ TRANSLATIONS = {
         'No departments yet. The worker form shows six common names until you add your own here.':
             'अभी कोई विभाग नहीं। जब तक आप यहाँ अपने नहीं जोड़ते, मज़दूर के फ़ॉर्म में छह आम नाम दिखते हैं।',
         'No modifications yet. Promotions, salary changes and category changes are recorded here.':
-            'अभी कोई बदलाव नहीं। पदोन्नति, तनख़्वाह और श्रेणी के बदलाव यहाँ दर्ज होते हैं।',
+            'अभी कोई बदलाव नहीं। पद, तनख़्वाह और श्रेणी के बदलाव यहाँ दर्ज होते हैं।',
         'No penalty': 'कोई जुर्माना नहीं',
         'No projects available — add projects in Settings':
             'कोई प्रोजेक्ट नहीं — सेटिंग में प्रोजेक्ट जोड़ें',
@@ -2102,8 +2108,8 @@ TRANSLATIONS = {
         'Project Based': 'ठेका',
         'Project Deadline': 'प्रोजेक्ट की आख़िरी तारीख़',
         'Project name': 'प्रोजेक्ट का नाम',
-        'Promote': 'पदोन्नति',
-        'Promotion (designation + salary)': 'पदोन्नति (पद + तनख़्वाह)',
+        'Promote': 'रेट / पद बदलें',
+        'Promotion (designation + salary)': 'पद और तनख़्वाह बदलें',
         'QR Attendance': 'QR से हाज़िरी',
         'Quick and secure daily check-ins': 'तेज़ और सुरक्षित रोज़ाना हाज़िरी',
         'Re-enter password': 'पासवर्ड दोबारा डालें',
@@ -2474,6 +2480,20 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        'Everybody is marked already. Nothing was changed.': 'सबकी हाज़िरी पहले से लगी है। कुछ नहीं बदला।',
+        'It was so already. Nothing was changed.': 'यह पहले से ऐसा ही था। कुछ नहीं बदला।',
+        'Choose how this worker is paid.': 'मज़दूरी का तरीक़ा चुनें।',
+        'That file is not a picture the app can open. Choose another one.':
+            'यह फ़ाइल फ़ोटो नहीं है, या ऐप इसे खोल नहीं सकता। दूसरी चुनें।',
+        'Not saved: the same thing was being saved from another phone just now. Look, and press again if it is still needed.':
+            'सेव नहीं हुआ: यही चीज़ अभी दूसरे फ़ोन से सेव हो रही थी। देख लें, ज़रूरत हो तो फिर दबाएँ।',
+        'Not saved: something it is about is no longer there. Open the screen again.':
+            'सेव नहीं हुआ: जिस चीज़ के बारे में यह था, वह अब नहीं है। स्क्रीन दोबारा खोलें।',
+        'It was for a day gone by, so the end of each shift was written, not the time now.':
+            'यह बीते दिन की हाज़िरी है, इसलिए हर शिफ़्ट के ख़त्म होने का समय लिखा गया, अभी का नहीं।',
+        'The password was changed, or this login was switched off. Sign in again.':
+            'पासवर्ड बदला गया है, या यह लॉगिन बंद किया गया है। दोबारा लॉगिन करें।',
+        'Password changed. Every other phone has been signed out.': 'पासवर्ड बदल गया। बाक़ी सब फ़ोन से लॉगआउट हो गया।',
         'Attendance unlocked for this closure day.': 'छुट्टी के इस दिन की हाज़िरी खोल दी।',
         'Enter a valid last day.': 'सही आख़िरी दिन लिखें।',
         'That sum is too large. Check it and type it again.': 'रक़म बहुत बड़ी है। देखकर दोबारा लिखें।',
@@ -2605,6 +2625,10 @@ FLASH_MESSAGES = {
         'Account not found for this OTP.': 'इस OTP के लिए खाता नहीं मिला।',
         'OTP verified. Login successful.': 'OTP सही है। लॉगिन हो गया।',
         'Mobile number verified successfully.': 'मोबाइल नंबर की पुष्टि हो गई।',
+        'Could not change password. Please try again.': 'पासवर्ड नहीं बदला। फिर से कोशिश करें।',
+        'Enter a valid number for the pay rate.': 'रेट सही नंबर में लिखें।',
+        'Pay rate cannot be negative.': 'रेट शून्य से कम नहीं हो सकता।',
+        'This date is in the future — attendance cannot be marked yet.': 'यह तारीख़ अभी आई नहीं है, इसलिए हाज़िरी नहीं लग सकती।',
         'Mobile number already registered': 'यह मोबाइल नंबर पहले से रजिस्टर्ड है',
         'Modification note recorded.': 'बदलाव की टिप्पणी दर्ज हो गई।',
         'New QR code generated successfully': 'नया QR कोड बन गया',
@@ -2628,9 +2652,9 @@ FLASH_MESSAGES = {
         'Please choose a valid transaction type.': 'लेन-देन की सही किस्म चुनें।',
         'Please choose an image to upload.': 'अपलोड करने के लिए तस्वीर चुनें।',
         'Please contact the Administrator to make changes.':
-            'बदलाव के लिए एडमिन से कहें।',
+            'बदलाव के लिए मालिक से कहें।',
         'Please contact the Administrator to mark absences or leaves.':
-            'ग़ैरहाज़िरी या छुट्टी लगाने के लिए एडमिन से कहें।',
+            'ग़ैरहाज़िरी या छुट्टी लगाने के लिए मालिक से कहें।',
         'Please enter a valid mobile number': 'सही मोबाइल नंबर डालें',
         'Please enter a valid mobile number for the attendance user.':
             'हाज़िरी वाले यूज़र का सही मोबाइल नंबर डालें।',
@@ -2677,7 +2701,7 @@ FLASH_MESSAGES = {
         'That day is too far ahead.': 'यह तारीख़ बहुत आगे की है।',
         'This has been answered already.': 'इसका जवाब पहले दिया जा चुका है।',
         'This account has been disabled. Please contact the Administrator.':
-            'यह खाता बंद कर दिया गया है। एडमिन से कहें।',
+            'यह खाता बंद कर दिया गया है। मालिक से कहें।',
         'This mobile number is already registered to another account.':
             'यह मोबाइल नंबर किसी और खाते पर पहले से है।',
         'Transaction amount must be greater than zero.':
@@ -2718,7 +2742,7 @@ FLASH_MESSAGES = {
         'Login removed.': 'लॉगिन हटा दिया गया।',
         'This worker had no login.': 'इस मज़दूर का कोई लॉगिन नहीं था।',
         'This login is not linked to a worker record. Please contact the Administrator.':
-            'यह लॉगिन किसी मज़दूर से जुड़ा नहीं है। एडमिन से कहें।',
+            'यह लॉगिन किसी मज़दूर से जुड़ा नहीं है। मालिक से कहें।',
         'That worker is not on your list.': 'यह मज़दूर आपकी सूची में नहीं है।',
         'Powers saved.': 'अधिकार सेव हो गए।',
         'Create a login for this worker first.':
@@ -2785,6 +2809,23 @@ def _hi_money(shape):
         parts = list(match.groups())
         parts[0] = TRANSLATIONS['hi'].get(parts[0], parts[0])
         return shape.format(*parts)
+    return repl
+
+
+#: Words the application itself puts into a slot of a sentence.
+_SLOT_WORDS = {
+    'present': 'हाज़िर', 'late': 'देर से', 'absent': 'ग़ैरहाज़िर', 'leave': 'छुट्टी',
+    'Site': 'साइट', 'Project': 'प्रोजेक्ट', 'Department': 'विभाग', 'Task': 'काम',
+    'archived': 'संग्रह में डाल दिया', 'restored': 'वापस ले आए', 'cancelled': 'रद्द कर दिया',
+}
+
+
+def _hi_words(shape):
+    """A sentence whose slots hold the app's own words, or a name. The words are
+    said in Hindi there as well; "3 मज़दूरों पर “present” लगा दिया" was half a
+    sentence to somebody who reads only Hindi."""
+    def repl(match):
+        return shape.format(*(_SLOT_WORDS.get(part, part) for part in match.groups()))
     return repl
 
 
@@ -3102,22 +3143,46 @@ _FLASH_PATTERNS_SOURCE = {
          r'इस छुट्टी के दिन (\1) हाज़िरी बंद है।'),
         (r'^Attendance user (.+?) saved\. They can log in with their mobile number\.$',
          r'हाज़िरी वाला यूज़र \1 सेव हो गया। वे अपने मोबाइल नंबर से लॉगिन कर सकते हैं।'),
-        (r'^Bulk attendance marked as (.+?) for all workers$',
-         r'सभी मज़दूरों की हाज़िरी “\1” लगा दी गई'),
+        (r'^(\S+) worker\(s\) marked as (.+?)\.$', _hi_words('{0} मज़दूरों पर “{1}” लगा दिया।')),
+        (r'^Pay rate looks wrong — it cannot exceed (\S+)\.$', r'यह रेट सही नहीं लगता। \1 से ज़्यादा नहीं हो सकता।'),
+        (r'^Not saved: one of the boxes is too long\. At most (\d+) letters fit in it\.$',
+         r'सेव नहीं हुआ: एक ख़ाने में बहुत ज़्यादा लिखा है। उसमें \1 अक्षर तक आते हैं।'),
+        (r'^(.+?): the end of the shift was written, (.+?)\. If that is not right, use Adjust times\.$',
+         r'\1: शिफ़्ट ख़त्म होने का समय लिखा गया, \2। सही न हो तो “समय बदलें” दबाएँ।'),
+        (r'^(.+?): the end of the shift was written, (.+?)\. If that is not right, tell the Administrator\.$',
+         r'\1: शिफ़्ट ख़त्म होने का समय लिखा गया, \2। सही न हो तो मालिक को बताएँ।'),
+        (r'^(\S+) worker\(s\) not closed: nobody knows any more when they left\. Write the time in Adjust times\.$',
+         r'\1 मज़दूर कब गए, यह अब पता नहीं चल सकता। “समय बदलें” में उनका समय लिखें।'),
+        (r'^(.+?): nobody knows any more when they left\. Write the time in Adjust times\.$',
+         r'\1 कब गए, यह अब पता नहीं चल सकता। “समय बदलें” में समय लिखें।'),
+        (r'^From (.+?) to (.+?) is (\d+) hours of work\. Check the times\.$',
+         r'\1 से \2 तक \3 घंटे होते हैं। समय दोबारा देखें।'),
+        (r'^(.+?) was marked present on (\S+) day\(s\) before (.+?)\. Those days add no pay now\. '
+         r'If that is not right, put the old joining date back\.$',
+         r'\1 की \3 से पहले \2 दिन की हाज़िरी लगी है। उन दिनों का पैसा अब नहीं जुड़ेगा। अगर यह सही नहीं, तो भर्ती की पुरानी तारीख़ वापस डालें।'),
+        (r'^(\S+) worker\(s\) were marked already and stay as they were\.$',
+         r'\1 मज़दूरों की हाज़िरी पहले से लगी थी, वह नहीं बदली।'),
+        (r'^(.+?) is already marked paid for (.+?)\. Nothing was changed\.$',
+         r'\1 का \2 पहले से “दे दिया” है। कुछ नहीं बदला।'),
+        (r'^(\S+) had been given before, so (\S+) was added now\.$',
+         r'\1 पहले दिए जा चुके थे, इसलिए अब \2 जोड़े गए।'),
+        (r'^(.+?) joined on (.+?), so this is counted in (.+?)\.$',
+         r'\1 \2 को काम पर आए, इसलिए यह \3 के हिसाब में गिना जाएगा।'),
         (r'^Not deleted, because it has been used: (.+)\. Archive it: old records keep the name\.$',
          r'नहीं मिटाया, क्योंकि इस्तेमाल हो चुका है: \1। इसे “संग्रह में डालें”, पुराने रिकॉर्ड में नाम बना रहेगा।'),
         (r'^Leave balance adjusted by (\S+) day\(s\) for (.+?)\.$',
          r'\2 की छुट्टी में \1 दिन का बदलाव किया गया।'),
-        (r'^Promotion recorded for (.+?): (.+)$', r'\1 की तरक़्क़ी दर्ज: \2'),
+        (r'^Promotion recorded for (.+?): (.+)$', lambda m: '%s: बदल दिया। %s' % (
+            m.group(1), m.group(2).replace('Designation: ', 'पद: ').replace('Salary: ', 'रेट: '))),
         (r'^Salary policy saved for (.+?)\.$', r'\1 के लिए तनख़्वाह का नियम सेव हो गया।'),
         (r'^Salary updated for (.+?)\. Payroll recalculates automatically\.$',
          r'\1 की तनख़्वाह बदल दी गई। वेतन अपने-आप दोबारा जुड़ जाएगा।'),
         (r'^Transaction (.+?)\. Payroll updates automatically\.$',
-         r'लेन-देन \1। वेतन अपने-आप बदल जाएगा।'),
+         _hi_words('लेन-देन {0}। वेतन अपने-आप बदल जाएगा।')),
         # Without the promise, for a month that already has money paid
         # against it: the warning that follows says why, so repeating
         # "the pay updates by itself" here would contradict it.
-        (r'^Transaction (.+?)\.$', r'लेन-देन \1।'),
+        (r'^Transaction (.+?)\.$', _hi_words('लेन-देन {0}।')),
         (r'^Worker (.+?) added successfully with ID: (.+)$',
          r'मज़दूर \1 जुड़ गया, आईडी: \2'),
         (r'^Worker (.+?) updated successfully$', r'मज़दूर \1 की जानकारी बदल गई'),
@@ -3140,15 +3205,13 @@ _FLASH_PATTERNS_SOURCE = {
         # beside it says what actually happens.
         (r'^(.+?) of ₹(\S+) saved for (.+?)\.$',
          _hi_money('{2} के लिए {0} ₹{1} सेव हुआ।')),
-        (r'^(.+?) deleted successfully\.$', r'\1 हटा दिया गया।'),
-        (r'^(.+?) name is required\.$', r'\1 का नाम ज़रूरी है।'),
+        (r'^(.+?) deleted successfully\.$', _hi_words('{0}: हटा दिया गया।')),
+        (r'^(.+?) name is required\.$', _hi_words('{0} का नाम ज़रूरी है।')),
         (r'^(.+?) is already here\.$', r'\1 पहले से है।'),
         (r'^(.+?) is already here, but archived\. Restore it below\.$',
          r'\1 पहले से है, पर संग्रह में है। नीचे से वापस लाएँ।'),
-        (r'^(.+?) saved successfully\.$', r'\1 सेव हो गया।'),
-        # 'state' here is whatever the route chose (enabled, archived,
-        # restored...), so this must not insist on a fixed word list.
-        (r'^(.+?) (\S+) successfully\.$', r'\1 \2 कर दिया गया।'),
+        (r'^(.+?) saved successfully\.$', _hi_words('{0}: सेव हो गया।')),
+        (r'^(.+?) (\S+) successfully\.$', _hi_words('{0}: {1}।')),
         (r'^The last day cannot be before (.+)\.$', r'आख़िरी दिन \1 से पहले का नहीं हो सकता।'),
         (r'^(.+?) is marked present on (.+), so the last day cannot be before it\.$',
          r'\1 की \2 को हाज़िरी लगी है, इसलिए आख़िरी दिन उससे पहले का नहीं हो सकता।'),
@@ -3159,10 +3222,14 @@ _FLASH_PATTERNS_SOURCE = {
         (r'^(.+?) has been deactivated\.$', r'\1: काम छोड़ दिया। सारा रिकॉर्ड रखा है।'),
         (r'^(.+?) has been reactivated\.$', r'\1 फिर से काम पर।'),
         (r'^(.+?) has been permanently deleted\.$', r'\1 हमेशा के लिए हटा दिया गया।'),
-        (r'^(.+?) marked as (.+?) — (.+?)\.$',
-         r'\1 पर “\2” लगा दिया गया — \3।'),
-        (r'^(.+?) is now (.+?)\.$', r'\1 अब \2 है।'),
-        (r'^(.+?) assigned to (.+?)\.$', r'\1 को \2 पर लगा दिया गया।'),
+        (r'^(.+?) marked as Paid — (.+?)\.$', r'\1: \2 का पैसा “दे दिया” लिख दिया।'),
+        (r'^(.+?) marked as Pending — (.+?)\.$', r'\1: \2 फिर से “बाक़ी” हो गया।'),
+        (r'^(.+?) is now active\.$', r'\1 का लॉगिन चालू कर दिया।'),
+        (r'^(.+?) is now disabled\.$', r'\1 का लॉगिन बंद कर दिया। उनके फ़ोन में भी अब नहीं खुलेगा।'),
+        (r'^(.+?) is now (.+)\.$', _hi_words('{0}: {1}।')),
+        (r'^(.+?) assigned to project (.+?) and site (.+)\.$', r'\1 को प्रोजेक्ट \2 और साइट \3 पर लगा दिया।'),
+        (r'^(.+?) assigned to project (.+)\.$', r'\1 को प्रोजेक्ट \2 पर लगा दिया।'),
+        (r'^(.+?) assigned to site (.+)\.$', r'\1 को साइट \2 पर लगा दिया।'),
         (r'^(.+?) has no pay rate yet, so payroll will show ₹0 for them '
          r'until one is set\.$',
          r'\1 की मज़दूरी अभी तय नहीं है, इसलिए नियत होने तक वेतन में ₹0 दिखेगा।'),

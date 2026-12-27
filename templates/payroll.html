@@ -370,12 +370,15 @@
                             {{ _('Paid on their account') }}
                         </span>
                         {% elif row.status == 'paid' %}
-                        <button type="submit"
+                        <button type="submit" name="to" value="pending"
                                 class="tap-target px-4 py-2 bg-gray-200 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-300 transition-colors">
                             <i class="fa-solid fa-rotate-left mr-1"></i>{{ _('Mark Pending') }}
                         </button>
                         {% else %}
-                        <button type="submit"
+                        {# Which of the two it is goes with it: from a screen
+                           the phone had kept, it must not turn a paid month
+                           back into an open one. #}
+                        <button type="submit" name="to" value="paid"
                                 class="tap-target px-4 py-2 bg-green-700 text-white rounded-xl text-sm font-medium hover:bg-green-800 transition-colors">
                             <i class="fa-solid fa-check mr-1"></i>{{ _('Mark Paid') }}
                         </button>
@@ -386,6 +389,18 @@
                 <span class="text-xs text-gray-500 italic">{{ _('Generate to enable') }}</span>
                 {% endif %}
             </div>
+            {% if row.rest > 0.5 %}
+            {# Paid in the middle of the month, and he has worked since. There
+               was no way to pay the rest from here but to take the mark off
+               and put it on again. #}
+            <form method="POST" action="{{ url_for('payroll_toggle_paid', record_id=row.record_id) }}" class="mt-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" name="to" value="paid"
+                        class="tap-target w-full px-4 py-2 bg-green-700 text-white rounded-xl text-sm font-medium hover:bg-green-800 transition-colors">
+                    <i class="fa-solid fa-check mr-1"></i>{{ _('The other %(amount)s is paid too') % {'amount': row.rest|money0} }}
+                </button>
+            </form>
+            {% endif %}
 
             {% if pay.policy_note %}
             <p class="text-xs text-gray-500 mt-3 leading-relaxed">{{ pay.policy_note|lnotes }}</p>

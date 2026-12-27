@@ -10,7 +10,7 @@ from flask import Flask, g, request, session
 from flask_compress import Compress
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import inspect, text
+from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import DeclarativeBase
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -388,6 +388,7 @@ SCHEMA_PATCHES = {
         ('assigned_worker_ids', "TEXT"),
         ('can_mark_attendance', "BOOLEAN NOT NULL DEFAULT 0"),
         ('can_record_transactions', "BOOLEAN NOT NULL DEFAULT 0"),
+        ('session_key', "VARCHAR(32)"),
         ('recovery_hash', "VARCHAR(256)"),
         ('recovery_made_at', "DATETIME"),
     ],
@@ -540,6 +541,41 @@ def _scope_unique_constraints_to_account():
                          statement[:60], exc)
 
 
+def _one_row_for_a_day_and_a_month():
+    """One attendance row for a worker's day, one payroll row for his month.
+
+    A table made from the models has both rules. One made before the rule was
+    written has neither, and "Generate payroll" pressed on two phones at the
+    same moment then wrote a month twice: one row was marked paid and the
+    account read the other. A second row without any money in it is a copy and
+    goes. Two rows with money in them are for a person to look at, so they stay
+    and the rule waits."""
+    from models import PayrollRecord
+    key = PayrollRecord.worker_id, PayrollRecord.year, PayrollRecord.month
+    try:
+        for worker_id, year, month in db.session.query(*key).group_by(*key).having(func.count() > 1).all():
+            rows = PayrollRecord.query.filter_by(worker_id=worker_id, year=year, month=month).all()
+            rows.sort(key=lambda r: (r.settled_amount > 0, r.id))
+            for row in rows[:-1]:
+                if not row.settled_amount:
+                    logging.warning('Payroll of worker %s for %s/%s was written twice; dropped the copy %s (net %s)',
+                                    worker_id, month, year, row.id, row.net_pay)
+                    db.session.delete(row)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logging.warning('Months written twice could not be looked at: %s', exc)
+    for name, table, columns in (
+            ('uq_payroll_worker_month', 'payroll_records', 'worker_id, year, month'),
+            ('uq_attendance_worker_date', 'attendance_records', 'worker_id, date')):
+        try:
+            db.session.execute(text('CREATE UNIQUE INDEX IF NOT EXISTS %s ON %s (%s)' % (name, table, columns)))
+            db.session.commit()
+        except Exception as exc:
+            db.session.rollback()
+            logging.warning('%s could not be made: %s', name, exc)
+
+
 def _relax_password_not_null():
     """Supabase-authenticated users have no local password, so users.password_hash
     must be nullable. Existing Postgres databases created it NOT NULL; drop that.
@@ -595,6 +631,8 @@ def _portable_ddl(ddl, is_postgres):
 
 
 def _apply_schema_patches(inspector):
+    """Returns what was added just now, as 'table.column'."""
+    added = set()
     is_postgres = db.engine.url.drivername.startswith('postgresql')
     for table, patches in SCHEMA_PATCHES.items():
         if table not in inspector.get_table_names():
@@ -613,12 +651,44 @@ def _apply_schema_patches(inspector):
             try:
                 db.session.execute(text(statement))
                 db.session.commit()
+                added.add('%s.%s' % (table, column))
                 logging.info("Added %s column to %s", column, table)
             except Exception as exc:
                 db.session.rollback()
                 SCHEMA_PATCH_FAILURES.append('%s.%s' % (table, column))
                 logging.error("Schema patch failed, continuing without it: "
                               "%s — %s", statement, exc)
+    return added
+
+
+def _say_early_money_counts():
+    """Whose figures moved, and by how much, on the owner's list of notices.
+
+    What a man was given before the month he joined in was in no account and on
+    no payslip. It counts now (routes._money_before), so what he is owed is not
+    what it was yesterday, and nobody should have to find that out by himself.
+    Written once, by the first start of the version that began it."""
+    import money
+    from models import Notification, TRANSACTION_EARNING_TYPES, Worker, WorkerTransaction
+    found = {}
+    try:
+        for txn, worker in db.session.query(WorkerTransaction, Worker).join(
+                Worker, Worker.id == WorkerTransaction.worker_id).filter(
+                WorkerTransaction.status == 'active', WorkerTransaction.date < Worker.join_date).order_by(Worker.full_name).all():
+            if txn.date >= worker.join_date.replace(day=1) or (worker.account_from and txn.date < worker.account_from):
+                continue                # of that same month, or in his old balance: in the account already
+            his = found.setdefault(worker.account_id, {}).setdefault(worker.id, [worker.full_name, 0.0])
+            his[1] += float(txn.amount or 0) * (-1 if txn.txn_type in TRANSACTION_EARNING_TYPES else 1)
+        for account_id, people in found.items():
+            db.session.add(Notification(
+                account_id=account_id, category='system', title='Money given before joining counts now',
+                body=' · '.join(['%s %s' % (name, money.money(given)) for name, given in people.values()]
+                                + ['It was in no account until now. See Wages Owed.'])))
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        logging.warning('The notice about early money could not be written: %s', exc)
+
 
 def _drop_closure_date_unique_constraint(inspector):
     """Legacy SQLite databases created closure_days.date with UNIQUE, which
@@ -737,9 +807,10 @@ with app.app_context():
     db.create_all()
 
     inspector = inspect(db.engine)
-    _apply_schema_patches(inspector)
+    _just_added = _apply_schema_patches(inspector)
     _relax_password_not_null()
     _scope_unique_constraints_to_account()
+    _one_row_for_a_day_and_a_month()
     _drop_closure_date_unique_constraint(inspector)
     _enable_supabase_rls()
 
@@ -835,3 +906,7 @@ with app.app_context():
     # data isolation has an owner for existing data. Must run last, after the
     # admin/company rows exist.
     _backfill_multitenant()
+
+    # The column came with the same version (see _say_early_money_counts).
+    if 'users.session_key' in _just_added:
+        _say_early_money_counts()

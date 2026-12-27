@@ -156,8 +156,9 @@ field = form[form.index('name="monthly_working_days"'):][:600]
 check('the add-worker form defaults to 30', 'else 30 }}' in field, True)
 check('and says what the field is actually for',
       'The salary basis is in Settings' in field, True)
-check('the two save handlers default to 30',
-      len(re.findall(r"monthly_working_days'\), 30\)", src)), 2)
+# One place for a new worker and for one who is changed (routes.read_pay).
+check('what is saved without it is 30',
+      len(re.findall(r"monthly_working_days'\), 30\)", src)), 1)
 check('and neither still defaults to 26',
       "monthly_working_days'), 26)" in src, False)
 

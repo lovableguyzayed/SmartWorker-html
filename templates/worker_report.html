@@ -297,14 +297,14 @@
             <div class="report-section-title">{{ _('Leave Balance') }}</div>
             {% if leave_balance %}
             <div class="text-xs space-y-1">
-                <div class="flex justify-between"><span class="text-gray-500">{{ _('Monthly Quota') }}</span><span class="font-medium">{{ leave_balance.monthly_quota }} {{ _('day(s)') }}</span></div>
-                <div class="flex justify-between"><span class="text-gray-500">{{ _('Accrued (since joining)') }}</span><span class="font-medium">{{ leave_balance.accrued_total }}</span></div>
-                <div class="flex justify-between"><span class="text-gray-500">{{ _('Manual Adjustments') }}</span><span class="font-medium">{{ leave_balance.manual_adjustment }}</span></div>
-                <div class="flex justify-between"><span class="text-gray-500">{{ _('Used This Month') }}</span><span class="font-medium">{{ leave_balance.used_this_month }}</span></div>
-                <div class="flex justify-between border-t pt-1"><span class="text-gray-700 font-semibold">{{ _('Available Balance') }}</span><span class="font-bold text-primary">{{ leave_balance.balance_after }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ _('Monthly Quota') }}</span><span class="font-medium">{{ leave_balance.monthly_quota|plain }} {{ _('day(s)') }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ _('Accrued (since joining)') }}</span><span class="font-medium">{{ leave_balance.accrued_total|plain }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ _('Manual Adjustments') }}</span><span class="font-medium">{{ leave_balance.manual_adjustment|plain }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ _('Used This Month') }}</span><span class="font-medium">{{ leave_balance.used_this_month|plain }}</span></div>
+                <div class="flex justify-between border-t pt-1"><span class="text-gray-700 font-semibold">{{ _('Available Balance') }}</span><span class="font-bold text-primary">{{ leave_balance.balance_after|plain }}</span></div>
                 {# "Available" is only available if carry-forward is on. #}
                 {% if not leave_balance.carry_forward %}
-                <div class="text-[0.65rem] text-gray-500 pt-1">{{ _('Carry-forward is off, so only each month\'s own quota of %(quota)s day(s) is paid.') % {'quota': leave_balance.monthly_quota} }}</div>
+                <div class="text-[0.65rem] text-gray-500 pt-1">{{ _('Carry-forward is off, so only each month\'s own quota of %(quota)s day(s) is paid.') % {'quota': leave_balance.monthly_quota|plain} }}</div>
                 {% endif %}
             </div>
             {% else %}
@@ -395,8 +395,12 @@
             <tbody>
                 <tr><td>{{ _('Monthly fixed salary') }}</td><td class="num font-semibold">{{ sb.monthly_salary|money2 }}</td></tr>
                 <tr><td>{{ _('Calculation basis') }}</td><td class="num">{{ _(salary_basis_label) }} ({{ sb.basis_days }} {{ _('days') }})</td></tr>
-                <tr><td>{{ _('Daily salary (exact)') }}</td><td class="num">₹{{ "%.4f"|format(sb.daily_rate_exact) }}</td></tr>
+                {% if (sb.daily_rate_exact - sb.daily_rate)|abs >= 0.00005 %}
+                <tr><td>{{ _('Daily salary (exact)') }}</td><td class="num">₹{{ sb.daily_rate_exact|round(4)|plain }}</td></tr>
                 <tr><td>{{ _('Daily salary (rounded)') }}</td><td class="num font-semibold">{{ sb.daily_rate|money2 }}</td></tr>
+                {% else %}
+                <tr><td>{{ _('Daily salary') }}</td><td class="num font-semibold">{{ sb.daily_rate|money2 }}</td></tr>
+                {% endif %}
                 <tr><td>{{ _('Total calendar days') }}</td><td class="num">{{ sb.total_calendar_days }}</td></tr>
                 <tr><td>{{ _('Eligible salary days') }}</td><td class="num">{{ sb.eligible_days }}</td></tr>
                 <tr><td>{{ _('Present days') }}</td><td class="num">{{ sb.present_days + sb.late_days }}</td></tr>
@@ -462,7 +466,7 @@
                 <tr class="{{ 'line-through opacity-50' if t.status == 'cancelled' else '' }}">
                     <td>{{ t.date|ldate('%d %b %y') }}</td>
                     <td>{{ _(type_labels.get(t.txn_type, t.txn_type)) }}</td>
-                    <td>{{ t.description or '—' }}</td>
+                    <td>{{ t|lsaid or '—' }}</td>
                     <td class="num font-semibold {{ 'text-green-700' if t.is_earning else 'text-red-700' }}">
                         {{ '+' if t.is_earning else '−' }}{{ t.amount|money }}
                     </td>

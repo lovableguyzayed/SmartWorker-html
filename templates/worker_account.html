@@ -25,8 +25,11 @@
     </div>
 
     <div class="mt-4 bg-white/15 border border-white/25 rounded-2xl p-4">
-        <div class="text-xs uppercase tracking-wide opacity-80">{{ _('Still owed') }}</div>
-        <div data-owed="{{ worker.id }}" data-base="{{ statement.outstanding }}" class="text-3xl font-bold mt-1">{{ statement.outstanding|money }}</div>
+        {# Below nothing he has had more than he earned: said in words, not with
+           a minus sign. waiting.js changes the word with the figure. #}
+        <div data-owed-word="{{ worker.id }}" data-still="{{ _('Still owed') }}" data-over="{{ _('Took more than earned') }}"
+             class="text-xs uppercase tracking-wide opacity-80">{{ _('Took more than earned') if statement.outstanding < 0 else _('Still owed') }}</div>
+        <div data-owed="{{ worker.id }}" data-base="{{ statement.outstanding }}" class="text-3xl font-bold mt-1">{{ statement.outstanding|abs|money }}</div>
         <div class="hidden text-sm font-medium mt-1" data-owed-note="{{ worker.id }}"></div>
         <div class="text-xs opacity-90 mt-2">
             {% if statement.opening %}{{ _('Old balance') }} {{ statement.opening|money }} · {% endif %}
@@ -175,7 +178,8 @@
                            value="{{ url_for('worker_account', worker_id=worker.id) }}">
                     <button type="submit"
                             class="tap-target text-[11px] font-medium text-accent underline">
-                        {{ _('Confirm I received this') }}
+                        {# The worker's own word, or the word of whoever paid him. #}
+                        {{ _('Confirm I received this') if current_user.worker_id == worker.id else _('Write: handed over in person') }}
                     </button>
                 </form>
                 {% else %}
@@ -194,7 +198,9 @@
             </span>
         </div>
 
-        <a href="{{ url_for('payroll_slip', worker_id=worker.id, month=row.month, year=row.year) }}"
+        {# The payslip screen is the office's; a worker login has its own. #}
+        <a href="{{ url_for('worker_payslip', month=row.month, year=row.year) if current_user.is_worker and current_user.worker_id == worker.id
+                    else url_for('payroll_slip', worker_id=worker.id, month=row.month, year=row.year) }}"
            class="tap-target mt-3 flex items-center justify-center gap-2 text-sm text-accent font-medium">
             <i class="fa-solid fa-file-invoice"></i>{{ _('Open payslip') }}
         </a>

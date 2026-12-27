@@ -35,7 +35,7 @@
             <select name="worker" data-act="submit-form" class="p-2.5 bg-white/20 border border-white/30 rounded-xl text-white text-sm">
                 <option value="0" class="text-gray-800">{{ _('All workers') }}</option>
                 {% for w in workers %}
-                <option value="{{ w.id }}" {{ 'selected' if w.id == worker_filter }} class="text-gray-800">{{ w.full_name }} ({{ w.worker_id }})</option>
+                <option value="{{ w.id }}" {{ 'selected' if w.id == worker_filter }} class="text-gray-800">{{ w.full_name }} ({{ w.worker_id }}){% if w.status != 'active' %} · {{ _('Has left') }}{% endif %}</option>
                 {% endfor %}
             </select>
         </form>
@@ -83,7 +83,7 @@
                             {{ _(type_labels.get(txn.txn_type, txn.txn_type)) }} • {{ txn.date|ldate('%d %b %Y') }}
                             {% if txn.status == 'cancelled' %} • <span class="text-red-700 font-medium">{{ _('Cancelled') }}</span>{% endif %}
                         </div>
-                        {% if txn.description %}<div class="text-xs text-gray-500 truncate">{{ txn.description }}</div>{% endif %}
+                        {% if txn|lsaid %}<div class="text-xs text-gray-500 truncate">{{ txn|lsaid }}</div>{% endif %}
                         {# How the money moved and what it can be matched
                            against in a bank statement. #}
                         {% if txn.payment_mode or txn.reference_no %}
@@ -115,7 +115,7 @@
                         <form method="POST" action="{{ url_for('transactions_cancel', txn_id=txn.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="redirect_to" value="{{ request.full_path }}">
-                            <button class="tap-target w-7 h-7 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Cancel / Restore') }}"><i class="fa-solid fa-ban text-xs"></i></button>
+                            <button name="to" value="{{ 'active' if txn.status == 'cancelled' else 'cancelled' }}" aria-label="{{ _('Bring it back') if txn.status == 'cancelled' else _('Cancel this entry') }}" class="tap-target w-7 h-7 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-ban text-xs"></i></button>
                         </form>
                         <form method="POST" action="{{ url_for('transactions_delete', txn_id=txn.id) }}" data-confirm="{{ _('Delete this transaction permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -127,6 +127,21 @@
         {% endfor %}
     </div>
     <p class="ms-hint">{{ _('Press and hold a transaction to select several at once.') }}</p>
+    {% if last_page > 1 %}
+    <nav class="flex items-center justify-between gap-3 mt-4" aria-label="{{ _('Transactions') }}">
+        {% macro turn(to, label, back) %}
+        {% if 1 <= to <= last_page %}
+        <a href="{{ url_for('transactions', page=to, month=month, year=year, worker=worker_filter or none) }}"
+           class="tap-target flex-1 flex items-center justify-center gap-2 p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
+            {% if back %}<i class="fa-solid fa-chevron-left"></i>{% endif %}{{ label }}{% if not back %}<i class="fa-solid fa-chevron-right"></i>{% endif %}
+        </a>
+        {% else %}<span class="flex-1"></span>{% endif %}
+        {% endmacro %}
+        {{ turn(page - 1, _('Previous'), true) }}
+        <span class="text-xs text-gray-500 shrink-0">{{ shown_from }}&ndash;{{ shown_from + transactions|length - 1 }} / {{ total_rows }}</span>
+        {{ turn(page + 1, _('Next'), false) }}
+    </nav>
+    {% endif %}
 
     {% with sel_scope = 'transactions',
             sel_endpoint = url_for('bulk_action', scope='transactions'),
@@ -170,7 +185,7 @@
                     <select name="worker_id" id="txn-worker" required class="w-full p-3 border border-lightGray rounded-xl">
                         <option value="">{{ _('Select worker…') }}</option>
                         {% for w in workers %}
-                        <option value="{{ w.id }}" data-ask-above="{{ ask_above_for(w) }}">{{ w.full_name }} ({{ w.worker_id }})</option>
+                        <option value="{{ w.id }}" data-ask-above="{{ ask_above_for(w) }}">{{ w.full_name }} ({{ w.worker_id }}){% if w.status != 'active' %} · {{ _('Has left') }}{% endif %}</option>
                         {% endfor %}
                     </select>
                 </div>

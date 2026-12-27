@@ -1,0 +1,157 @@
+"""A new password puts every other phone out, and so does switching a login off.
+
+The owner's password changed because somebody else knew it: that somebody's
+phone stayed signed in, for thirty days and more, and could download the whole
+business. A munshi switched off in Settings went on marking attendance on the
+phone he was signed in on, and a mukadam who had left went on with his team.
+
+Runs on a database of its own, made here and thrown away.
+"""
+import io
+import os
+import sys
+import tempfile
+import zipfile
+from datetime import date, time, timedelta
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+sys.path.insert(0, ROOT)
+os.environ['DATABASE_URL'] = 'sqlite:///' + os.path.join(tempfile.mkdtemp(), 't.db')
+os.environ.setdefault('SESSION_SECRET', 'test')
+os.environ['ADMIN_DEFAULT_PASSWORD'] = 'seed-pass-123'
+os.environ.pop('SMS_PROVIDER', None)
+
+import logging  # noqa: E402
+import main  # noqa: E402,F401
+import authguard  # noqa: E402
+import models as m  # noqa: E402
+import routes as R  # noqa: E402
+from app import app, db  # noqa: E402
+
+logging.disable(logging.CRITICAL)
+app.config['WTF_CSRF_ENABLED'] = False
+fails = []
+T = R.today_ist()
+OWNER, MUNSHI, MUKADAM = '9811102401', '9811102402', '9811102403'
+
+
+def check(label, got, want=True):
+    if got == want:
+        print('  PASS ' + label)
+    else:
+        fails.append(label)
+        print('  FAIL %s\n       got  %r\n       want %r' % (label, got, want))
+
+
+with app.app_context():
+    ACC = R.create_owner('Zz Malik', OWNER, 'Zz', None, 'malik12345').account_id
+    ids = []
+    for n in range(3):
+        w = m.Worker(account_id=ACC, worker_id='SO%d' % n, full_name='Zz %d' % n, phone='981150000%d' % n, department='Crushing', position='Helper',
+                     employee_type='Daily Wage', status='active', join_date=T - timedelta(days=30), pay_type='daily', daily_rate=500,
+                     start_time=time(9), end_time=time(18))
+        db.session.add(w)
+        db.session.flush()
+        ids.append(w.id)
+    for mobile, role, more in ((MUNSHI, 'attendance', {}), (MUKADAM, 'worker', dict(worker_id=ids[0], can_mark_attendance=True, can_record_transactions=True,
+                                                                                   assigned_worker_ids=str(ids[1])))):
+        u = m.User(username=mobile, email=mobile + '@x.test', phone=mobile, full_name='Zz ' + role, role=role, account_id=ACC, **more)
+        u.set_password('malik12345')
+        db.session.add(u)
+    db.session.commit()
+    munshi_id = m.User.query.filter_by(phone=MUNSHI).one().id
+
+
+def sign_in(mobile, password='malik12345'):
+    authguard.reset_for_tests()
+    c = app.test_client()
+    r = c.post('/login', data={'username': mobile, 'password': password})
+    c.came_in = '/login' not in (r.headers.get('Location') or '/login')
+    with c.session_transaction() as s:
+        s['lang'] = 'en'
+    return c
+
+
+def inside(c, path='/dashboard'):
+    r = c.get(path)
+    return r.status_code == 200, r.headers.get('X-Signed-Out')
+
+
+def marked(who):
+    with app.app_context():
+        return m.AttendanceRecord.query.execution_options(include_all_tenants=True).filter_by(worker_id=who, date=T).count()
+
+
+print('== everybody who is signed in today stays signed in ==')
+with app.app_context():                     # as every row was before this was written
+    m.User.query.filter_by(phone=OWNER).one().session_key = None
+    db.session.commit()
+mine, other = sign_in(OWNER), sign_in(OWNER)
+with mine.session_transaction() as s:
+    check('a login of before says only its number', s['_user_id'].isdigit())
+check('and is good', (inside(mine), inside(other)), ((True, None), (True, None)))
+
+print('\n== the password is changed on one phone ==')
+page = mine.post('/profile', data=dict(action='change_password', current_password='malik12345', new_password='naya12345',
+                                       confirm_password='naya12345'), follow_redirects=True).get_data(as_text=True)
+check('it says what that does', 'Every other phone has been signed out.' in page)
+check('this phone is still in', inside(mine), (True, None))
+check('the other is out, and told to forget what it keeps', inside(other), (False, '1'))
+check('  the whole business cannot be downloaded there any more', other.get('/settings/backup').status_code, 302)
+page = other.get('/login', follow_redirects=True).get_data(as_text=True)
+check('  and the sign-in screen says why', 'The password was changed, or this login was switched off. Sign in again.' in page)
+check('the old password opens nothing', sign_in(OWNER).came_in, False)
+check('the new one does', sign_in(OWNER, 'naya12345').came_in, True)
+page = mine.post('/profile', data=dict(action='change_password', current_password='galat12345', new_password='doosra12345',
+                                       confirm_password='doosra12345'), follow_redirects=True).get_data(as_text=True)
+check('a wrong old password changes nothing and puts nobody out', ('Current password is incorrect' in page, inside(mine)), (True, (True, None)))
+
+print('\n== nobody signed in at all ==')
+stranger = app.test_client()
+check('is only sent to sign in, with nothing said of a password', (stranger.get('/dashboard').status_code,
+      'The password was changed' in stranger.get('/login').get_data(as_text=True)), (302, False))
+
+print('\n== a munshi is switched off ==')
+munshi = sign_in(MUNSHI)
+check('he can mark', (munshi.post('/mark_attendance', data=dict(worker_id=ids[1], date=T.isoformat(), status='present')).status_code, marked(ids[1])), (302, 1))
+page = mine.post('/settings/attendance_user/%d/toggle' % munshi_id, data={'to': 'disabled'}, follow_redirects=True).get_data(as_text=True)
+check('the owner is told it is off', 'is now disabled' in page)
+munshi.post('/mark_attendance', data=dict(worker_id=ids[2], date=T.isoformat(), status='present'))
+check('the phone in his hand marks nobody any more', (inside(munshi, '/workers')[0], marked(ids[2])), (False, 0))
+got = munshi.post('/api/mark_attendance', data=dict(worker_id=ids[2], date=T.isoformat(), status='present'), headers={'Accept': 'application/json'})
+check('nor does an entry that waited on it', (got.status_code != 200 or not (got.get_json(silent=True) or {}).get('success'), marked(ids[2])), (True, 0))
+mine.post('/settings/attendance_user/%d/toggle' % munshi_id, data={'to': 'disabled'})
+check('pressed twice he is still off', sign_in(MUNSHI).came_in, False)
+mine.post('/settings/attendance_user/%d/toggle' % munshi_id, data={'to': 'active'})
+check('on again: he signs in anew', (inside(munshi, '/workers')[0], sign_in(MUNSHI).came_in), (False, True))
+
+print('\n== a mukadam who has left ==')
+mukadam = sign_in(MUKADAM)
+team = mukadam.get('/me/team')
+check('while he works here he has his team', (team.status_code, 'Zz 1' in team.get_data(as_text=True)), (200, True))
+mine.post('/worker/%d/deactivate' % ids[0], data={'to': 'inactive', 'left_on': T.isoformat()})
+with app.app_context():
+    gone = db.session.get(m.Worker, ids[0]).status
+check('he leaves', gone, 'inactive')
+
+
+with app.app_context():                     # one who is not marked yet
+    m.AttendanceRecord.query.execution_options(include_all_tenants=True).filter_by(worker_id=ids[1]).delete()
+    db.session.commit()
+mukadam.post('/me/team/mark', data=dict(worker_id=ids[1], date=T.isoformat(), status='present'))
+mukadam.post('/me/team/transaction', data=dict(worker_id=ids[1], txn_type='advance', amount='500', date=T.isoformat()))
+with app.app_context():
+    money = m.WorkerTransaction.query.execution_options(include_all_tenants=True).count()
+check('no team, no marks, no advances', (mukadam.get('/me/team').status_code, marked(ids[1]), money), (302, 0, 0))
+check('his own pay he still sees', mukadam.get('/me').status_code, 200)
+
+print('\n== the key itself ==')
+page = mine.get('/settings/backup')
+with app.app_context():
+    key = m.User.query.filter_by(phone=OWNER).one().session_key
+with zipfile.ZipFile(io.BytesIO(page.data)) as box:
+    inside_it = b' '.join(box.read(name) for name in box.namelist())
+check('is in no backup', (len(key) >= 16, len(inside_it) > 1000, key.encode() in inside_it, b'session_key' in inside_it), (True, True, False, False))
+
+print('\n%s' % ('ALL PASS' if not fails else '%d FAILED: %s' % (len(fails), '; '.join(fails))))
+sys.exit(1 if fails else 0)

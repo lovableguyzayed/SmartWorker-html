@@ -563,8 +563,56 @@ const NativeShell = {
             action.search = new URLSearchParams(fd).toString();
             this.visit(action.href);
         } else {
-            this.visit(action.href, { method, body: fd, form });
+            this.visit(action.href, { method, body: fd, form, pressed: sub });
         }
+    },
+
+    /* Where a button was pressed: the card it is on, and how far down the
+     * screen that card was.
+     *
+     * "Paid" on the thirtieth man of a list answers with the same list, drawn
+     * again from the top. Thirty men meant scrolling down thirty times. */
+    placeOf(form) {
+        const card = form && form.closest('[data-ms-item]');
+        return { path: location.pathname, y: window.scrollY,
+                 item: card && card.dataset.msItem, top: card ? card.getBoundingClientRect().top : 0 };
+    },
+
+    backTo(place) {
+        const card = place.item && document.querySelector('[data-ms-item="' + place.item + '"]');
+        if (!card) return window.scrollTo(0, place.y);
+        // Again on the next frames: the cards of a long list get their real
+        // height only as they come into sight (content-visibility), and the
+        // first jump lands a card or so away.
+        let left = 5;
+        const jump = () => {
+            window.scrollBy(0, card.getBoundingClientRect().top - place.top);
+            left -= 1;
+            if (left && card.isConnected) requestAnimationFrame(jump);
+        };
+        jump();
+    },
+
+    /* The press was heard. Nothing is drawn while a screen is on its way (see
+     * the note above initAndroidBack), and most are here at once, off the
+     * phone. On a weak line one that is not took eight seconds, in which
+     * nothing at all changed: it was pressed again, or given up. So the button
+     * itself dims soon, and a wait of more than a second is put in words. */
+    waiting(button, saving) {
+        const soon = setTimeout(() => { if (button) button.setAttribute('aria-busy', 'true'); }, 300);
+        const later = setTimeout(() => {
+            const pill = document.createElement('div');
+            pill.className = 'wait-pill';
+            pill.setAttribute('role', 'status');
+            pill.textContent = saving ? syncText('saving', 'Saving…') : syncText('opening', 'Opening…');
+            document.body.appendChild(pill);
+        }, 1200);
+        return () => {
+            clearTimeout(soon);
+            clearTimeout(later);
+            if (button) button.removeAttribute('aria-busy');
+            document.querySelectorAll('.wait-pill').forEach((pill) => pill.remove());
+        };
     },
 
     /* Where the reader had got to on the screen they are leaving.
@@ -583,8 +631,19 @@ const NativeShell = {
     },
 
     async visit(href, opts = {}) {
-        if (this.navigating) return;
+        const saving = (opts.method || 'GET') !== 'GET';
+        if (this.navigating) {
+            // Another screen was asked for while one is on its way: the last
+            // press is the one that is meant. Something being saved is let finish.
+            if (saving || !this.opening || this.opening.href === href) return;
+            this.opening.stop.abort();
+        }
+        const stop = saving ? null : new AbortController();
+        this.opening = saving ? null : { href, stop };
         this.navigating = true;
+        const turn = this.turn = (this.turn || 0) + 1;
+        const place = saving ? this.placeOf(opts.form) : null;
+        const heard = this.waiting(opts.pressed, saving);
         // Before anything is fetched: once the body is replaced the old
         // scroll position is unrecoverable.
         if (opts.push !== false) this.saveScroll();
@@ -597,6 +656,7 @@ const NativeShell = {
                 credentials: 'same-origin',
                 headers: { 'Accept': 'text/html' },
                 redirect: 'follow',
+                signal: stop && stop.signal,
             });
             // A file, reached by a link as if it were a screen. Saved, not drawn.
             const kind = res.headers.get('Content-Disposition') || '';
@@ -615,31 +675,57 @@ const NativeShell = {
                     'No internet. This screen is not on this phone yet.'), 'warning');
                 return;
             }
-            const html = await res.text();
-            this.render(html, res.url || href, opts.push !== false);
+            const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+            await this.fetchAssets(doc);
+            if (turn !== this.turn) return;
+            heard();
+            this.render(doc, res.url || href, opts.push !== false, place);
         } catch (err) {
+            if (turn !== this.turn) return;      // given up for a later press
             // No network and no cache — do a real navigation as last resort
             this.navigating = false;
             if ((opts.method || 'GET') === 'GET') location.href = href;
             else if (window.keepUnsentForm) await window.keepUnsentForm(href, opts.body, opts.form);
             return;
+        } finally {
+            heard();
         }
         this.navigating = false;
     },
 
-    render(html, url, push) {
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-
-        // Merge page-specific head assets (jsPDF, QR library…)
+    /* What a screen brings with it: the PDF maker, the QR reader.
+     *
+     * It has to be there before the screen's own script runs, as it is when a
+     * page is opened the ordinary way. The first payslip opened by a tap ran
+     * ahead of it, and had no PDF and nothing to share until the app was closed
+     * and opened again. One that did not arrive is asked for again next time. */
+    async fetchAssets(doc) {
+        const coming = [];
         doc.querySelectorAll('head link[rel="stylesheet"], head script[src]').forEach((node) => {
-            const key = node.src || node.href;
-            if (key) {
-                const path = new URL(key, location.href).pathname;
-                if (this.loadedAssets.has(path)) return;
-                this.loadedAssets.add(path);
+            const path = new URL(node.src || node.href, location.href).pathname;
+            if (this.loadedAssets.has(path)) return;
+            this.loadedAssets.add(path);
+            const live = this.executable(node);
+            if (live.tagName === 'SCRIPT') {
+                live.async = false;             // in the order they are written
+                coming.push(new Promise((done) => {
+                    live.onload = done;
+                    live.onerror = () => { this.loadedAssets.delete(path); done(); };
+                }));
             }
-            document.head.appendChild(this.executable(node));
+            document.head.appendChild(live);
         });
+        if (coming.length) await Promise.race([Promise.all(coming), new Promise((go) => setTimeout(go, 10000))]);
+    },
+
+    /* `screen`: the page, read already, or its text when it is the one that is
+     * open, come again with newer figures (onphone.js). */
+    render(screen, url, push, place) {
+        let doc = screen;
+        if (typeof screen === 'string') {
+            doc = new DOMParser().parseFromString(screen, 'text/html');
+            this.fetchAssets(doc);
+        }
 
         // A screen's own <style> leaves with it. They used to be added and
         // never removed, so every screen visited went on styling every
@@ -705,15 +791,17 @@ const NativeShell = {
             old.replaceWith(this.executable(source));
         });
 
-        if (push && url !== location.href) history.pushState({}, '', url);
+        // Something saved, and the same screen again: not somewhere new.
+        const same = place && new URL(url, location.href).pathname === place.path;
+        if (push && url !== location.href && !same) history.pushState({}, '', url);
         else if (push) history.replaceState({}, '', url);
 
         // Going back puts the reader where they were; going forward starts
         // at the top. A list you had scrolled half way down and must scroll
         // again after a glance at one row is the clearest sign that these
         // are pages and not screens.
-        const y = (!push && history.state && history.state.y) || 0;
-        window.scrollTo(0, y);
+        if (same) this.backTo(place);
+        else window.scrollTo(0, (!push && history.state && history.state.y) || 0);
 
         this.animate(this.back);
         document.dispatchEvent(new Event('page:load'));

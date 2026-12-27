@@ -21,7 +21,7 @@ from flask import jsonify, request
 from flask_login import current_user, login_required
 
 from app import app, db
-from timeutil import now_ist, today_ist
+from timeutil import today_ist
 from models import (AttendanceRecord, ClosureDay, Department, LeaveAdjustment,
                     Notification, PayrollRecord, Project, ProjectAssignment,
                     Site, User, WorkTask, Worker, WorkerModification,
@@ -149,6 +149,7 @@ def _bulk_attendance(action):
     skipped_locked = 0
     overtime_total = 0
     written = 0
+    ends = unknown = 0
     marked = []          # the workers actually written to, for the admin notice
 
     for worker in targets:
@@ -162,13 +163,13 @@ def _bulk_attendance(action):
         if action == 'close':
             # Bank overtime by checking out an open shift. Not a status change,
             # so attendance users may do it.
-            if not (record and record.check_in_time and not record.check_out_time
-                    and record.status in ('present', 'late')):
+            if not R._shift_is_open(record):
                 continue
-            record.check_out_time = R._attendance_timestamp(on_date)
-            record.overtime_minutes = R.calculate_overtime_minutes_for_record(worker, record)
-            record.marked_by = current_user.id
-            record.marked_via = 'bulk'
+            wrote = R.close_shift(worker, record, 'bulk')
+            unknown += wrote is None
+            if not wrote:
+                continue
+            ends += wrote == 'end'
             overtime_total += record.overtime_minutes or 0
             changed += 1
             marked.append(worker)
@@ -196,7 +197,7 @@ def _bulk_attendance(action):
             record.check_out_time = None
             record.overtime_minutes = 0
             record.late_minutes = 0
-            record.leave_type = (request.form.get('leave_type') or 'casual') if action == 'leave' else None
+            record.leave_type = (R.leave_kind(request.form.get('leave_type')) or 'casual') if action == 'leave' else None
 
         if action != 'half_day':
             record.status = action
@@ -249,7 +250,8 @@ def _bulk_attendance(action):
         messages.append(_msg(text))
         if written:
             messages.append(_msg(R.REGISTER_NOTE, 'info'))
-    else:
+    messages += [_msg(m['text'], m['category']) for m in R.shifts_closed_later(ends, unknown)]
+    if not messages:
         messages.append(_msg('No records needed updating.', 'info'))
     if skipped_locked:
         messages.append(_msg(f'{skipped_locked} skipped — locked by a closure day.', 'warning'))
@@ -388,6 +390,7 @@ def _bulk_payroll(action):
         # Reuse the same builder the single "Generate payroll" button uses, so
         # a bulk run and a full run can never produce different numbers for
         # the same worker and month.
+        R.one_at_a_time()
         rows, _totals, _meta = R._build_payroll_rows(month, year)
         wanted = set(worker_ids)
         saved = 0
@@ -395,18 +398,9 @@ def _bulk_payroll(action):
             worker = row['worker']
             if worker.id not in wanted:
                 continue
-            pay, att = row['pay_summary'], row['att_summary']
             record = PayrollRecord.query.filter_by(
                 worker_id=worker.id, month=month, year=year).first()
-            fields = dict(
-                total_days=att['total_marked_days'],
-                present_days=pay['paid_days'],
-                overtime_hours=round(pay['overtime_minutes'] / 60.0, 2),
-                gross_pay=row['gross_pay'],
-                deductions=row['deductions'],
-                net_pay=row['net_pay'],
-                **R.rules_to_keep(pay),
-            )
+            fields = R.figures_to_keep(row['att_summary'], row['pay_summary'])
             if record:
                 # Re-generating must not silently un-pay a record money has
                 # already gone out against — a part-paid month included, or
@@ -425,6 +419,7 @@ def _bulk_payroll(action):
         return _reply([_msg(f'Generated payroll for {saved} {_plural(saved, "worker")}.')])
 
     if action in ('paid', 'pending'):
+        R.one_at_a_time()
         rows = PayrollRecord.query.filter(
             PayrollRecord.worker_id.in_(worker_ids),
             PayrollRecord.month == month,
@@ -435,30 +430,26 @@ def _bulk_payroll(action):
         drawn = 0
         topped_up = 0
         for row in rows:
-            due = round(float(row.net_pay or 0), 2)
-            # A month already drawn as advances has nothing to hand over,
-            # and writing its negative net as money paid would wipe the
-            # debt out of the worker's account. Skipped, and counted, so
-            # selecting the whole month still does the right thing for
-            # everybody else.
-            if action == 'paid' and due < -0.005:
-                drawn += 1
-                continue
             # The money has to move with the status. Setting one without the
             # other leaves a row whose badge says Pending above a figure
             # saying ₹11,500 was paid, and the running account believes the
-            # figure.
-            # What is already on the account is left out of what the account
-            # adds; see routes.declare_paid. 'pending' clears only the mark,
-            # and the account keeps whatever was really handed over.
-            if action == 'paid':
-                if R.declare_paid(row, due) > 0.005:
-                    topped_up += 1
-            else:
-                row.paid_amount = 0.0
-                row.paid_on_account = 0.0
-            row.status = action
-            row.finalized_at = now_ist() if action == 'paid' else None
+            # figure. Both are routes.pay_whole_month and reopen_month, the
+            # same as the button on one row: at today's figure, without what
+            # is already on the account, and never less than he has had.
+            if action == 'pending':
+                R.reopen_month(row)
+                continue
+            # Paid already: closed at what was handed over then.
+            if row.payment_state == 'paid':
+                continue
+            # A month already drawn as advances has nothing to hand over.
+            # Skipped, and counted, so selecting the whole month still does
+            # the right thing for everybody else.
+            done = R.pay_whole_month(row)
+            if done is None:
+                drawn += 1
+            elif done[1] > 0.005:
+                topped_up += 1
         db.session.commit()
         done = len(rows) - drawn
         noun = _plural(done, 'record')

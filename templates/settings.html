@@ -86,7 +86,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Company Name') }}</label>
-                    <input type="text" name="name" value="{{ company.name if company else '' }}" required
+                    <input type="text" name="name" maxlength="150" value="{{ company.name if company else '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
                 <div>
@@ -96,29 +96,29 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Phone') }}</label>
-                        <input type="tel" name="phone" value="{{ company.phone or '' if company else '' }}"
+                        <input type="tel" name="phone" maxlength="30" value="{{ company.phone or '' if company else '' }}"
                                class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Email') }}</label>
-                        <input type="email" name="email" value="{{ company.email or '' if company else '' }}"
+                        <input type="email" name="email" maxlength="120" value="{{ company.email or '' if company else '' }}"
                                class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                     </div>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Website') }} <span class="text-gray-500">{{ _('(optional)') }}</span></label>
-                    <input type="text" name="website" value="{{ company.website or '' if company else '' }}"
+                    <input type="text" name="website" maxlength="150" value="{{ company.website or '' if company else '' }}"
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('GST No.') }} <span class="text-gray-500">{{ _('(optional)') }}</span></label>
-                        <input type="text" name="gst_number" value="{{ company.gst_number or '' if company else '' }}"
+                        <input type="text" name="gst_number" maxlength="50" value="{{ company.gst_number or '' if company else '' }}"
                                class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Reg. No.') }} <span class="text-gray-500">{{ _('(optional)') }}</span></label>
-                        <input type="text" name="registration_number" value="{{ company.registration_number or '' if company else '' }}"
+                        <input type="text" name="registration_number" maxlength="50" value="{{ company.registration_number or '' if company else '' }}"
                                class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                     </div>
                 </div>
@@ -174,14 +174,14 @@
             <form method="POST" action="{{ url_for('settings_site_save') }}" class="space-y-3" id="site-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="id" id="site-id" value="">
-                <input type="text" name="name" id="site-name" placeholder="{{ _('Site name') }}" required
+                <input type="text" name="name" maxlength="150" id="site-name" placeholder="{{ _('Site name') }}" required
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <input type="text" name="address" id="site-address" placeholder="{{ _('Address (optional)') }}"
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <div class="grid grid-cols-2 gap-3">
-                    <input type="text" name="contact_person" id="site-contact" placeholder="{{ _('Contact person') }}"
+                    <input type="text" name="contact_person" maxlength="100" id="site-contact" placeholder="{{ _('Contact person') }}"
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
-                    <input type="tel" name="contact_phone" id="site-phone" placeholder="{{ _('Contact phone') }}"
+                    <input type="tel" name="contact_phone" maxlength="30" id="site-phone" placeholder="{{ _('Contact phone') }}"
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 </div>
                 <button type="submit" class="w-full bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Save Site') }}</button>
@@ -204,7 +204,7 @@
                                 class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>
                         <form method="POST" action="{{ url_for('settings_site_archive', entity_id=site.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Archive/Restore') }}"><i class="fa-solid fa-box-archive text-xs"></i></button>
+                            <button name="to" value="{{ 'active' if site.status == 'archived' else 'archived' }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Archive/Restore') }}"><i class="fa-solid fa-box-archive text-xs"></i></button>
                         </form>
                         <form method="POST" action="{{ url_for('settings_site_delete', entity_id=site.id) }}" data-confirm="{{ _('Delete this site permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -226,7 +226,7 @@
             <form method="POST" action="{{ url_for('settings_project_save') }}" class="space-y-3" id="project-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="id" id="project-id" value="">
-                <input type="text" name="name" id="project-name" placeholder="{{ _('Project name') }}" required
+                <input type="text" name="name" maxlength="150" id="project-name" placeholder="{{ _('Project name') }}" required
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <textarea name="description" id="project-description" rows="2" placeholder="{{ _('Description (optional)') }}"
                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent"></textarea>
@@ -302,7 +302,7 @@
                                 class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>
                         <form method="POST" action="{{ url_for('settings_project_archive', entity_id=project.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Archive/Restore') }}"><i class="fa-solid fa-box-archive text-xs"></i></button>
+                            <button name="to" value="{{ 'active' if project.status == 'archived' else 'archived' }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Archive/Restore') }}"><i class="fa-solid fa-box-archive text-xs"></i></button>
                         </form>
                         <form method="POST" action="{{ url_for('settings_project_delete', entity_id=project.id) }}" data-confirm="{{ _('Delete this project permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -324,7 +324,7 @@
             <form method="POST" action="{{ url_for('settings_task_save') }}" class="space-y-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="id" id="task-id" value="">
-                <input type="text" name="name" id="task-name" placeholder="{{ _('Task name') }}" required
+                <input type="text" name="name" maxlength="150" id="task-name" placeholder="{{ _('Task name') }}" required
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <select name="project_id" id="task-project" class="w-full p-3 border border-lightGray rounded-xl">
                     <option value="">{{ _('— No project —') }}</option>
@@ -333,7 +333,7 @@
                     <option value="{{ project.id }}">{{ project.name }}{% if project.status == 'archived' %} ({{ _('Archived')|lower }}){% endif %}</option>
                     {% endfor %}
                 </select>
-                <input type="text" name="category" id="task-category" placeholder="{{ _('Category (optional)') }}"
+                <input type="text" name="category" maxlength="100" id="task-category" placeholder="{{ _('Category (optional)') }}"
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <button type="submit" class="w-full bg-accent text-white py-3 rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Save Task') }}</button>
             </form>
@@ -354,7 +354,7 @@
                                 class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>
                         <form method="POST" action="{{ url_for('settings_task_archive', entity_id=task.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button aria-label="{{ _('Archive') }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-box-archive text-xs"></i></button>
+                            <button name="to" value="{{ 'active' if task.status == 'archived' else 'archived' }}" aria-label="{{ _('Archive') }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-box-archive text-xs"></i></button>
                         </form>
                         <form method="POST" action="{{ url_for('settings_task_delete', entity_id=task.id) }}" data-confirm="{{ _('Delete this task permanently?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -375,7 +375,7 @@
             <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Add Department') }}</h2>
             <form method="POST" action="{{ url_for('settings_department_save') }}" class="flex gap-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="text" name="name" placeholder="{{ _('Department name') }}" required
+                <input type="text" name="name" maxlength="50" placeholder="{{ _('Department name') }}" required
                        class="flex-1 min-w-0 p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <button type="submit" class="px-5 shrink-0 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Add') }}</button>
             </form>
@@ -390,7 +390,7 @@
                 <div class="flex items-center space-x-1">
                     <form method="POST" action="{{ url_for('settings_department_archive', entity_id=dept.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button aria-label="{{ _('Archive') }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-box-archive text-xs"></i></button>
+                        <button name="to" value="{{ 'active' if dept.status == 'archived' else 'archived' }}" aria-label="{{ _('Archive') }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center"><i class="fa-solid fa-box-archive text-xs"></i></button>
                     </form>
                     <form method="POST" action="{{ url_for('settings_department_delete', entity_id=dept.id) }}" data-confirm="{{ _('Delete this department?') }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -553,8 +553,8 @@
                 {% for name in ['paid_leave_enabled', 'leave_carry_forward', 'absence_deduction_enabled'] if salary_policy[name] %}
                 <input type="hidden" name="{{ name }}" value="on">
                 {% endfor %}
-                <input type="hidden" name="monthly_leave_allowance" value="{{ salary_policy.monthly_leave_allowance }}">
-                <input type="hidden" name="deduction_rate" value="{{ salary_policy.deduction_rate if salary_policy.deduction_rate is not none else '' }}">
+                <input type="hidden" name="monthly_leave_allowance" value="{{ salary_policy.monthly_leave_allowance|plain }}">
+                <input type="hidden" name="deduction_rate" value="{{ salary_policy.deduction_rate|plain }}">
                 {% else %}
                 <div class="border-t border-gray-100 pt-4 space-y-3">
                     <label class="flex items-center justify-between">
@@ -564,7 +564,7 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Leave allowance (days per month)') }}</label>
                         <input type="number" name="monthly_leave_allowance" min="0" step="0.5"
-                               value="{{ salary_policy.monthly_leave_allowance }}" class="w-full p-3 border border-lightGray rounded-xl">
+                               value="{{ salary_policy.monthly_leave_allowance|plain }}" class="w-full p-3 border border-lightGray rounded-xl">
                         <p class="text-xs text-gray-500 mt-1">{{ _('Covers approved leave first, then absences.') }}</p>
                     </div>
                     <label class="flex items-center justify-between">
@@ -581,7 +581,7 @@
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Deduction rate per day') }}</label>
                         <input type="number" name="deduction_rate" min="0" step="0.01"
-                               value="{{ salary_policy.deduction_rate if salary_policy.deduction_rate is not none else '' }}"
+                               value="{{ salary_policy.deduction_rate|plain }}"
                                placeholder="{{ _('Leave blank to use the daily salary') }}" class="w-full p-3 border border-lightGray rounded-xl">
                         <p class="text-xs text-gray-500 mt-1">{{ _('Blank = deduct at the rounded daily salary.') }}</p>
                     </div>
@@ -712,7 +712,7 @@
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1">{{ _('Hours in your working day') }}</label>
-                        <input type="number" name="hours_per_day" value="{{ (w.hours_per_day if w.hours_per_day is not none else '') or '' }}" step="0.5" min="1" max="24"
+                        <input type="number" name="hours_per_day" value="{{ (w.hours_per_day or none)|plain }}" step="0.5" min="1" max="24"
                                placeholder="{{ default_wage_hours }}"
                                class="w-full p-3 border border-lightGray rounded-xl">
                         <p class="text-xs text-gray-500 mt-1">{{ _('Only used to judge an hourly rate against the daily floor.') }}</p>
@@ -794,9 +794,9 @@
             <form method="POST" action="{{ url_for('settings_attendance_user_save') }}" class="space-y-3" id="att-user-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="id" id="att-user-id" value="">
-                <input type="text" name="full_name" id="att-user-name" placeholder="{{ _('Full name') }}" required
+                <input type="text" name="full_name" maxlength="100" id="att-user-name" placeholder="{{ _('Full name') }}" required
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
-                <input type="tel" name="mobile" id="att-user-mobile" placeholder="{{ _('Mobile number (login ID)') }}" required
+                <input type="tel" name="mobile" maxlength="20" id="att-user-mobile" placeholder="{{ _('Mobile number (login ID)') }}" required
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <input type="password" name="password" id="att-user-password" placeholder="{{ _('Password (leave blank to keep current)') }}"
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
@@ -852,7 +852,7 @@
                                 class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>
                         <form method="POST" action="{{ url_for('settings_attendance_user_toggle', user_id=auser.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Enable/Disable') }}"><i class="fa-solid fa-power-off text-xs"></i></button>
+                            <button name="to" value="{{ 'disabled' if (auser.status or 'active') == 'active' else 'active' }}" class="w-8 h-8 bg-amber-50 text-amber-700 rounded-lg flex items-center justify-center" title="{{ _('Enable/Disable') }}"><i class="fa-solid fa-power-off text-xs"></i></button>
                         </form>
                         <form method="POST" action="{{ url_for('settings_attendance_user_delete', user_id=auser.id) }}" data-confirm="{{ _('Delete this attendance user?') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -85,8 +85,8 @@ def payroll(wid, month):
         built = R._build_payroll_rows(month, 2026)
         rows = built if isinstance(built, list) else (
             built['rows'] if isinstance(built, dict) else built[0])
-        row = next(r for r in rows if r['worker'].id == wid)
-        return row['gross_pay'], row['net_pay']
+        row = next((r for r in rows if r['worker'].id == wid), None)
+        return row and (row['gross_pay'], row['net_pay'])
 
 
 def give(wid, amount, on, kind='wage_payment'):
@@ -107,8 +107,9 @@ check('fifty thousand, not two lakh', s['outstanding'], 50000.0)
 check('all of it in the month it began', [r['earned'] for r in s['rows']],
       [50000.0, 0.0, 0.0, 0.0])
 check('payroll says the same, month by month',
-      [payroll(a, month)[0] for month in (8, 9, 10, 11, 12)],
-      [0.0, 50000.0, 0.0, 0.0, 0.0])
+      [payroll(a, month)[0] for month in (9, 10, 11, 12)],
+      [50000.0, 0.0, 0.0, 0.0])
+check('in August he was not here yet, so he is not on that payroll', payroll(a, 8), None)
 
 print('\n== instalments come off it ==')
 give(a, 10000, '2026-09-20', 'advance')

@@ -307,12 +307,12 @@
                 </div>
                 <div class="flex justify-between items-center">
                     <span class="text-gray-600">{{ _('Leave Days') }}</span>
-                    <span class="font-semibold text-gray-800">{{ pay_summary.leave_days }}</span>
+                    <span class="font-semibold text-gray-800">{{ pay_summary.leave_days|plain }}</span>
                 </div>
                 {% if pay_summary.extra_leave_days > 0 %}
                 <div class="flex justify-between items-center">
                     <span class="text-gray-600">{{ _('Extra Leave Days') }}</span>
-                    <span class="font-semibold text-red-700">{{ pay_summary.extra_leave_days }}</span>
+                    <span class="font-semibold text-red-700">{{ pay_summary.extra_leave_days|plain }}</span>
                 </div>
                 {% endif %}
                 {% elif worker.pay_type == 'hourly' %}

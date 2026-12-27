@@ -169,7 +169,7 @@ with sync_playwright() as p:
 
     print('\n== attendance with no signal ==')
     go('/dashboard')
-    check('Home before', home(), ('2', '40.0%', '1', '2'))
+    check('Home before', home(), ('2', '40%', '1', '2'))
     go('/attendance')
     check('Attendance before', day(), ['2', '0', '1', '2', '2'])
     row = pg.locator('.ep-row[data-worker="%d"]' % W[1])
@@ -207,7 +207,7 @@ with sync_playwright() as p:
             account_id=ACC)), [50, 100.5, 300])
     pg.wait_for_timeout(700)
     go('/dashboard')
-    check('Home', until(lambda: home() == ('3', '60.0%', '1', '1')) or home(), True)
+    check('Home', until(lambda: home() == ('3', '60%', '1', '1')) or home(), True)
     go('/worker/%d/account' % W[0])
     check('the account', until(lambda: pg.inner_text('[data-owed]') == '₹150'
           and not pg.locator('[data-owed-note]').is_visible()), True)

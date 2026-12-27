@@ -242,7 +242,7 @@
     <!-- Live counts for today, refreshed in place after every mark -->
     <div class="scan-stats">
         {% for key, label in [('present', _('Present')), ('late', _('Late')), ('absent', _('Absent')),
-                              ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('Shift open'))] %}
+                              ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('At work now'))] %}
         <div id="box-{{ key }}" class="scan-stat{{ ' hidden' if key == 'leave' and not stats.leave }}">
             <div class="scan-stat-num" id="stat-{{ key }}" data-count="{{ key }}" data-base="{{ stats[key] }}"
                 {%- if key == 'leave' %} data-hide-at-zero="#box-leave"{% endif %}>{{ stats[key] }}</div>
@@ -369,7 +369,7 @@
                        placeholder="{{ _('UTR / cheque no.') }}"
                        aria-label="{{ _('Reference') }}">
             </div>
-            <input type="text" id="pay-note" class="pay-field pay-note"
+            <input type="text" id="pay-note" maxlength="200" class="pay-field pay-note"
                    placeholder="{{ _('Note (optional)') }}" aria-label="{{ _('Note (optional)') }}">
             <button type="button" class="res-btn res-btn-indigo pay-save"
                     id="btn-pay" data-act="recordPayment">{{ _('Record payment') }}</button>
@@ -426,6 +426,7 @@ var SCAN_TEXT = {
     not_marked: {{ _('Not marked today yet')|tojson }},
     closure: {{ _('Closure day: %s — attendance is locked.')|tojson }},
     check_in: {{ _('Check in')|tojson }},
+    last_night: {{ _('At work since last evening, %s')|tojson }},
     check_out: {{ _('Check out')|tojson }},
     shift_closed: {{ _('Shift closed')|tojson }},
     site: {{ _('Site: %s')|tojson }},
@@ -818,9 +819,10 @@ async function acknowledgePayment() {
 function applyAttendance(a) {
     var parts = [];
     if (a.status) {
-        parts.push(SCAN_TEXT.today_is.replace(
+        if (a.last_night) parts.push(SCAN_TEXT.last_night.replace('%s', a.check_in));
+        else parts.push(SCAN_TEXT.today_is.replace(
             '%s', SCAN_STATUS_LABEL[a.status] || a.status));
-        if (a.check_in) parts.push(SCAN_TEXT.checked_in.replace('%s', a.check_in));
+        if (a.check_in && !a.last_night) parts.push(SCAN_TEXT.checked_in.replace('%s', a.check_in));
         if (a.check_out) parts.push(SCAN_TEXT.checked_out.replace('%s', a.check_out));
         else if (a.shift_open) parts.push(SCAN_TEXT.shift_open);
     } else {
@@ -961,7 +963,7 @@ async function markAttendance(status) {
     var fd = new FormData();
     fd.append('csrf_token', SCAN_CSRF);
     fd.append('worker_id', currentWorker.id);
-    fd.append('date', SCAN_TODAY);
+    fd.append('date', currentWorker.date || SCAN_TODAY);
     fd.append('status', status);
     fd.append('marked_via', currentVia);
 

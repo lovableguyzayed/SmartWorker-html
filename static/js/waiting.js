@@ -101,7 +101,10 @@
             var mine = counted.filter(function (p) { return p.worker === figure.dataset.owed; });
             var base = Number(figure.dataset.base);
             var now = base + change(mine);
-            figure.textContent = money(now);
+            // Below nothing: the word over it says so, not a minus sign.
+            var word = document.querySelector('[data-owed-word="' + figure.dataset.owed + '"]');
+            if (word) word.textContent = now < 0 ? word.dataset.over : word.dataset.still;
+            figure.textContent = money(word ? Math.abs(now) : now);
             off += Math.max(0, now) - Math.max(0, base);
             var note = document.querySelector('[data-owed-note="' + figure.dataset.owed + '"]');
             if (!note) return;
@@ -166,6 +169,8 @@
             (who ? [who] : Object.keys(out)).forEach(function (id) {
                 if (!(id in out)) return;
                 var was = out[id];
+                // "The rest" is whoever nobody has marked.
+                if (!who && was && what !== 'close') return;
                 var atWork = /^(present|late)/.test(was);
                 if (what === 'present') out[id] = atWork ? was : 'present' + open;
                 else if (what === 'late') out[id] = 'late' + (atWork ? was.replace(/^\w+/, '') : open);

@@ -141,8 +141,8 @@ try:
           rows['DAILY']['never_marked'], False)
     check('nor the hourly man', rows['HOURLY']['never_marked'], False)
     check('one single mark clears it', rows['MARKED']['never_marked'], False)
-    check('and a man who had not joined yet is not flagged',
-          rows['LATER']['never_marked'], False)
+    check('and a man who had not joined yet is not on that month\'s payroll at all',
+          'LATER' in rows, False)
 
     print('\n--- the arithmetic is NOT touched: it is his own setting ---')
     check('the flagged man still draws his whole salary',

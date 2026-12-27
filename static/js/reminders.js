@@ -51,12 +51,15 @@
     }
 
     /* ── The plan ─────────────────────────────────────────────────────────── */
+    function wanted() { return Boolean(ready && me() && saved('on') === '1'); }
+
     async function hand(force) {
-        if (!ready || !me() || saved('on') !== '1') return;
+        if (!wanted()) return;
         await handWaiting();
         if (!navigator.onLine || (!force && Date.now() - lastAsked < EVERY_MS)) return;
         lastAsked = Date.now();
-        var res = await fetch(address(), { credentials: 'same-origin', cache: 'no-store' });
+        var from = address() + (force ? (off().length ? '&' : '?') + 'fresh=1' : '');
+        var res = await fetch(from, { credentials: 'same-origin', cache: 'no-store' });
         if (!res.ok) return;
         var plan = await res.json();
         if (!plan.success || plan.user !== me()) return;
@@ -168,21 +171,42 @@
         else location.href = path;
     };
 
-    /* Something was saved: what the phone was going to say may be done. */
-    var soon = null;
+    /* Something was saved: what the phone was going to say may be done.
+     *
+     * Asked again when the entering is over, and at once when the app is left.
+     * It was asked after every single entry, and for the answer the server
+     * works out what everybody is owed: thirty men marked were thirty times
+     * that, on the same small machine that was saving the next one. What still
+     * waits on this phone it knows by itself, and is told right away. */
+    var QUIET_MS = 40 * 1000;
+    var soon = null, near = null, anew = false;
+
+    function askSoon(force) {
+        anew = anew || force;
+        clearTimeout(near);
+        near = setTimeout(function () { if (wanted()) handWaiting().catch(function () {}); }, 2500);
+        clearTimeout(soon);
+        soon = setTimeout(askNow, QUIET_MS);
+    }
+
+    function askNow() {
+        if (!soon) return;
+        var force = anew;
+        clearTimeout(soon);
+        soon = null;
+        anew = false;
+        hand(force).catch(function () {});
+    }
+
+    document.addEventListener('visibilitychange', function () { if (document.hidden) askNow(); });
+    document.addEventListener('pause', askNow);         // the app's own word for it
+
     function afterSaving() {
         var send = window.fetch;
         window.fetch = function (input, init) {
             var going = send.apply(window, arguments);
             if (((init && init.method) || 'GET').toUpperCase() === 'POST') {
-                going.then(function (res) {
-                    if (!res.ok) return;
-                    clearTimeout(soon);
-                    soon = setTimeout(function () { hand(true).catch(function () {}); }, 2500);
-                }, function () {
-                    clearTimeout(soon);
-                    soon = setTimeout(function () { hand(false).catch(function () {}); }, 2500);
-                });
+                going.then(function (res) { if (res.ok) askSoon(true); }, function () { askSoon(false); });
             }
             return going;
         };

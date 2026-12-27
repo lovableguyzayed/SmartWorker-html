@@ -61,6 +61,12 @@
             {{ _('Pending') }}
         </span>
         {% endif %}
+        {# One month's wage is above. What a man asks is what is his in all. #}
+        <a href="{{ url_for('worker_account', worker_id=worker.id) }}"
+           class="tap-target flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100">
+            <span class="text-sm text-gray-700">{{ _('Took more than earned') if owed < 0 else _('Still owed, all months') }}</span>
+            <span class="text-lg font-bold text-amber-800 shrink-0">{{ owed|abs|money }}<i class="fa-solid fa-chevron-right text-xs ml-2" aria-hidden="true"></i></span>
+        </a>
     </section>
 
     <section class="grid grid-cols-4 gap-2">
