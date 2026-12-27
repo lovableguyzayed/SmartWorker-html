@@ -53,7 +53,10 @@
 
         items: function (scope) {
             var box = this.container(scope);
-            return box ? Array.prototype.slice.call(box.querySelectorAll('[data-ms-item]')) : [];
+            // What a search has hidden is not there to be selected.
+            return box ? Array.prototype.slice.call(box.querySelectorAll('[data-ms-item]')).filter(function (el) {
+                return !el.hidden;
+            }) : [];
         },
 
         /* One row usually stands for one record, but not always: the

@@ -1,0 +1,23 @@
+{# A box to find somebody in a long list that is all on the page already.
+   Include with: find_in (id of the list), find_count (how many are in it), and
+   find_states [(state, name)] for buttons beside it, or none. The list's rows
+   carry data-find-text, and data-find-state where there are states.
+   static/js/actions.js does the rest. Not shown for a list of a few. #}
+{% if find_count > 8 %}
+<div data-find-in="{{ find_in }}" class="space-y-2">
+    <div class="relative">
+        <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" aria-hidden="true"></i>
+        <input type="search" data-find autocomplete="off" aria-label="{{ _('Search name or ID') }}" placeholder="{{ _('Search name or ID') }}"
+               class="w-full pl-10 pr-4 py-3 bg-white border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+    </div>
+    {% if find_states %}
+    <div class="flex gap-2">
+        {% for state, name in find_states %}
+        <button type="button" data-find-pick="{{ state }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                class="find-pick tap-target flex-1 px-3 py-2 rounded-xl border border-lightGray text-sm font-medium">{{ _(name) }}</button>
+        {% endfor %}
+    </div>
+    {% endif %}
+    <p data-find-none hidden class="text-sm text-gray-600 px-1">{{ _('Nobody here by that name.') }}</p>
+</div>
+{% endif %}

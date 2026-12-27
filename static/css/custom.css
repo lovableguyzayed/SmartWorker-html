@@ -1143,3 +1143,8 @@ header > .flex.justify-between > .flex:last-child:not(:first-child) { flex-shrin
 img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"] {
     display: inline !important;
 }
+
+/* The buttons beside a search box (templates/_find.html): one is on. */
+.find-pick { background: #fff; color: #334155; }
+.find-pick[aria-pressed="true"] { background: #001f3f; border-color: #001f3f; color: #fff; }
+[data-find-text][hidden] { display: none !important; }

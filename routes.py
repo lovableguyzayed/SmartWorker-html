@@ -3753,7 +3753,8 @@ HOLIDAY_METHODS = ('daily_percent', 'hourly_percent', 'minute_percent')
 def company_shift():
     """What the form of a new worker starts with: the owner's own hours, or
     nine to six and ten minutes until he has written them."""
-    row = CompanySetting.query.first()
+    with db.session.no_autoflush:          # asked while a day is half written
+        row = CompanySetting.query.first()
     kept = bool(row and row.shift_start and row.shift_end)
     kind = row.late_fine_type if row and row.late_fine_type in LATE_KINDS else None
     return SimpleNamespace(
@@ -5080,7 +5081,9 @@ HALF_DAY = 'half'
 def write_half_day(worker, record, on_date):
     """Half his shift, from its start, and the word of whoever said so."""
     scheduled = calculate_scheduled_minutes_for_day(worker, on_date) or 480
-    begin = _shift_hours(worker, on_date)[0] or _attendance_timestamp(on_date)
+    # No hours written for him: those of the place. It was the moment of the
+    # press, and one at eleven at night went home at three in the morning.
+    begin = _shift_hours(worker, on_date)[0] or datetime.combine(on_date, parse_time_or(company_shift().start))
     record.status = 'present'
     record.leave_type = AttendanceRecord.HALF
     record.check_in_time = begin

@@ -83,6 +83,7 @@ TRANSLATIONS = {
         'Payslip ready. Tap Share again to send it.': 'पर्ची तैयार है। भेजने के लिए फिर से Share दबाएँ।',
         'tap to change': 'बदलने के लिए दबाएँ',
         'Search name or ID': 'नाम या आईडी खोजें',
+        'Nobody here by that name.': 'इस नाम का यहाँ कोई नहीं है।',
         'Attendance locked': 'हाज़िरी बंद है',
         'Own policy': 'अपना नियम',
         'Company policy': 'कंपनी का नियम',

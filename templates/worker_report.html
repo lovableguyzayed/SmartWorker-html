@@ -375,7 +375,7 @@
                     <td class="num">{{ row.att.absent_days }}</td>
                     <td class="num">{{ row.att.leave_days }}</td>
                     <td class="num">{{ row.pay.overtime_minutes }}</td>
-                    <td class="num font-semibold">{{ row.pay.estimated_pay|money2 }}</td>
+                    <td class="num font-semibold">{{ row.pay.estimated_pay|money }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -435,16 +435,15 @@
     <div class="mb-6">
         <div class="report-section-title">{{ _('Saved Payroll Records') }}</div>
         <div class="report-wide"><table class="report-table">
-            <thead><tr><th>{{ _('Period') }}</th><th class="num">{{ _('Days') }}</th><th class="num">{{ _('Gross') }}</th><th class="num">{{ _('Deductions') }}</th><th class="num">{{ _('Net') }}</th><th>{{ _('Status') }}</th></tr></thead>
+            <thead><tr><th>{{ _('Period') }}</th><th class="num">{{ _('Days') }}</th><th class="num">{{ _('Gross') }}</th><th class="num">{{ _('Deductions') }}</th><th class="num">{{ _('Net') }}</th></tr></thead>
             <tbody>
                 {% for p in payroll_history %}
                 <tr>
-                    <td>{{ _(month_names[p.month - 1])[:4] }} {{ p.year }}</td>
+                    <td>{{ _(month_names[p.month - 1]) }} {{ p.year }}<br>{{ p.status|lterm }}</td>
                     <td class="num">{{ p.present_days }}/{{ p.total_days }}</td>
-                    <td class="num">{{ p.gross_pay|money2 }}</td>
-                    <td class="num">{{ p.deductions|money2 }}</td>
-                    <td class="num font-semibold">{{ p.net_pay|money2 }}</td>
-                    <td>{{ p.status|lterm }}</td>
+                    <td class="num">{{ p.gross_pay|money }}</td>
+                    <td class="num">{{ p.deductions|money }}</td>
+                    <td class="num font-semibold">{{ p.net_pay|money }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -465,7 +464,7 @@
                     <td>{{ _(type_labels.get(t.txn_type, t.txn_type)) }}</td>
                     <td>{{ t.description or '—' }}</td>
                     <td class="num font-semibold {{ 'text-green-700' if t.is_earning else 'text-red-700' }}">
-                        {{ '+' if t.is_earning else '−' }}{{ t.amount|money2 }}
+                        {{ '+' if t.is_earning else '−' }}{{ t.amount|money }}
                     </td>
                 </tr>
                 {% endfor %}

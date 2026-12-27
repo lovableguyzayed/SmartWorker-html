@@ -183,6 +183,38 @@
         if (form.hasAttribute('data-act')) run(form, event);
     }, true);   // capture, so the question is asked before anything else submits
 
+    /* Finding somebody in a long list (templates/_find.html). A row is hidden
+     * and not taken out: what is chosen stays chosen, and "select all" takes
+     * only what is on the screen (multiselect.js). */
+    function find(box) {
+        var words = box.querySelector('[data-find]').value.trim().toLowerCase().split(/\s+/);
+        var pick = box.querySelector('[data-find-pick][aria-pressed=true]');
+        var state = pick ? pick.getAttribute('data-find-pick') : '';
+        var rows = document.querySelectorAll('#' + box.getAttribute('data-find-in') + ' [data-find-text]');
+        var left = 0;
+        rows.forEach(function (row) {
+            var text = row.getAttribute('data-find-text').toLowerCase();
+            row.hidden = !(words.every(function (word) { return text.indexOf(word) !== -1; })
+                && (!state || row.getAttribute('data-find-state') === state));
+            if (!row.hidden) left += 1;
+        });
+        box.querySelector('[data-find-none]').hidden = left > 0;
+        if (window.MultiSelect && window.MultiSelect.scope) window.MultiSelect.refresh();
+    }
+    document.addEventListener('input', function (event) {
+        var box = closest(event.target, '[data-find]') && closest(event.target, '[data-find-in]');
+        if (box) find(box);
+    });
+    document.addEventListener('click', function (event) {
+        var button = closest(event.target, '[data-find-pick]');
+        var box = button && closest(button, '[data-find-in]');
+        if (!box) return;
+        box.querySelectorAll('[data-find-pick]').forEach(function (other) {
+            other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+        });
+        find(box);
+    });
+
     /* The font stylesheet is fetched as a preload and promoted to a real
      * stylesheet once it arrives, which used to be `onload="this.media='all'"`.
      * Same trick, no inline attribute. */
