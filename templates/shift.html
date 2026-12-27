@@ -56,6 +56,25 @@
             <input type="number" id="over" name="over" inputmode="numeric" min="0" max="120" step="1" value="{{ shift.over }}" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
             <p class="text-sm text-gray-600 mt-1">{{ _('Staying on up to this long is not overtime. Longer, and all of it is, from the end of work.') }}</p>
         </div>
+        <fieldset class="border-t border-gray-100 pt-4">
+            <legend class="sr-only">{{ _('Coming to work on a closed day') }}</legend>
+            <p class="block text-sm font-medium text-gray-700">{{ _('Coming to work on a closed day') }}</p>
+            <p class="text-sm text-gray-600 mt-1 mb-2">{{ _('The day itself is paid as always. This is on top of it, for daily and monthly workers.') }}</p>
+            {% set extra = shift.holiday.closure_calculation_method if shift.holiday.closure_extra_pay_enabled else 'none' %}
+            <div class="space-y-2">
+                {% for value, name in (('none', 'Nothing extra'), ('daily_percent', 'A percentage of the day'), ('hourly_percent', 'A percentage of the hours worked')) %}
+                <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
+                    <input type="radio" name="holiday_method" value="{{ value }}"{{ ' checked' if value == extra }} class="w-5 h-5 shrink-0">
+                    <span class="text-base text-gray-800">{{ _(name) }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <div id="holiday-box"{{ ' class="hidden"'|safe if extra == 'none' }}>
+            <label for="holiday-percent" class="block text-sm font-medium text-gray-700 mb-2">{{ _('How many percent') }}</label>
+            <input type="number" id="holiday-percent" name="holiday_percent" inputmode="decimal" min="0" max="500" step="0.01" value="{{ '%g' % shift.holiday.closure_extra_percentage if shift.holiday.closure_extra_pay_enabled else '' }}" class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+            <p class="text-sm text-gray-600 mt-1">{{ _('50 on 600 rupees a day: 900 for that day.') }}</p>
+        </div>
         <button type="submit" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-semibold">{{ _('Save') }}</button>
     </form>
 
@@ -84,6 +103,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const on = form.elements.fine_type.value !== 'none';
         document.getElementById('fine-box').classList.toggle('hidden', !on);
         form.elements.fine.required = on;
+        const extra = form.elements.holiday_method.value !== 'none';
+        document.getElementById('holiday-box').classList.toggle('hidden', !extra);
+        form.elements.holiday_percent.required = extra;
     });
 });
 </script>

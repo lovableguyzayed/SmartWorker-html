@@ -439,6 +439,7 @@ SCHEMA_PATCHES = {
         # Empty: lateness is paid for as it always was.
         ('late_free_minutes', "INTEGER"),
         ('overtime_after_minutes', "INTEGER"),
+        ('closure_by_shift', "BOOLEAN"),
     ],
     'attendance_records': [
         ('late_minutes', "INTEGER DEFAULT 0"),
@@ -484,6 +485,8 @@ SCHEMA_PATCHES = {
         ('late_fine_type', "VARCHAR(10)"),
         ('late_fine', "FLOAT"),
         ('overtime_after_minutes', "INTEGER"),
+        ('holiday_method', "VARCHAR(20)"),
+        ('holiday_percent', "FLOAT"),
         ('shift_applied', "TEXT"),
     ],
 }

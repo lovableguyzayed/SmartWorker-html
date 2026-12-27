@@ -3195,8 +3195,6 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         else:
             _daily_base = 0.0
 
-        _hourly_base = _daily_base / swh if swh else 0.0
-        _minute_base = _hourly_base / 60.0
 
         # Half a day of a monthly worker: marked so, or by the hours, the
         # way a daily worker's is told. The form has always said the extra
@@ -3211,6 +3209,10 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             if record.status not in ('present', 'late'):
                 continue
             day_bonus = 0.0
+            # What a minute is worth: of his own shift that day, once the
+            # extra has been written since December 2026. It was of eight
+            # hours for a shift of nine, and 50% of 500 came to 281.
+            whole = (then.closure_by_shift and _scheduled_minutes(then, record.date)) or swh * 60
             half = halves and calculate_daily_wage_for_record(then, record)[1] == 'half_day'
             if method == 'daily_percent':
                 if then.pay_type == 'daily':
@@ -3222,11 +3224,8 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
                 if record.check_in_time and record.check_out_time and record.check_out_time > record.check_in_time:
                     rec_mins = int((record.check_out_time - record.check_in_time).total_seconds() // 60)
                 else:
-                    rec_mins = swh * 30 if half else swh * 60
-                if method == 'hourly_percent':
-                    day_bonus = (rec_mins / 60.0) * _hourly_base * pct
-                else:
-                    day_bonus = rec_mins * _minute_base * pct
+                    rec_mins = whole / 2 if half or (then.closure_by_shift and record.is_half_day) else whole
+                day_bonus = rec_mins * _daily_base / whole * pct
             if day_bonus > 0:
                 span_extra += day_bonus
                 closure_day_breakdown.append({
@@ -3604,6 +3603,7 @@ def add_worker():
             worker.late_deduction_type = selected_late_type if selected_late_type in ('day', 'hour', 'minute') else 'day'
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
             read_late_allowed(worker, request.form)
+            read_holiday_extra(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             else:
@@ -3627,6 +3627,7 @@ def add_worker():
             worker.end_time = parse_time_or(request.form.get('end_time'))
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
             read_late_allowed(worker, request.form)
+            read_holiday_extra(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             worker.half_day_grace_minutes = min(max(parse_int(request.form.get('half_day_grace_minutes'), 20), 15), 25)
@@ -3639,11 +3640,6 @@ def add_worker():
                 worker.late_deduction_per_day = parse_float(request.form.get('late_deduction'))
             selected_late_type = request.form.get('late_deduction_type', 'day')
             worker.late_deduction_type = selected_late_type if selected_late_type in ('day', 'hour', 'minute') else 'day'
-            # Closure day extra pay settings (monthly only)
-            worker.closure_extra_pay_enabled = 'closure_extra_pay_enabled' in request.form
-            raw_method = request.form.get('closure_calculation_method', 'daily_percent')
-            worker.closure_calculation_method = raw_method if raw_method in ('daily_percent', 'hourly_percent', 'minute_percent') else 'daily_percent'
-            worker.closure_extra_percentage = max(0.0, parse_float(request.form.get('closure_extra_percentage', '0')) or 0.0)
         elif worker.pay_type == 'hourly':
             worker.hourly_rate, rate_error = clean_rate(request.form.get('hourly_rate'))
             if rate_error:
@@ -3709,13 +3705,12 @@ def worker_has_more(worker):
         half = worker.half_day_rate
         if worker.pay_type == 'daily' and half == (worker.daily_rate or 0) / 2:
             half = None
-        filled += [worker.overtime_enabled, worker.late_policy_enabled, half is not None,
+        filled += [worker.overtime_enabled, worker.late_policy_enabled, worker.closure_extra_pay_enabled, half is not None,
                    (worker.half_day_grace_minutes or 20) != 20]
     if worker.pay_type == 'daily':
         filled.append(not worker.no_work_no_pay)
     if worker.pay_type == 'monthly':
-        filled += [worker.closure_extra_pay_enabled,
-                   (worker.monthly_working_days or 30) != 30,
+        filled += [(worker.monthly_working_days or 30) != 30,
                    (worker.standard_working_hours or 8) != 8,
                    worker.allowed_leaves_per_month not in (None, 2),
                    worker.leave_deduction_per_day not in (None, 500),
@@ -3736,6 +3731,25 @@ def read_late_allowed(worker, form):
         worker.overtime_after_minutes = None if minutes is None else min(max(minutes, 0), 120)
 
 
+def read_holiday_extra(worker, form):
+    """The extra for a closed day off the form. A form that does not ask leaves
+    it alone. Written anew it goes by the worker's own shift, and left as it
+    was it goes by what it did."""
+    if 'closure_extra_percentage' not in form:
+        return
+    method = form.get('closure_calculation_method')
+    new = ('closure_extra_pay_enabled' in form, method if method in HOLIDAY_METHODS else 'daily_percent',
+           min(max(parse_float(form.get('closure_extra_percentage'), 0.0) or 0.0, 0.0), 500.0))
+    had = (bool(worker.closure_extra_pay_enabled), worker.closure_calculation_method or 'daily_percent',
+           float(worker.closure_extra_percentage or 0))
+    if new != had:
+        worker.closure_by_shift = True
+    worker.closure_extra_pay_enabled, worker.closure_calculation_method, worker.closure_extra_percentage = new
+
+
+HOLIDAY_METHODS = ('daily_percent', 'hourly_percent', 'minute_percent')
+
+
 def company_shift():
     """What the form of a new worker starts with: the owner's own hours, or
     nine to six and ten minutes until he has written them."""
@@ -3749,7 +3763,11 @@ def company_shift():
         free=row.late_free_minutes if row and row.late_free_minutes is not None else 10,
         over=row.overtime_after_minutes if row and row.overtime_after_minutes is not None else 15,
         fined=SimpleNamespace(late_policy_enabled=bool(kind), late_deduction_type=kind or 'day',
-                              late_deduction_per_day=row.late_fine if kind else None))
+                              late_deduction_per_day=row.late_fine if kind else None),
+        holiday=SimpleNamespace(
+            closure_extra_pay_enabled=bool(row and row.holiday_percent),
+            closure_calculation_method=(row and row.holiday_method) or 'daily_percent',
+            closure_extra_percentage=(row and row.holiday_percent) or 0))
 
 
 #: What a fine for lateness can be counted by.
@@ -3814,6 +3832,7 @@ WORKER_TRACKED_FIELDS = (
     ('late_deduction_per_day', 'Late Fine Rate'),
     ('late_free_minutes', 'Minutes late that cost nothing'),
     ('overtime_after_minutes', 'Overtime after how many minutes'),
+    ('closure_extra_percentage', 'Extra on a closed day (%)'),
 )
 
 def last_paid_day(worker):
@@ -3972,6 +3991,7 @@ def edit_worker(worker_id):
             worker.late_deduction_type = selected_late_type if selected_late_type in ('day', 'hour', 'minute') else 'day'
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
             read_late_allowed(worker, request.form)
+            read_holiday_extra(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             else:
@@ -3995,6 +4015,7 @@ def edit_worker(worker_id):
             worker.end_time = parse_time_or(request.form.get('end_time'))
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
             read_late_allowed(worker, request.form)
+            read_holiday_extra(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             worker.half_day_grace_minutes = min(max(parse_int(request.form.get('half_day_grace_minutes'), 20), 15), 25)
@@ -4007,11 +4028,6 @@ def edit_worker(worker_id):
                 worker.late_deduction_per_day = parse_float(request.form.get('late_deduction'))
             selected_late_type = request.form.get('late_deduction_type', 'day')
             worker.late_deduction_type = selected_late_type if selected_late_type in ('day', 'hour', 'minute') else 'day'
-            # Closure day extra pay settings (monthly only)
-            worker.closure_extra_pay_enabled = 'closure_extra_pay_enabled' in request.form
-            raw_method = request.form.get('closure_calculation_method', 'daily_percent')
-            worker.closure_calculation_method = raw_method if raw_method in ('daily_percent', 'hourly_percent', 'minute_percent') else 'daily_percent'
-            worker.closure_extra_percentage = max(0.0, parse_float(request.form.get('closure_extra_percentage', '0')) or 0.0)
         elif worker.pay_type == 'hourly':
             worker.hourly_rate, rate_error = clean_rate(request.form.get('hourly_rate'))
             if rate_error:
@@ -9421,6 +9437,11 @@ def settings_shift():
         kind = request.form.get('fine_type')
         kind = kind if kind in LATE_KINDS else None
         fine, wrong = clean_rate(request.form.get('fine') if kind else None)
+        method = request.form.get('holiday_method')
+        method = method if method in HOLIDAY_METHODS else None
+        percent = min(max(parse_float(request.form.get('holiday_percent'), 0.0) or 0.0, 0.0), 500.0) if method else None
+        if method and not percent and not wrong:
+            wrong = 'Write how much the extra is, or choose nothing extra.'
         if not start or not end or start == end:
             wrong = 'Write when work starts and when it ends.'
         elif kind and not wrong and not fine:
@@ -9434,7 +9455,8 @@ def settings_shift():
             db.session.add(row)
         new = {'shift_start': start, 'shift_end': end, 'late_fine_type': kind, 'late_fine': fine if kind else None,
                'late_free_minutes': min(max(parse_int(request.form.get('free'), 0), 0), 120),
-               'overtime_after_minutes': min(max(parse_int(request.form.get('over'), 15), 0), 120)}
+               'overtime_after_minutes': min(max(parse_int(request.form.get('over'), 15), 0), 120),
+               'holiday_method': method, 'holiday_percent': percent}
         for field, value in new.items():
             old = getattr(row, field)
             if old != value:
@@ -9465,6 +9487,7 @@ SHIFT_PARTS = {
     'free': ('late_free_minutes',),
     'fine': ('late_policy_enabled', 'late_deduction_type', 'late_deduction_per_day'),
     'over': ('overtime_after_minutes',),
+    'holiday': ('closure_extra_pay_enabled', 'closure_calculation_method', 'closure_extra_percentage', 'closure_by_shift'),
 }
 
 
@@ -9476,7 +9499,8 @@ def _company_terms(parts):
     values = {'start_time': row.shift_start, 'end_time': row.shift_end,
               'late_free_minutes': row.late_free_minutes or 0, 'overtime_after_minutes': shift.over,
               'late_policy_enabled': bool(kind), 'late_deduction_type': kind or 'day',
-              'late_deduction_per_day': row.late_fine if kind else None}
+              'late_deduction_per_day': row.late_fine if kind else None,
+              'closure_by_shift': True, **vars(shift.holiday)}
     return {field: values[field] for part in SHIFT_PARTS if part in parts for field in SHIFT_PARTS[part]}
 
 
@@ -9529,7 +9553,10 @@ def settings_shift_workers():
     today = today_ist()
     people = (Worker.query.filter(Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active')
               .order_by(Worker.full_name, Worker.id).all())
-    chosen, parts, day, effect = set(), list(SHIFT_PARTS), today, None
+    # Taking away a fine or an extra somebody has by himself is not suggested.
+    parts = [p for p in SHIFT_PARTS if (p != 'fine' or shift.fined.late_policy_enabled)
+             and (p != 'holiday' or shift.holiday.closure_extra_pay_enabled)]
+    chosen, day, effect = set(), today, None
     if request.method == 'POST':
         chosen = {parse_int(i, 0) for i in request.form.getlist('ids')}
         parts = [p for p in SHIFT_PARTS if p in request.form.getlist('parts')]

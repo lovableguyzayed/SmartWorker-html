@@ -262,6 +262,8 @@ try:
         box = pg.evaluate(
             """() => {const e=[...document.querySelectorAll('[data-ms-item]')]
                 .find(x => x.getAttribute('data-ms-item').includes(','));
+               // The cards above it can push it under the bottom bar.
+               e.scrollIntoView({block: 'center', behavior: 'instant'});
                const r=e.getBoundingClientRect();
                return {x:r.x+r.width/2, y:r.y+r.height/2};}""")
         pg.mouse.move(box['x'], box['y'])

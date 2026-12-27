@@ -24,7 +24,7 @@ FIELDS = (
     'half_day_rate', 'half_day_grace_minutes', 'no_work_no_pay',
     'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type', 'late_grace_minutes', 'late_free_minutes',
     'overtime_enabled', 'overtime_rate', 'overtime_type', 'overtime_after_minutes',
-    'closure_extra_pay_enabled', 'closure_calculation_method', 'closure_extra_percentage',
+    'closure_extra_pay_enabled', 'closure_calculation_method', 'closure_extra_percentage', 'closure_by_shift',
     'allowed_leaves_per_month', 'leave_deduction_per_day', 'leave_policy_enabled',
 )
 TIMES = ('start_time', 'end_time')
@@ -33,7 +33,7 @@ RATES = {'daily': 'daily_rate', 'monthly': 'monthly_salary', 'hourly': 'hourly_r
 ONLY = {
     'daily_rate': ('daily',), 'monthly_salary': ('monthly',), 'hourly_rate': ('hourly',), 'project_rate': ('project',),
     'monthly_working_days': ('monthly',), 'half_day_rate': ('daily', 'monthly'),
-    'half_day_grace_minutes': ('daily', 'monthly'), 'late_free_minutes': ('daily', 'monthly'), 'closure_extra_pay_enabled': ('monthly',),
+    'half_day_grace_minutes': ('daily', 'monthly'), 'late_free_minutes': ('daily', 'monthly'), 'closure_extra_pay_enabled': ('daily', 'monthly', 'hourly'),
     'allowed_leaves_per_month': ('monthly',), 'leave_policy_enabled': ('monthly',),
 }
 #: Where nought is an answer and empty another.
@@ -43,7 +43,7 @@ SWITCHED = {
     'late_deduction_per_day': 'late_policy_enabled', 'late_deduction_type': 'late_policy_enabled',
     'overtime_rate': 'overtime_enabled', 'overtime_type': 'overtime_enabled',
     'overtime_after_minutes': 'overtime_enabled',
-    'closure_calculation_method': 'closure_extra_pay_enabled', 'closure_extra_percentage': 'closure_extra_pay_enabled',
+    'closure_calculation_method': 'closure_extra_pay_enabled', 'closure_extra_percentage': 'closure_extra_pay_enabled', 'closure_by_shift': 'closure_extra_pay_enabled',
     'leave_deduction_per_day': 'leave_policy_enabled',
 }
 
@@ -76,7 +76,7 @@ def _plain(kept):
     """What was kept, as the pay code reads it."""
     found = {field: kept[field] for field in FIELDS if field in kept}
     # Kept before there was such a thing: it did not hold then.
-    for field in ('late_free_minutes', 'overtime_after_minutes'):
+    for field in ('late_free_minutes', 'overtime_after_minutes', 'closure_by_shift'):
         found.setdefault(field, None)
     for field in TIMES:
         if found.get(field):

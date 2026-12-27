@@ -350,7 +350,7 @@
                 </section>
 
                 <section id="pay-rules" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
-                    <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Leave, overtime and fines') }}</h2>
+                    <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Leave, overtime, fines and closed days') }}</h2>
                     <div class="space-y-4">
                 <div id="monthly-extra" class="hidden space-y-3">
                         <div class="grid grid-cols-2 gap-3">
@@ -372,71 +372,6 @@
                             </div>
                         </div>
 
-                        <!-- Closure Day Payment (monthly salary only) -->
-                        <div class="bg-orange-50 rounded-2xl p-4 border border-orange-200">
-                            <div class="flex items-center justify-between mb-2">
-                                <div class="flex items-center space-x-2">
-                                    <i class="fa-solid fa-calendar-xmark text-orange-700"></i>
-                                    <h3 class="text-md font-semibold text-gray-800">{{ _('Closure Day Payment') }}</h3>
-                                </div>
-                                <label class="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" name="closure_extra_pay_enabled" id="closure-extra-pay-toggle"
-                                           {% if worker and worker.closure_extra_pay_enabled %}checked{% endif %}
-                                           class="sr-only peer">
-                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-orange-300/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
-                                </label>
-                            </div>
-                            <p class="text-xs text-gray-500 mb-3">{{ _('Enable extra pay when a worker is present on a closure/holiday day') }}</p>
-                            <div id="closure-extra-fields" class="space-y-3 hidden">
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Closure Day Calculation Basis') }}</label>
-                                    <div class="space-y-2">
-                                        <label class="flex items-start space-x-3 p-3 bg-white rounded-xl border border-orange-200 cursor-pointer">
-                                            <input type="radio" name="closure_calculation_method" value="daily_percent"
-                                                   {% if not worker or not worker.closure_calculation_method or worker.closure_calculation_method == 'daily_percent' %}checked{% endif %}
-                                                   class="mt-0.5 text-orange-500 focus:ring-orange-400">
-                                            <div>
-                                                <div class="text-sm font-medium text-gray-800">{{ _('Fixed % on Daily Rate') }}</div>
-                                                <div class="text-xs text-gray-500">{{ _('Flat bonus on top of full-day salary') }}</div>
-                                            </div>
-                                        </label>
-                                        <label class="flex items-start space-x-3 p-3 bg-white rounded-xl border border-orange-200 cursor-pointer">
-                                            <input type="radio" name="closure_calculation_method" value="hourly_percent"
-                                                   {% if worker and worker.closure_calculation_method == 'hourly_percent' %}checked{% endif %}
-                                                   class="mt-0.5 text-orange-500 focus:ring-orange-400">
-                                            <div>
-                                                <div class="text-sm font-medium text-gray-800">{{ _('Actual Hours Worked + %') }}</div>
-                                                <div class="text-xs text-gray-500">{{ _('Hours logged × hourly rate × (1 + %)') }}</div>
-                                            </div>
-                                        </label>
-                                        <label class="flex items-start space-x-3 p-3 bg-white rounded-xl border border-orange-200 cursor-pointer">
-                                            <input type="radio" name="closure_calculation_method" value="minute_percent"
-                                                   {% if worker and worker.closure_calculation_method == 'minute_percent' %}checked{% endif %}
-                                                   class="mt-0.5 text-orange-500 focus:ring-orange-400">
-                                            <div>
-                                                <div class="text-sm font-medium text-gray-800">{{ _('Actual Minutes Worked + %') }}</div>
-                                                <div class="text-xs text-gray-500">{{ _('Minutes logged × minute rate × (1 + %)') }}</div>
-                                            </div>
-                                        </label>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Additional Percentage (%)') }}</label>
-                                    <input type="number" name="closure_extra_percentage"
-                                           value="{{ worker.closure_extra_percentage if worker and worker.closure_extra_percentage is not none else 0 }}"
-                                           min="0" max="500" step="0.01" placeholder="{{ _('e.g. 10 for 10%') }}"
-                                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
-                                    <div class="text-xs text-gray-500 mt-1">{{ _('Applies to all three methods above') }}</div>
-                                </div>
-                                <div class="bg-white rounded-xl p-3 border border-orange-100">
-                                    <div class="text-xs font-medium text-orange-700 mb-1">
-                                        <i class="fa-solid fa-circle-info mr-1"></i>{{ _('Half-Day on Closure Day') }}</div>
-                                    <div class="text-xs text-gray-500">
-                                        {{ _('With the Fixed % method the bonus applies to the half-day base amount. With the Hours or Minutes methods only the time actually logged is used.') }}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
                 </div>
 
                 <!-- Leave Settings (for salaried employees) -->
@@ -703,6 +638,71 @@
                         </div>
                     </div>
                 </div>
+                        {# Coming in on a closed day: for a daily worker as for a monthly one. #}
+                        <div id="closure-box" class="hidden bg-orange-50 rounded-2xl p-4 border border-orange-200">
+                            <div class="flex items-center justify-between mb-2">
+                                <div class="flex items-center space-x-2">
+                                    <i class="fa-solid fa-calendar-xmark text-orange-700"></i>
+                                    <h3 class="text-md font-semibold text-gray-800">{{ _('Closure Day Payment') }}</h3>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" name="closure_extra_pay_enabled" id="closure-extra-pay-toggle"
+                                           {% if (worker or shift.holiday).closure_extra_pay_enabled %}checked{% endif %}
+                                           class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-orange-300/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
+                                </label>
+                            </div>
+                            <p class="text-xs text-gray-500 mb-3">{{ _('Enable extra pay when a worker is present on a closure/holiday day') }}</p>
+                            <div id="closure-extra-fields" class="space-y-3 hidden">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Closure Day Calculation Basis') }}</label>
+                                    <div class="space-y-2">
+                                        <label class="flex items-start space-x-3 p-3 bg-white rounded-xl border border-orange-200 cursor-pointer">
+                                            <input type="radio" name="closure_calculation_method" value="daily_percent"
+                                                   {% if ((worker or shift.holiday).closure_calculation_method or 'daily_percent') == 'daily_percent' %}checked{% endif %}
+                                                   class="mt-0.5 text-orange-500 focus:ring-orange-400">
+                                            <div>
+                                                <div class="text-sm font-medium text-gray-800">{{ _('Fixed % on Daily Rate') }}</div>
+                                                <div class="text-xs text-gray-500">{{ _('Flat bonus on top of full-day salary') }}</div>
+                                            </div>
+                                        </label>
+                                        <label class="flex items-start space-x-3 p-3 bg-white rounded-xl border border-orange-200 cursor-pointer">
+                                            <input type="radio" name="closure_calculation_method" value="hourly_percent"
+                                                   {% if (worker or shift.holiday).closure_calculation_method == 'hourly_percent' %}checked{% endif %}
+                                                   class="mt-0.5 text-orange-500 focus:ring-orange-400">
+                                            <div>
+                                                <div class="text-sm font-medium text-gray-800">{{ _('Actual Hours Worked + %') }}</div>
+                                                <div class="text-xs text-gray-500">{{ _('Hours logged × hourly rate × (1 + %)') }}</div>
+                                            </div>
+                                        </label>
+                                        <label class="flex items-start space-x-3 p-3 bg-white rounded-xl border border-orange-200 cursor-pointer">
+                                            <input type="radio" name="closure_calculation_method" value="minute_percent"
+                                                   {% if (worker or shift.holiday).closure_calculation_method == 'minute_percent' %}checked{% endif %}
+                                                   class="mt-0.5 text-orange-500 focus:ring-orange-400">
+                                            <div>
+                                                <div class="text-sm font-medium text-gray-800">{{ _('Actual Minutes Worked + %') }}</div>
+                                                <div class="text-xs text-gray-500">{{ _('Minutes logged × minute rate × (1 + %)') }}</div>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Additional Percentage (%)') }}</label>
+                                    <input type="number" name="closure_extra_percentage"
+                                           value="{{ '%g' % ((worker or shift.holiday).closure_extra_percentage or 0) }}"
+                                           min="0" max="500" step="0.01" placeholder="{{ _('e.g. 10 for 10%') }}"
+                                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                                    <div class="text-xs text-gray-500 mt-1">{{ _('Applies to all three methods above') }}</div>
+                                </div>
+                                <div class="bg-white rounded-xl p-3 border border-orange-100">
+                                    <div class="text-xs font-medium text-orange-700 mb-1">
+                                        <i class="fa-solid fa-circle-info mr-1"></i>{{ _('Half-Day on Closure Day') }}</div>
+                                    <div class="text-xs text-gray-500">
+                                        {{ _('With the Fixed % method the bonus applies to the half-day base amount. With the Hours or Minutes methods only the time actually logged is used.') }}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </section>
             </div>
@@ -776,6 +776,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const monthlyLateFields = document.getElementById('monthly-late-fields');
 
     const shiftBox = document.getElementById('shift-box');
+    const closureBox = document.getElementById('closure-box');
     const photoInput = document.getElementById('worker-photo-input');
     const photoTrigger = document.getElementById('worker-photo-trigger');
     const photoPreview = document.getElementById('worker-photo-preview');
@@ -826,6 +827,8 @@ document.addEventListener('DOMContentLoaded', function() {
         payRules.classList.toggle('hidden', !byTheClock);
         shiftBox.classList.toggle('hidden', !byTheClock);
         toggleSectionInputs(shiftBox, byTheClock);
+        closureBox.classList.toggle('hidden', !byTheClock);
+        toggleSectionInputs(closureBox, byTheClock);
         leaveSettings.classList.add('hidden');
         dailyPolicySettings.classList.add('hidden');
         toggleSectionInputs(dailyPolicySettings, false);
@@ -868,7 +871,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 {% endif %}
 
-    // Closure day toggle (inside monthly-extra div)
+    // The extra for a closed day
     const closureToggle = document.getElementById('closure-extra-pay-toggle');
     const closureFields = document.getElementById('closure-extra-fields');
     function syncClosureFields() {

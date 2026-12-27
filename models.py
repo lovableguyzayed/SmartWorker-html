@@ -183,6 +183,9 @@ class CompanySetting(db.Model):
     late_fine_type = db.Column(db.String(10), nullable=True)   # minute, hour, day; empty: no fine
     late_fine = db.Column(db.Float, nullable=True)
     overtime_after_minutes = db.Column(db.Integer, nullable=True)
+    #: On top of the day's pay for coming in on a closed day; empty: nothing.
+    holiday_method = db.Column(db.String(20), nullable=True)   # daily_percent, hourly_percent
+    holiday_percent = db.Column(db.Float, nullable=True)
     #: What the workers had before these were last put on them, to put it back.
     #: JSON, by the worker's own number (NSC001), which a restored backup keeps.
     shift_applied = db.Column(db.Text, nullable=True)
@@ -537,6 +540,10 @@ class Worker(db.Model):
     closure_extra_pay_enabled = db.Column(db.Boolean, default=False)
     closure_calculation_method = db.Column(db.String(20), default='daily_percent')
     closure_extra_percentage = db.Column(db.Float, default=0.0)
+    #: The percentage on hours worked goes by an hour of his own shift. Empty
+    #: on settings from before December 2026: by the standard hours a day
+    #: above, eight, whatever the shift was, until the owner writes it anew.
+    closure_by_shift = db.Column(db.Boolean, nullable=True)
 
     # Leave policy (for salaried employees)
     allowed_leaves_per_month = db.Column(db.Integer, default=2)

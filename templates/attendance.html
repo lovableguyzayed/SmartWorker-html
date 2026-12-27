@@ -488,7 +488,7 @@
                 {% if data.closure %}
                 <span class="ep-chip {{ 'bg-red-100 text-red-700' if not data.closure.allow_attendance else 'bg-orange-100 text-orange-700' }}"
                       style="background: {{ '#fee2e2' if not data.closure.allow_attendance else '#ffedd5' }}; color: {{ '#b91c1c' if not data.closure.allow_attendance else '#c2410c' }}">
-                    {{ data.closure.reason }}{{ ' (locked)' if not data.closure.allow_attendance }}
+                    {{ data.closure.reason }}{% if not data.closure.allow_attendance %} ({{ _('Locked') }}){% endif %}
                 </span>
                 {% endif %}
                 {% if data.closure and data.closure.allow_attendance and data.attendance and data.attendance.status in ('present', 'late') and data.worker.closure_extra_pay_enabled %}

@@ -21,6 +21,7 @@
         <p><b>{{ shift.start }} - {{ shift.end }}</b> · {{ _('%(n)s minutes late cost nothing') % {'n': shift.free} }}</p>
         <p>{% if shift.fined.late_policy_enabled %}{{ _('Fine') }}: {{ shift.fined.late_deduction_per_day|money }} / {{ _(shift.fined.late_deduction_type) }}{% else %}{{ _('No fine: paid for the time worked') }}{% endif %}</p>
         <p>{{ _('Overtime after %(n)s minutes') % {'n': shift.over} }}</p>
+        <p>{{ _('Extra on a closed day') }}: {% if shift.holiday.closure_extra_pay_enabled %}{{ '%g' % shift.holiday.closure_extra_percentage }}% · {{ _('A percentage of the hours worked') if shift.holiday.closure_calculation_method == 'hourly_percent' else _('A percentage of the day') }}{% else %}{{ _('Nothing extra') }}{% endif %}</p>
     </section>
 
     {% if effect %}
@@ -74,7 +75,7 @@
         <fieldset class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <h2 class="text-base font-semibold text-gray-800 mb-3">{{ _('What to put on them') }}</h2>
             <div class="space-y-2">
-                {% for value, name in (('hours', 'The work hours'), ('free', 'Minutes late that cost nothing'), ('fine', 'The fine for coming late'), ('over', 'Overtime after how many minutes')) %}
+                {% for value, name in (('hours', 'The work hours'), ('free', 'Minutes late that cost nothing'), ('fine', 'The fine for coming late'), ('over', 'Overtime after how many minutes'), ('holiday', 'Extra on a closed day')) %}
                 <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
                     <input type="checkbox" name="parts" value="{{ value }}"{{ ' checked' if value in parts }} class="w-5 h-5 shrink-0">
                     <span class="text-base text-gray-800">{{ _(name) }}</span>
