@@ -690,7 +690,7 @@ TRANSLATIONS = {
             'इसलिए फ़ाइल सँभाल कर रखें। पासवर्ड और फ़ोटो इसमें नहीं हैं।',
         'Download a backup': 'बैकअप डाउनलोड करें',
         'The app on this phone': 'पूरा ऐप इस फ़ोन में',
-        'Every screen opens from the phone, with no internet too. When there is internet, what is new comes by itself.': 'हर स्क्रीन फ़ोन से ही खुलती है, इंटरनेट न हो तब भी। इंटरनेट होने पर नया हिसाब अपने आप आता है।',
+        'The main screens, and every worker\'s page, account, attendance and payslip, open from the phone with no internet too. The report and the ID card need internet the first time. What is new comes by itself.': 'मुख्य स्क्रीन, और हर मज़दूर का पेज, खाता, हाज़िरी और पर्ची फ़ोन से ही खुलते हैं, इंटरनेट न हो तब भी। रिपोर्ट और आईडी कार्ड पहली बार इंटरनेट से खुलेंगे। नया हिसाब अपने आप आता है।',
         'Not here yet. Keep the app open for a few minutes with internet.': 'अभी नहीं आया। इंटरनेट के साथ ऐप कुछ मिनट खुला रखें।',
         'Coming: {n} of {all} screens': 'आ रहा है: {all} में से {n} स्क्रीन',
         '{n} screens and {p} photos. Newest: {t}': '{n} स्क्रीन और {p} फ़ोटो। सबसे नया: {t}',
