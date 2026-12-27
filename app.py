@@ -436,6 +436,8 @@ SCHEMA_PATCHES = {
         # His last day here. Empty on everybody already marked as left, whose
         # figures therefore do not move until the owner says the day.
         ('left_on', "DATE"),
+        # Empty: lateness is paid for as it always was.
+        ('late_free_minutes', "INTEGER"),
     ],
     'attendance_records': [
         ('late_minutes', "INTEGER DEFAULT 0"),
@@ -475,6 +477,12 @@ SCHEMA_PATCHES = {
         ('absence_rule', "VARCHAR(8)"),
         ('absence_from', "DATE"),
         ('absence_free_days', "INTEGER"),
+        ('shift_start', "TIME"),
+        ('shift_end', "TIME"),
+        ('late_free_minutes', "INTEGER"),
+        ('late_fine_type', "VARCHAR(10)"),
+        ('late_fine', "FLOAT"),
+        ('shift_applied', "TEXT"),
     ],
 }
 

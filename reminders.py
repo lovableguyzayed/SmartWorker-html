@@ -596,6 +596,9 @@ DECIDED = {
     'closure_days': 'holidays', 'closure_days.date': 'holidays', 'closure_days.created_at': _SET,
     'company_settings': 'no: the name and address of the business', 'company_settings.updated_at': _SET,
     'company_settings.absence_from': 'stuck_work',
+    # Not written yet: a card behind the bell (bell_notices), not a sound.
+    'company_settings.shift_start': 'no: a setting, and the bell asks for it until it is written',
+    'company_settings.shift_end': 'no: a setting, and the bell asks for it until it is written',
     'departments': 'no: a list of names', 'departments.status': 'no: put away by hand',
     'departments.created_at': _SET,
     'leave_adjustments': 'no: a correction already made', 'leave_adjustments.effective_date':

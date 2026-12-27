@@ -64,7 +64,8 @@ OLD = {
     'old balance': (dict(PLAIN_DAY, opening_balance=-1200.0), True),
     'overtime': (dict(PLAIN_DAY, overtime_enabled=True, overtime_rate=90.0, overtime_type='hour'), True),
     'late fine': (dict(PLAIN_DAY, late_policy_enabled=True, late_deduction_per_day=40.0, late_deduction_type='hour'), True),
-    'night shift': (dict(PLAIN_DAY, start_time=time(20), end_time=time(5)), True),
+    # The hours are in the first card, not under the fold.
+    'night shift': (dict(PLAIN_DAY, start_time=time(20), end_time=time(5)), False),
     'half day': (dict(PLAIN_DAY, half_day_rate=350.0), True),
     'paid when absent': (dict(PLAIN_DAY, no_work_no_pay=False), True),
     'contract': (dict(PLAIN_DAY, employee_type='Contract'), True),
@@ -108,6 +109,8 @@ exe = os.environ.get('UX_CHROME')
 SEEN = """() => [...document.querySelectorAll('#worker-form input, #worker-form select, #worker-form textarea')]
     .filter((e) => e.checkVisibility() && e.type !== 'hidden' && e.type !== 'file').map((e) => e.name)"""
 SHORT = ['full_name', 'phone', 'position', 'department', 'pay_type', 'RATE', 'join_date']
+# Paid by the clock: the hours are asked for as well.
+CLOCK = ['start_time', 'end_time', 'late_free_minutes']
 # What the long form saved for the same answers, read off it before it was
 # taken apart (26 December 2026).
 SAME = {
@@ -116,7 +119,7 @@ SAME = {
     'account_from': str(TODAY.replace(day=1)), 'allowed_leaves_per_month': '2', 'late_deduction_type': 'day',
     'monthly_working_days': '30', 'no_work_no_pay': 'True', 'overtime_type': 'hour', 'standard_working_hours': '8',
 }
-NINE_TO_SIX = {'start_time': '09:00:00', 'end_time': '18:00:00'}
+NINE_TO_SIX = {'start_time': '09:00:00', 'end_time': '18:00:00', 'late_free_minutes': '10'}
 ADDED = {
     'daily': ('daily_rate', '600', dict(SAME, **NINE_TO_SIX, pay_type='daily', daily_rate='600.0', half_day_rate='300.0',
                                         employee_type='Daily Wage')),
@@ -179,7 +182,8 @@ with sync_playwright() as p:
           (False, True))
     for pay, (box, rate, want) in ADDED.items():
         answer('Zz Naya ' + pay, pay, box, rate)
-        check('%s: seven boxes' % pay, tab.evaluate(SEEN), [box if n == 'RATE' else n for n in SHORT])
+        check('%s: seven boxes, and the hours if the clock pays' % pay, tab.evaluate(SEEN),
+              [box if n == 'RATE' else n for n in SHORT[:-1]] + (CLOCK if pay in ('daily', 'monthly') else []) + SHORT[-1:])
         shot(tab, 'short-' + pay, True)
         save()
         check('%s: the same row the long form made' % pay, filled(full_name='Zz Naya ' + pay), want)

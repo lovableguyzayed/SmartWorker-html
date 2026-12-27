@@ -696,6 +696,7 @@ LABELS = {
                      'attendance': 'Actual attendance since joining'},
     'calculation_method': {'salary_minus_deductions': 'Monthly salary minus deductions',
                            'rate_times_payable_days': 'Daily rate x payable days'},
+    'late_fine_type': {'minute': 'A fine for each minute', 'hour': 'A fine for each hour', 'day': 'One fine for the day'},
     'absence_rule': {'cut': 'Yes, cut the day', 'full': 'No, pay the full salary'},
     'unmarked_days': {'paid': 'Paid, like a normal working day',
                       'absent': 'Counted as absent'},
@@ -708,6 +709,8 @@ LABELS = {
 #: the application.
 FIELD_LABELS = {
     'absence_rule': 'Pay for absent days',
+    'shift_start': 'Work starts', 'shift_end': 'Work ends', 'late_free_minutes': 'Minutes late that cost nothing',
+    'late_fine_type': 'The fine for coming late', 'late_fine': 'Fine (₹)',
     'absence_from': 'From when',
     'absence_free_days': 'Free days off in a month',
     'salary_basis': 'Salary basis',

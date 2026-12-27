@@ -422,6 +422,17 @@
             </a>
         </div>
 
+        <a href="{{ url_for('settings_shift') }}" class="tap-target w-full flex items-center justify-between gap-3 bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+            <span class="min-w-0">
+                <span class="block text-base font-semibold text-gray-800">{{ _('Work hours and coming late') }}</span>
+                <span class="block text-sm text-gray-600">
+                    {%- if shift.kept %}{{ shift.start }} - {{ shift.end }} · {{ _('%(n)s min allowed') % {'n': shift.free} }}
+                    {%- else %}{{ _('Not written yet.') }}{% endif -%}
+                </span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-gray-500"></i>
+        </a>
+
         <a href="{{ url_for('settings_absence') }}" class="tap-target w-full flex items-center justify-between gap-3 bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <span class="min-w-0">
                 <span class="block text-base font-semibold text-gray-800">{{ _('Pay for absent days') }}</span>

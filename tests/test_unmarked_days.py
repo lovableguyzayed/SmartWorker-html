@@ -60,6 +60,7 @@ class FakeWorker:
         self.pay_start = join_date      # as models.Worker, with no later start set
         self.start_time = time(8, 0)
         self.end_time = time(20, 0)
+        self.late_free_minutes = None    # nobody has said how much is forgiven
 
 
 class FakeRecord:

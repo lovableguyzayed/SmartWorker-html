@@ -51,6 +51,14 @@
            class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Choose') }}</a>
     </section>
     {% endif %}
+    {% if shift_not_written %}
+    <section data-shift-question class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('How many minutes late are forgiven?') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Until you say, the workers here lose pay for the first minute. Write the work hours once and choose who gets them.') }}</p>
+        <a href="{{ url_for('settings_shift') }}"
+           class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Write it') }}</a>
+    </section>
+    {% endif %}
     {% if rates_changed %}
     <section data-rates-changed class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
         <h2 class="text-base font-semibold text-gray-800">{{ _('Rate changed earlier: %(n)s worker(s)') % {'n': rates_changed} }}</h2>
@@ -121,7 +129,7 @@
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}
-    {% elif not (backup_due or needs_recovery_code or absence_not_asked or rates_changed) %}
+    {% elif not (backup_due or needs_recovery_code or absence_not_asked or rates_changed or shift_not_written) %}
     <div class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-bell-slash text-3xl text-gray-500"></i>

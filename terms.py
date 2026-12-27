@@ -22,7 +22,7 @@ FIELDS = (
     'pay_type', 'daily_rate', 'monthly_salary', 'hourly_rate', 'project_rate',
     'start_time', 'end_time', 'monthly_working_days', 'standard_working_hours',
     'half_day_rate', 'half_day_grace_minutes', 'no_work_no_pay',
-    'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type', 'late_grace_minutes',
+    'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type', 'late_grace_minutes', 'late_free_minutes',
     'overtime_enabled', 'overtime_rate', 'overtime_type',
     'closure_extra_pay_enabled', 'closure_calculation_method', 'closure_extra_percentage',
     'allowed_leaves_per_month', 'leave_deduction_per_day', 'leave_policy_enabled',
@@ -33,7 +33,7 @@ RATES = {'daily': 'daily_rate', 'monthly': 'monthly_salary', 'hourly': 'hourly_r
 ONLY = {
     'daily_rate': ('daily',), 'monthly_salary': ('monthly',), 'hourly_rate': ('hourly',), 'project_rate': ('project',),
     'monthly_working_days': ('monthly',), 'half_day_rate': ('daily', 'monthly'),
-    'half_day_grace_minutes': ('daily', 'monthly'), 'closure_extra_pay_enabled': ('monthly',),
+    'half_day_grace_minutes': ('daily', 'monthly'), 'late_free_minutes': ('daily', 'monthly'), 'closure_extra_pay_enabled': ('monthly',),
     'allowed_leaves_per_month': ('monthly',), 'leave_policy_enabled': ('monthly',),
 }
 #: What counts for nothing while its switch is off.
@@ -54,7 +54,7 @@ def _said(found):
         if paid not in ONLY.get(switch, (paid,)) or (switch != field and not found.get(switch)):
             continue
         value = found.get(field)
-        out[field] = value if field == 'late_grace_minutes' else value or None
+        out[field] = value if field in ('late_grace_minutes', 'late_free_minutes') else value or None
     if paid == 'daily' and out.get('half_day_rate') is None and found.get('half_day_rate') is None:
         out['half_day_rate'] = (found.get('daily_rate') or 0) / 2 or None
     return out
@@ -72,6 +72,8 @@ def of(worker):
 def _plain(kept):
     """What was kept, as the pay code reads it."""
     found = {field: kept[field] for field in FIELDS if field in kept}
+    # Kept before there was such a thing: it did not hold then.
+    found.setdefault('late_free_minutes', None)
     for field in TIMES:
         if found.get(field):
             hours, minutes = found[field].split(':')
@@ -206,6 +208,14 @@ def keep(worker, rows, by=None):
         db.session.add(WorkerTerms(worker_id=worker.id, until=until, terms=json.dumps(found), created_by=by))
     db.session.flush()
     forget()
+
+
+def was(worker, before, day):
+    """The worker as of a day, ahead of ``change()``: the row has its new terms
+    already, and ``before`` is what it had."""
+    kept(worker)
+    held = next((found for until, found in g._worker_terms.get(worker.id, []) if day <= until), None)
+    return Then(worker, held or _plain(before))
 
 
 def change(worker, before, start, by=None):

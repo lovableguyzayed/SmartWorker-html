@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Work hours and coming late') }}{% endblock %}
+
+{# The hours of the place, what lateness costs, and the way to the workers who are here already. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('settings') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <h1 class="text-xl font-semibold min-w-0">{{ _('Work hours and coming late') }}</h1>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    <form id="shift-form" method="POST" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <p class="text-sm text-gray-600">{{ _('A new worker gets these by themselves. They can be changed for one worker on their own form.') }}</p>
+        <div class="grid grid-cols-2 gap-3">
+            <div>
+                <label for="start" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Work starts') }}</label>
+                <input type="time" id="start" name="start" value="{{ shift.start }}" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+            </div>
+            <div>
+                <label for="end" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Work ends') }}</label>
+                <input type="time" id="end" name="end" value="{{ shift.end }}" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+            </div>
+        </div>
+        <div>
+            <label for="free" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Minutes late that cost nothing') }}</label>
+            <input type="number" id="free" name="free" inputmode="numeric" min="0" max="120" step="1" value="{{ shift.free }}" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+            <p class="text-sm text-gray-600 mt-1">{{ _('Coming this late, or going this early, is paid in full.') }}</p>
+        </div>
+        <fieldset>
+            <legend class="block text-sm font-medium text-gray-700 mb-2">{{ _('And later than that?') }}</legend>
+            {% set kind = shift.fined.late_deduction_type if shift.fined.late_policy_enabled else 'none' %}
+            <div class="space-y-2">
+                {% for value, name in (('none', 'Paid for the time worked'), ('minute', 'A fine for each minute'), ('hour', 'A fine for each hour'), ('day', 'One fine for the day')) %}
+                <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
+                    <input type="radio" name="fine_type" value="{{ value }}"{{ ' checked' if value == kind }} class="w-5 h-5 shrink-0">
+                    <span class="text-base text-gray-800">{{ _(name) }}</span>
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
+        <div id="fine-box"{{ ' class="hidden"'|safe if kind == 'none' }}>
+            <label for="fine" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Fine (₹)') }}</label>
+            <input type="number" id="fine" name="fine" inputmode="decimal" min="0" step="0.01" value="{{ '%g' % shift.fined.late_deduction_per_day if shift.fined.late_deduction_per_day else '' }}" class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+            <p class="text-sm text-gray-600 mt-1">{{ _('Counted from the start of work. Only the fine is cut, not the time as well.') }}</p>
+        </div>
+        <button type="submit" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-semibold">{{ _('Save') }}</button>
+    </form>
+
+    {% if shift.kept and people %}
+    <section id="old-workers" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Workers who are here already') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Nothing changes for them by itself. Choose who, and from which day.') }}</p>
+        <a href="{{ url_for('settings_shift_workers') }}"
+           class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Put on workers here already') }}</a>
+        {% if applied and applied.workers %}
+        <form method="POST" action="{{ url_for('settings_shift_undo') }}" class="mt-3 border-t border-gray-100 pt-3"
+              data-confirm="{{ _('Put back what these workers had before?') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <p class="text-sm text-gray-700">{{ _('Last put on %(n)s worker(s), from %(day)s.') % {'n': applied.workers|length, 'day': date.fromisoformat(applied.day)|ldate('%d %b %Y')} }}</p>
+            <button type="submit" class="tap-target w-full p-3 mt-2 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Put it back as it was') }}</button>
+        </form>
+        {% endif %}
+    </section>
+    {% endif %}
+</main>
+
+<script nonce="{{ csp_nonce }}">
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('shift-form');
+    form.addEventListener('change', function() {
+        const on = form.elements.fine_type.value !== 'none';
+        document.getElementById('fine-box').classList.toggle('hidden', !on);
+        form.elements.fine.required = on;
+    });
+});
+</script>
+{% endblock %}

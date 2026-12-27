@@ -363,7 +363,10 @@ def parse_time_or(value, default=None):
         return default
 
 def calculate_scheduled_minutes_for_day(worker, attendance_date):
-    worker = terms.on(worker, attendance_date)
+    return _scheduled_minutes(terms.on(worker, attendance_date), attendance_date)
+
+
+def _scheduled_minutes(worker, attendance_date):
     if not worker.start_time or not worker.end_time:
         return 0
 
@@ -419,6 +422,14 @@ def calculate_daily_wage_for_record(worker, attendance_record):
     if worked_minutes <= half_day_limit:
         return half_day_rate, 'half_day'
 
+    # What is forgiven, and what the fine is taken for, is not cut here too.
+    if worker.late_free_minutes is not None:
+        late, early = _late_and_early(worker, attendance_record)
+        if late <= worker.late_free_minutes or worker.late_policy_enabled:
+            worked_minutes += late
+        if early <= worker.late_free_minutes:
+            worked_minutes += early
+
     if worked_minutes >= scheduled_minutes:
         return daily_rate, 'full_day'
 
@@ -435,20 +446,26 @@ def is_half_day_record(worker, attendance_record):
     return pay_mode == 'half_day'
 
 def calculate_overtime_minutes_for_record(worker, attendance_record):
-    worker = terms.on(worker, attendance_record and attendance_record.date)
+    return _overtime_minutes(terms.on(worker, attendance_record and attendance_record.date), attendance_record)
+
+
+def _overtime_minutes(worker, attendance_record):
+    """By the very shift given: ``worker`` is as of that day already."""
     if not worker.overtime_enabled or not attendance_record:
         return 0
 
     worked_minutes = calculate_worked_minutes_for_record(attendance_record)
     if worked_minutes <= 0:
         return 0
-    scheduled_minutes = calculate_scheduled_minutes_for_day(worker, attendance_record.date)
+    scheduled_minutes = _scheduled_minutes(worker, attendance_record.date)
     if scheduled_minutes <= 0:
         # No shift configured — fall back to standard working hours
         scheduled_minutes = int(worker.standard_working_hours or 8) * 60
     return max(worked_minutes - scheduled_minutes, 0)
 
 def get_late_grace_minutes(worker):
+    if worker.late_free_minutes is not None:
+        return worker.late_free_minutes
     return max(parse_int(getattr(worker, 'late_grace_minutes', 10), 10), 0)
 
 def worked_a_night_shift(attendance_record):
@@ -477,6 +494,47 @@ def worked_a_night_shift(attendance_record):
     return check_out.time() <= check_in.time()
 
 
+def _late_and_early(worker, record):
+    """(minutes after the shift began, minutes before it ended), by the clock.
+
+    Nought for a day worked on another shift than the worker's own: there is
+    nothing to measure it against."""
+    if not worker.start_time or not worker.end_time or not record.check_in_time:
+        return 0, 0
+    overnight = worker.end_time <= worker.start_time
+    if not overnight and (worked_a_night_shift(record) or started_another_shift(worker, record.check_in_time)):
+        return 0, 0
+    begins = datetime.combine(record.date, worker.start_time)
+    ends = datetime.combine(record.date + timedelta(days=1 if overnight else 0), worker.end_time)
+    late = int((record.check_in_time - begins).total_seconds() // 60)
+    early = int((ends - record.check_out_time).total_seconds() // 60) if record.check_out_time else 0
+    return max(late, 0), max(early, 0)
+
+
+def fined_minutes(worker, record):
+    """How late a day was, for the fine. Where the owner has said how much is
+    forgiven, that much is nought, and so is a day that is paid as half: one
+    thing cuts, not two."""
+    worker = terms.on(worker, record.date)
+    minutes = calculate_late_minutes_for_record(worker, record)
+    if minutes and worker.late_free_minutes is not None and is_half_day_record(worker, record):
+        return 0
+    return minutes
+
+
+def fined_days(worker, records):
+    """The days a fine by the day is taken for. By the clock where there is
+    one, so that a day inside what is forgiven costs nothing whatever it was
+    marked; as it was marked where nobody wrote a time."""
+    days = 0
+    for record in records:
+        if worker.late_free_minutes is None or not record.check_in_time or not worker.start_time:
+            days += record.status == 'late'
+        elif record.status in ('present', 'late'):
+            days += fined_minutes(worker, record) > 0
+    return days
+
+
 def calculate_late_minutes_for_record(worker, attendance_record):
     worker = terms.on(worker, attendance_record and attendance_record.date)
     if (
@@ -501,6 +559,9 @@ def calculate_late_minutes_for_record(worker, attendance_record):
     # for that day, not that it was half a day. Giving a worker a second
     # shift to be judged against is the real fix and is a larger change
     # than this.
+    if worker.late_free_minutes is not None and worker.end_time:
+        late, _ = _late_and_early(worker, attendance_record)
+        return late if late > worker.late_free_minutes else 0
     if worked_a_night_shift(attendance_record):
         return 0
     if started_another_shift(worker, attendance_record.check_in_time):
@@ -549,6 +610,9 @@ def is_late_check_in(worker, attendance_date, check_in_time):
     if started_another_shift(worker, check_in_time):
         return False
     shift_start = datetime.combine(attendance_date, worker.start_time)
+    if worker.late_free_minutes is not None:
+        # 9:10 and some seconds is ten minutes, as the pay counts it.
+        return int((check_in_time - shift_start).total_seconds() // 60) > worker.late_free_minutes
     return check_in_time > shift_start + timedelta(minutes=get_late_grace_minutes(worker))
 
 def _months_in_range(start_date, end_date):
@@ -1868,7 +1932,9 @@ def bell_notices():
             'needs_recovery_code': (may_have_recovery_code(current_user)
                                     and not current_user.recovery_hash),
             'absence_not_asked': absence_not_asked(),
-            'rates_changed': len(rates_changed_before())}
+            'rates_changed': len(rates_changed_before()),
+            'shift_not_written': (not company_shift().kept and Worker.query.filter(
+                Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active').first() is not None)}
 
 
 def waiting_behind_the_bell():
@@ -2930,7 +2996,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             if record.check_out_time <= record.check_in_time:
                 continue
             worked += int((record.check_out_time - record.check_in_time).total_seconds() // 60)
-            late += calculate_late_minutes_for_record(worker, record)
+            late += fined_minutes(worker, record)
         return worked, late
 
     worked_minutes, late_minutes = _hours_of(attendance_records)
@@ -2950,6 +3016,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     
     policy_notes.extend(_changed_within(spans))
     absent_paid = absent_unpaid = False
+    forgiven = {}                     # {minutes allowed: days}
     for then, records, _, _ in spans:
         if then.pay_type != 'daily':
             continue
@@ -2959,6 +3026,9 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
 
             day_pay, pay_mode = calculate_daily_wage_for_record(then, record)
             base_pay += day_pay
+            if then.late_free_minutes and pay_mode == 'full_day':
+                if any(0 < x <= then.late_free_minutes for x in _late_and_early(then, record)):
+                    forgiven[then.late_free_minutes] = forgiven.get(then.late_free_minutes, 0) + 1
 
             if pay_mode == 'half_day':
                 half_day_days += 1
@@ -2983,6 +3053,8 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             f'Half-day rate applied for {half_day_days} day(s) '
             f'(half-shift + {get_half_day_grace_minutes(worker)} min grace window).'
         )
+    for allowed, days in forgiven.items():
+        policy_notes.append(f'Up to {allowed} minutes late or early: not cut on {days} day(s).')
     if prorated_days > 0:
         policy_notes.append(
             f'Pro-rata minute-based daily wage applied for {prorated_days} day(s) after grace window.'
@@ -3055,10 +3127,18 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             units = minutes / 60.0
             late_unit_label = 'hour'
         else:
-            units = float(calculate_attendance_summary(records)['late_days'])
+            units = float(fined_days(then, records))
             late_unit_label = 'day'
         late_units += units
-        late_deductions += units * float(then.late_deduction_per_day or 0)
+        fine = units * float(then.late_deduction_per_day or 0)
+        if then.late_free_minutes is not None and then.pay_type == 'daily':
+            # Three hours at Rs 5 a minute is more than the day was worth.
+            fine = sum(min(calculate_daily_wage_for_record(then, r)[0],
+                           float(then.late_deduction_per_day or 0) * (
+                               fined_days(then, [r]) if late_deduction_type == 'day'
+                               else _hours_of([r])[1] / (60.0 if late_deduction_type == 'hour' else 1.0)))
+                       for r in records if r.status in ('present', 'late'))
+        late_deductions += fine
     if late_deductions > 0:
         policy_notes.append(f'Late policy deduction applied per {late_unit_label}.')
 
@@ -3505,6 +3585,7 @@ def add_worker():
             selected_late_type = request.form.get('late_deduction_type', 'day')
             worker.late_deduction_type = selected_late_type if selected_late_type in ('day', 'hour', 'minute') else 'day'
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
+            read_late_allowed(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             else:
@@ -3527,6 +3608,7 @@ def add_worker():
             worker.start_time = parse_time_or(request.form.get('start_time'))
             worker.end_time = parse_time_or(request.form.get('end_time'))
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
+            read_late_allowed(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             worker.half_day_grace_minutes = min(max(parse_int(request.form.get('half_day_grace_minutes'), 20), 15), 25)
@@ -3591,27 +3673,25 @@ def add_worker():
     
     # Counting from the first of this month suits a business that pays by the
     # month. Whoever wants another day, or the joining date, changes it.
-    return render_template('edit_worker.html', worker=None, absence=_absence_answer(),
+    return render_template('edit_worker.html', worker=None, absence=_absence_answer(), shift=company_shift(),
                            departments=department_choices(), today=today_ist(),
                            first_of_month=today_ist().replace(day=1))
 
 def worker_has_more(worker):
     """Is there anything under "More details" that somebody filled in?
 
-    The form fills some of it by itself (nine to six, two leaves): those
-    figures alone do not open it.
+    The form fills some of it by itself (two leaves, say): those figures alone
+    do not open it.
     """
     filled = [worker.email, worker.address, worker.bank_account_name, worker.bank_account_number,
               worker.bank_ifsc, worker.upi_id, worker.masked_aadhaar, worker.pan_number,
               worker.opening_balance,
               worker.employee_type not in ('Full Time', 'Daily Wage')]
     if worker.pay_type in ('daily', 'monthly'):
-        shift = [t and t.strftime('%H:%M') for t in (worker.start_time, worker.end_time)]
         half = worker.half_day_rate
         if worker.pay_type == 'daily' and half == (worker.daily_rate or 0) / 2:
             half = None
         filled += [worker.overtime_enabled, worker.late_policy_enabled, half is not None,
-                   shift not in (['09:00', '18:00'], [None, None]),
                    (worker.half_day_grace_minutes or 20) != 20]
     if worker.pay_type == 'daily':
         filled.append(not worker.no_work_no_pay)
@@ -3623,6 +3703,34 @@ def worker_has_more(worker):
                    worker.leave_deduction_per_day not in (None, 500),
                    not worker.leave_policy_enabled]
     return any(filled)
+
+
+def read_late_allowed(worker, form):
+    """How many minutes late cost nothing. A form that does not ask leaves it
+    alone. Empty is the old way for a worker who is on it, and none for a new
+    one: nobody is put on the old way any more."""
+    if 'late_free_minutes' in form:
+        minutes = parse_int(form.get('late_free_minutes'), None if worker.id else 0)
+        worker.late_free_minutes = None if minutes is None else min(max(minutes, 0), 120)
+
+
+def company_shift():
+    """What the form of a new worker starts with: the owner's own hours, or
+    nine to six and ten minutes until he has written them."""
+    row = CompanySetting.query.first()
+    kept = bool(row and row.shift_start and row.shift_end)
+    kind = row.late_fine_type if row and row.late_fine_type in LATE_KINDS else None
+    return SimpleNamespace(
+        kept=kept, row=row,
+        start=row.shift_start.strftime('%H:%M') if kept else '09:00',
+        end=row.shift_end.strftime('%H:%M') if kept else '18:00',
+        free=row.late_free_minutes if row and row.late_free_minutes is not None else 10,
+        fined=SimpleNamespace(late_policy_enabled=bool(kind), late_deduction_type=kind or 'day',
+                              late_deduction_per_day=row.late_fine if kind else None))
+
+
+#: What a fine for lateness can be counted by.
+LATE_KINDS = ('minute', 'hour', 'day')
 
 
 def read_account_start(worker, form):
@@ -3681,6 +3789,7 @@ WORKER_TRACKED_FIELDS = (
     ('end_time', 'End Time'),
     ('overtime_rate', 'Overtime Rate'),
     ('late_deduction_per_day', 'Late Fine Rate'),
+    ('late_free_minutes', 'Minutes late that cost nothing'),
 )
 
 def last_paid_day(worker):
@@ -3714,6 +3823,23 @@ def terms_begin(worker, choice, day=None):
         return None, (f'{MONTH_NAMES[paid.month - 1]} {paid.year} is paid and does not change. '
                       f'Choose {earliest.strftime("%d %b %Y")} or later.')
     return max(start, earliest) if paid else start, None
+
+
+def change_terms(worker, before, begins):
+    """terms.change(), and the overtime of the days it reaches back to: those
+    minutes are written on the day when a worker goes home, by the shift he
+    had then. Only where they are what that shift gave; a figure from anywhere
+    else is left. True if anything was changed."""
+    days = AttendanceRecord.query.filter(
+        AttendanceRecord.worker_id == worker.id, AttendanceRecord.date >= begins,
+        AttendanceRecord.status.in_(('present', 'late')), AttendanceRecord.check_out_time.isnot(None)).all()
+    counted = [day for day in days if not day.is_half_day
+               and (day.overtime_minutes or 0) == _overtime_minutes(terms.was(worker, before, day.date), day)]
+    if not terms.change(worker, before, begins, by=current_user.id):
+        return False
+    for day in counted:
+        day.overtime_minutes = calculate_overtime_minutes_for_record(worker, day)
+    return True
 
 
 def log_worker_changes(worker, before_values, begins=None):
@@ -3821,6 +3947,7 @@ def edit_worker(worker_id):
             selected_late_type = request.form.get('late_deduction_type', 'day')
             worker.late_deduction_type = selected_late_type if selected_late_type in ('day', 'hour', 'minute') else 'day'
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
+            read_late_allowed(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             else:
@@ -3843,6 +3970,7 @@ def edit_worker(worker_id):
             worker.start_time = parse_time_or(request.form.get('start_time'))
             worker.end_time = parse_time_or(request.form.get('end_time'))
             worker.no_work_no_pay = 'no_work_no_pay' in request.form
+            read_late_allowed(worker, request.form)
             if request.form.get('half_day_rate'):
                 worker.half_day_rate = parse_float(request.form.get('half_day_rate'))
             worker.half_day_grace_minutes = min(max(parse_int(request.form.get('half_day_grace_minutes'), 20), 15), 25)
@@ -3880,7 +4008,7 @@ def edit_worker(worker_id):
                 db.session.rollback()
                 flash(wrong, 'error')
                 return redirect(url_for('edit_worker', worker_id=worker_id))
-            terms.change(worker, paid_by, begins, by=current_user.id)
+            change_terms(worker, paid_by, begins)
 
         # Optional profile photo upload (replaces existing photo)
         profile_image = request.files.get('profile_image')
@@ -3920,7 +4048,7 @@ def edit_worker(worker_id):
         return redirect(url_for('worker_profile', worker_id=worker_id))
 
     paid = last_paid_day(worker)
-    return render_template('edit_worker.html', worker=worker, absence=_absence_answer(),
+    return render_template('edit_worker.html', worker=worker, absence=_absence_answer(), shift=company_shift(),
                            more_open=worker_has_more(worker), today=today_ist(),
                            ask_from=(worker.pay_start or today_ist()) < today_ist(),
                            paid_until=paid and min(paid, today_ist() - timedelta(days=1)),
@@ -6843,6 +6971,7 @@ def settings():
     }
 
     return render_template('settings.html',
+                           shift=company_shift(),
                            last_backup=last_backup(),
                            photo_storage=photo_storage,
                            company=company,
@@ -7627,7 +7756,7 @@ def worker_modify(worker_id):
             old_salary = getattr(worker, field)
             setattr(worker, field, new_salary)
             keep_half_day_in_step(worker, old_salary)
-            terms.change(worker, paid_by, effective_date, by=current_user.id)
+            change_terms(worker, paid_by, effective_date)
             changes.append(f'Salary: {old_salary or 0:g} → {new_salary:g}')
             db.session.add(WorkerModification(
                 worker_id=worker.id, mod_type='salary_change', field_name=field.replace('_', ' ').title(),
@@ -7656,7 +7785,7 @@ def worker_modify(worker_id):
         old_salary = getattr(worker, field)
         setattr(worker, field, new_salary)
         keep_half_day_in_step(worker, old_salary)
-        terms.change(worker, paid_by, effective_date, by=current_user.id)
+        change_terms(worker, paid_by, effective_date)
         worker.updated_at = now_ist()
         db.session.add(WorkerModification(
             worker_id=worker.id, mod_type='salary_change', field_name=field.replace('_', ' ').title(),
@@ -9256,6 +9385,181 @@ def _absence_effect(answer):
     then = [worker_ledger(w)['outstanding'] for w in people]
     g._absence_answer = saved
     return [row for row in zip(people, now, then) if abs(row[1] - row[2]) > 0.005]
+
+
+@app.route('/settings/shift', methods=['GET', 'POST'])
+@admin_required
+def settings_shift():
+    """The hours of the place and what lateness costs. For new workers: those
+    who are here already are changed on the next screen, if the owner wants."""
+    if request.method == 'POST':
+        start, end = parse_time_or(request.form.get('start')), parse_time_or(request.form.get('end'))
+        kind = request.form.get('fine_type')
+        kind = kind if kind in LATE_KINDS else None
+        fine, wrong = clean_rate(request.form.get('fine') if kind else None)
+        if not start or not end or start == end:
+            wrong = 'Write when work starts and when it ends.'
+        elif kind and not wrong and not fine:
+            wrong = 'Write how much the fine is, or choose no fine.'
+        if wrong:
+            flash(wrong, 'error')
+            return redirect(url_for('settings_shift'))
+        row = CompanySetting.query.first()
+        if not row:
+            row = CompanySetting()
+            db.session.add(row)
+        new = {'shift_start': start, 'shift_end': end, 'late_fine_type': kind, 'late_fine': fine if kind else None,
+               'late_free_minutes': min(max(parse_int(request.form.get('free'), 0), 0), 120)}
+        for field, value in new.items():
+            old = getattr(row, field)
+            if old != value:
+                db.session.add(SalaryPolicyAudit(
+                    field=field, old_value='' if old is None else str(old),
+                    new_value='' if value is None else str(value), changed_by=current_user.id))
+                setattr(row, field, value)
+        db.session.commit()
+        flash('Saved. A new worker gets these hours by themselves.', 'success')
+        return redirect(url_for('settings_shift'))
+    shift = company_shift()
+    people = Worker.query.filter(Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active').count()
+    return render_template('shift.html', shift=shift, people=people, applied=_shift_applied(shift.row),
+                           date=date)
+
+
+def _shift_applied(row):
+    """What was last put on the workers who were here, or None."""
+    try:
+        return json.loads(row.shift_applied) if row and row.shift_applied else None
+    except ValueError:
+        return None
+
+
+#: What can be put on the workers who are here, and the fields that carry it.
+SHIFT_PARTS = {
+    'hours': ('start_time', 'end_time'),
+    'free': ('late_free_minutes',),
+    'fine': ('late_policy_enabled', 'late_deduction_type', 'late_deduction_per_day'),
+}
+
+
+def _company_terms(parts):
+    """{field: value} of the chosen parts, as they go on a worker's row."""
+    row = company_shift().row
+    kind = row.late_fine_type
+    values = {'start_time': row.shift_start, 'end_time': row.shift_end,
+              'late_free_minutes': row.late_free_minutes or 0,
+              'late_policy_enabled': bool(kind), 'late_deduction_type': kind or 'day',
+              'late_deduction_per_day': row.late_fine if kind else None}
+    return {field: values[field] for part in SHIFT_PARTS if part in parts for field in SHIFT_PARTS[part]}
+
+
+def _put_on(worker, values, day):
+    """Give a worker these from a day on, and write it in his list of changes.
+    (the first day, what he had), or None when he had them already.
+
+    Not from inside a month that is paid: from the day after it."""
+    paid = last_paid_day(worker)
+    begins = max(day, worker.pay_start or day, min(paid + timedelta(days=1), today_ist()) if paid else day)
+    before = terms.of(worker)
+    logged = {field: getattr(worker, field) for field, _ in WORKER_TRACKED_FIELDS}
+    had = {field: before[field] for field in values if getattr(worker, field) != values[field]}
+    for field, value in values.items():
+        setattr(worker, field, value)
+    if not change_terms(worker, before, begins):
+        return None
+    worker.updated_at = now_ist()
+    log_worker_changes(worker, logged, begins)
+    return begins, had
+
+
+def _shift_effect(people, values, day):
+    """[(worker, hours before, first day, owed now, owed then)]: worked out by
+    really doing it, and then taking it back."""
+    ids = [w.id for w in people]
+    now = {w.id: worker_ledger(w)['outstanding'] for w in people}
+    was = {w.id: (w.start_time, w.end_time, w.late_free_minutes) for w in people}
+    found = {}
+    for worker in people:
+        put = _put_on(worker, values, day)
+        if put:
+            found[worker.id] = (put[0], worker_ledger(worker)['outstanding'])
+    db.session.rollback()
+    terms.forget()
+    people = {w.id: w for w in Worker.query.filter(Worker.id.in_(ids))}
+    return [(people[i], was[i], found[i][0], now[i], found[i][1]) for i in ids if i in found]
+
+
+@app.route('/settings/shift/workers', methods=['GET', 'POST'])
+@admin_required
+def settings_shift_workers():
+    """Put the hours of the place on workers who are here already: which of
+    them, from which day, and what it does to what each is owed, before a
+    thing is saved."""
+    shift = company_shift()
+    if not shift.kept:
+        flash('Write the hours of the place first.', 'error')
+        return redirect(url_for('settings_shift'))
+    today = today_ist()
+    people = (Worker.query.filter(Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active')
+              .order_by(Worker.full_name, Worker.id).all())
+    chosen, parts, day, effect = set(), list(SHIFT_PARTS), today, None
+    if request.method == 'POST':
+        chosen = {parse_int(i, 0) for i in request.form.getlist('ids')}
+        parts = [p for p in SHIFT_PARTS if p in request.form.getlist('parts')]
+        day = {'month': today.replace(day=1), 'date': parse_date_or(request.form.get('day'))}.get(
+            request.form.get('from'), today)
+        some = [w for w in people if w.id in chosen]
+        wrong = ('Choose at least one worker.' if not some else 'Choose what to put on them.' if not parts
+                 else 'Choose the day the change begins.' if not day
+                 else 'That day is too far ahead.' if day > today + timedelta(days=366) else None)
+        if wrong:
+            flash(wrong, 'error')
+        elif request.form.get('sure') == '1':
+            done, values = {}, _company_terms(parts)
+            for worker in some:
+                put = _put_on(worker, values, day)
+                if put:
+                    done[worker.worker_id] = {'from': put[0].isoformat(), 'had': put[1]}
+            if done:
+                shift.row.shift_applied = json.dumps({'on': today.isoformat(), 'day': day.isoformat(),
+                                                      'put': _as_kept(values), 'workers': done})
+            db.session.commit()
+            flash(f'Put on {len(done)} worker(s).', 'success')
+            return redirect(url_for('settings_shift'))
+        else:
+            effect = _shift_effect(some, _company_terms(parts), day)
+            if not effect:
+                flash('They have these already. Nothing to change.', 'info')
+    return render_template('shift_workers.html', shift=shift, people=people, chosen=chosen, parts=parts, day=day,
+                           today=today, effect=effect)
+
+
+def _as_kept(values):
+    return {field: value.strftime('%H:%M') if hasattr(value, 'strftime') else value for field, value in values.items()}
+
+
+@app.route('/settings/shift/undo', methods=['POST'])
+@admin_required
+def settings_shift_undo():
+    """Back to what each had, from the day it was changed. What the owner has
+    changed by hand since stays as he left it."""
+    row = CompanySetting.query.first()
+    applied = _shift_applied(row)
+    if not applied:
+        flash('This has been answered already.', 'info')
+        return redirect(url_for('settings_shift'))
+    count = 0
+    for worker in Worker.query.filter(Worker.worker_id.in_(list(applied['workers']) or [''])):
+        mine, held = applied['workers'][worker.worker_id], terms.of(worker)
+        back = {field: value for field, value in mine['had'].items() if held[field] == applied['put'].get(field)}
+        for field in terms.TIMES:
+            if back.get(field):
+                back[field] = parse_time_or(back[field])
+        count += bool(back and _put_on(worker, back, parse_date_or(mine['from'], today_ist())))
+    row.shift_applied = None
+    db.session.commit()
+    flash(f'Put back on {count} worker(s).', 'success')
+    return redirect(url_for('settings_shift'))
 
 
 @app.route('/settings/absence', methods=['GET', 'POST'])

@@ -174,6 +174,18 @@ class CompanySetting(db.Model):
     #: Days a month that cost nothing, under 'cut'. They do not add up.
     absence_free_days = db.Column(db.Integer, nullable=True)
 
+    #: The hours most people here work, for the form of a new worker. Empty
+    #: until the owner writes them. No worker's pay looks at these: the
+    #: worker's own row does, and the owner puts them there (settings_shift).
+    shift_start = db.Column(db.Time, nullable=True)
+    shift_end = db.Column(db.Time, nullable=True)
+    late_free_minutes = db.Column(db.Integer, nullable=True)
+    late_fine_type = db.Column(db.String(10), nullable=True)   # minute, hour, day; empty: no fine
+    late_fine = db.Column(db.Float, nullable=True)
+    #: What the workers had before these were last put on them, to put it back.
+    #: JSON, by the worker's own number (NSC001), which a restored backup keeps.
+    shift_applied = db.Column(db.Text, nullable=True)
+
     updated_at = db.Column(db.DateTime, default=now_ist, onupdate=now_ist)
 
 class Site(db.Model):
@@ -495,6 +507,12 @@ class Worker(db.Model):
     late_deduction_per_day = db.Column(db.Float, nullable=True)
     late_deduction_type = db.Column(db.String(10), default='day')  # day, hour, minute
     late_grace_minutes = db.Column(db.Integer, default=10)
+    #: So many minutes late, or early to go, cost nothing; after them the time
+    #: is counted from the start of the shift, and one thing cuts and not two:
+    #: the fine if there is one, the hours if there is none. Empty on every
+    #: worker from before December 2026: his pay is worked out as it was, a
+    #: cut for the first minute and the fine on top, until the owner says.
+    late_free_minutes = db.Column(db.Integer, nullable=True)
 
     # Daily wage absence policy
     no_work_no_pay = db.Column(db.Boolean, default=True)
