@@ -546,6 +546,14 @@
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
                             </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Overtime after how many minutes') }}
+                                    <input type="number" name="overtime_after_minutes" inputmode="numeric" min="0" max="120" step="1"
+                                           value="{{ (worker.overtime_after_minutes if worker.overtime_after_minutes is not none else '') if worker and worker.overtime_enabled else shift.over }}"
+                                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent mt-2"></label>
+                                <p class="text-xs text-gray-600">{{ _('Staying on up to this long is not overtime. Longer, and all of it is, from the end of work.') }}
+                                    {%- if worker and worker.overtime_enabled and worker.overtime_after_minutes is none %} {{ _('Empty: as until now, every minute counts.') }}{% endif %}</p>
+                            </div>
                         </div>
                     </div>
 
@@ -655,6 +663,14 @@
                                     <input type="number" name="overtime_rate" value="{{ worker.overtime_rate if worker and worker.overtime_rate is not none else '' }}" step="0.01" min="0" required placeholder="{{ _('Your rate') }}"
                                            class="w-full p-3 pl-8 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                                 </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Overtime after how many minutes') }}
+                                    <input type="number" name="overtime_after_minutes" inputmode="numeric" min="0" max="120" step="1"
+                                           value="{{ (worker.overtime_after_minutes if worker.overtime_after_minutes is not none else '') if worker and worker.overtime_enabled else shift.over }}"
+                                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent mt-2"></label>
+                                <p class="text-xs text-gray-600">{{ _('Staying on up to this long is not overtime. Longer, and all of it is, from the end of work.') }}
+                                    {%- if worker and worker.overtime_enabled and worker.overtime_after_minutes is none %} {{ _('Empty: as until now, every minute counts.') }}{% endif %}</p>
                             </div>
                         </div>
                     </div>
@@ -876,7 +892,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const termsDay = document.getElementById('terms-day');
     const PAID_BY = ['pay_type', 'daily_rate', 'monthly_salary', 'hourly_rate', 'project_rate', 'start_time', 'end_time',
         'monthly_working_days', 'standard_working_hours', 'half_day_rate', 'half_day_grace_minutes', 'no_work_no_pay',
-        'late_policy_enabled', 'late_deduction', 'late_deduction_type', 'late_free_minutes', 'overtime_enabled', 'overtime_rate', 'overtime_type',
+        'late_policy_enabled', 'late_deduction', 'late_deduction_type', 'late_free_minutes', 'overtime_enabled', 'overtime_rate', 'overtime_type', 'overtime_after_minutes',
         'closure_extra_pay_enabled', 'closure_calculation_method', 'closure_extra_percentage',
         'allowed_leaves', 'leave_deduction', 'leave_policy_enabled'];
     function paidBy() {

@@ -461,7 +461,19 @@ def _overtime_minutes(worker, attendance_record):
     if scheduled_minutes <= 0:
         # No shift configured — fall back to standard working hours
         scheduled_minutes = int(worker.standard_working_hours or 8) * 60
-    return max(worked_minutes - scheduled_minutes, 0)
+    if worker.overtime_after_minutes is None:
+        return max(worked_minutes - scheduled_minutes, 0)
+
+    # By the clock, from the end of the shift: coming early is not overtime.
+    # Time made up for a late start is not either, unless the lateness was
+    # forgiven or has been fined: then it is not owed any more.
+    extra, clock = worked_minutes - scheduled_minutes, _against_the_shift(worker, attendance_record)
+    if clock:
+        late, _, extra = clock
+        settled = worker.late_free_minutes is not None and (
+            late <= worker.late_free_minutes or worker.late_policy_enabled)
+        extra -= 0 if settled else late
+    return extra if extra > worker.overtime_after_minutes else 0
 
 def get_late_grace_minutes(worker):
     if worker.late_free_minutes is not None:
@@ -494,21 +506,27 @@ def worked_a_night_shift(attendance_record):
     return check_out.time() <= check_in.time()
 
 
-def _late_and_early(worker, record):
-    """(minutes after the shift began, minutes before it ended), by the clock.
+def _against_the_shift(worker, record):
+    """(minutes late, minutes gone early, minutes stayed on), by the clock.
 
-    Nought for a day worked on another shift than the worker's own: there is
+    None for a day worked on another shift than the worker's own: there is
     nothing to measure it against."""
     if not worker.start_time or not worker.end_time or not record.check_in_time:
-        return 0, 0
+        return None
     overnight = worker.end_time <= worker.start_time
     if not overnight and (worked_a_night_shift(record) or started_another_shift(worker, record.check_in_time)):
-        return 0, 0
+        return None
     begins = datetime.combine(record.date, worker.start_time)
     ends = datetime.combine(record.date + timedelta(days=1 if overnight else 0), worker.end_time)
     late = int((record.check_in_time - begins).total_seconds() // 60)
-    early = int((ends - record.check_out_time).total_seconds() // 60) if record.check_out_time else 0
-    return max(late, 0), max(early, 0)
+    out = record.check_out_time
+    early = int((ends - out).total_seconds() // 60) if out else 0
+    over = int((out - ends).total_seconds() // 60) if out else 0
+    return max(late, 0), max(early, 0), max(over, 0)
+
+
+def _late_and_early(worker, record):
+    return (_against_the_shift(worker, record) or (0, 0))[:2]
 
 
 def fined_minutes(worker, record):
@@ -3706,12 +3724,16 @@ def worker_has_more(worker):
 
 
 def read_late_allowed(worker, form):
-    """How many minutes late cost nothing. A form that does not ask leaves it
+    """How many minutes late cost nothing, and how many after the shift are not
+    overtime. A form that does not ask leaves it
     alone. Empty is the old way for a worker who is on it, and none for a new
     one: nobody is put on the old way any more."""
     if 'late_free_minutes' in form:
         minutes = parse_int(form.get('late_free_minutes'), None if worker.id else 0)
         worker.late_free_minutes = None if minutes is None else min(max(minutes, 0), 120)
+    if 'overtime_after_minutes' in form:
+        minutes = parse_int(form.get('overtime_after_minutes'), None if worker.id else 0)
+        worker.overtime_after_minutes = None if minutes is None else min(max(minutes, 0), 120)
 
 
 def company_shift():
@@ -3725,6 +3747,7 @@ def company_shift():
         start=row.shift_start.strftime('%H:%M') if kept else '09:00',
         end=row.shift_end.strftime('%H:%M') if kept else '18:00',
         free=row.late_free_minutes if row and row.late_free_minutes is not None else 10,
+        over=row.overtime_after_minutes if row and row.overtime_after_minutes is not None else 15,
         fined=SimpleNamespace(late_policy_enabled=bool(kind), late_deduction_type=kind or 'day',
                               late_deduction_per_day=row.late_fine if kind else None))
 
@@ -3790,6 +3813,7 @@ WORKER_TRACKED_FIELDS = (
     ('overtime_rate', 'Overtime Rate'),
     ('late_deduction_per_day', 'Late Fine Rate'),
     ('late_free_minutes', 'Minutes late that cost nothing'),
+    ('overtime_after_minutes', 'Overtime after how many minutes'),
 )
 
 def last_paid_day(worker):
@@ -9409,7 +9433,8 @@ def settings_shift():
             row = CompanySetting()
             db.session.add(row)
         new = {'shift_start': start, 'shift_end': end, 'late_fine_type': kind, 'late_fine': fine if kind else None,
-               'late_free_minutes': min(max(parse_int(request.form.get('free'), 0), 0), 120)}
+               'late_free_minutes': min(max(parse_int(request.form.get('free'), 0), 0), 120),
+               'overtime_after_minutes': min(max(parse_int(request.form.get('over'), 15), 0), 120)}
         for field, value in new.items():
             old = getattr(row, field)
             if old != value:
@@ -9439,15 +9464,17 @@ SHIFT_PARTS = {
     'hours': ('start_time', 'end_time'),
     'free': ('late_free_minutes',),
     'fine': ('late_policy_enabled', 'late_deduction_type', 'late_deduction_per_day'),
+    'over': ('overtime_after_minutes',),
 }
 
 
 def _company_terms(parts):
     """{field: value} of the chosen parts, as they go on a worker's row."""
-    row = company_shift().row
+    shift = company_shift()
+    row = shift.row
     kind = row.late_fine_type
     values = {'start_time': row.shift_start, 'end_time': row.shift_end,
-              'late_free_minutes': row.late_free_minutes or 0,
+              'late_free_minutes': row.late_free_minutes or 0, 'overtime_after_minutes': shift.over,
               'late_policy_enabled': bool(kind), 'late_deduction_type': kind or 'day',
               'late_deduction_per_day': row.late_fine if kind else None}
     return {field: values[field] for part in SHIFT_PARTS if part in parts for field in SHIFT_PARTS[part]}

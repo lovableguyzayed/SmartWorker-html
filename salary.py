@@ -710,6 +710,7 @@ LABELS = {
 FIELD_LABELS = {
     'absence_rule': 'Pay for absent days',
     'shift_start': 'Work starts', 'shift_end': 'Work ends', 'late_free_minutes': 'Minutes late that cost nothing',
+    'overtime_after_minutes': 'Overtime after how many minutes',
     'late_fine_type': 'The fine for coming late', 'late_fine': 'Fine (₹)',
     'absence_from': 'From when',
     'absence_free_days': 'Free days off in a month',

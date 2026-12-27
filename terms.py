@@ -23,7 +23,7 @@ FIELDS = (
     'start_time', 'end_time', 'monthly_working_days', 'standard_working_hours',
     'half_day_rate', 'half_day_grace_minutes', 'no_work_no_pay',
     'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type', 'late_grace_minutes', 'late_free_minutes',
-    'overtime_enabled', 'overtime_rate', 'overtime_type',
+    'overtime_enabled', 'overtime_rate', 'overtime_type', 'overtime_after_minutes',
     'closure_extra_pay_enabled', 'closure_calculation_method', 'closure_extra_percentage',
     'allowed_leaves_per_month', 'leave_deduction_per_day', 'leave_policy_enabled',
 )
@@ -36,10 +36,13 @@ ONLY = {
     'half_day_grace_minutes': ('daily', 'monthly'), 'late_free_minutes': ('daily', 'monthly'), 'closure_extra_pay_enabled': ('monthly',),
     'allowed_leaves_per_month': ('monthly',), 'leave_policy_enabled': ('monthly',),
 }
+#: Where nought is an answer and empty another.
+ZERO_COUNTS = ('late_grace_minutes', 'late_free_minutes', 'overtime_after_minutes')
 #: What counts for nothing while its switch is off.
 SWITCHED = {
     'late_deduction_per_day': 'late_policy_enabled', 'late_deduction_type': 'late_policy_enabled',
     'overtime_rate': 'overtime_enabled', 'overtime_type': 'overtime_enabled',
+    'overtime_after_minutes': 'overtime_enabled',
     'closure_calculation_method': 'closure_extra_pay_enabled', 'closure_extra_percentage': 'closure_extra_pay_enabled',
     'leave_deduction_per_day': 'leave_policy_enabled',
 }
@@ -54,7 +57,7 @@ def _said(found):
         if paid not in ONLY.get(switch, (paid,)) or (switch != field and not found.get(switch)):
             continue
         value = found.get(field)
-        out[field] = value if field in ('late_grace_minutes', 'late_free_minutes') else value or None
+        out[field] = value if field in ZERO_COUNTS else value or None
     if paid == 'daily' and out.get('half_day_rate') is None and found.get('half_day_rate') is None:
         out['half_day_rate'] = (found.get('daily_rate') or 0) / 2 or None
     return out
@@ -73,7 +76,8 @@ def _plain(kept):
     """What was kept, as the pay code reads it."""
     found = {field: kept[field] for field in FIELDS if field in kept}
     # Kept before there was such a thing: it did not hold then.
-    found.setdefault('late_free_minutes', None)
+    for field in ('late_free_minutes', 'overtime_after_minutes'):
+        found.setdefault(field, None)
     for field in TIMES:
         if found.get(field):
             hours, minutes = found[field].split(':')

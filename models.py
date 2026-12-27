@@ -182,6 +182,7 @@ class CompanySetting(db.Model):
     late_free_minutes = db.Column(db.Integer, nullable=True)
     late_fine_type = db.Column(db.String(10), nullable=True)   # minute, hour, day; empty: no fine
     late_fine = db.Column(db.Float, nullable=True)
+    overtime_after_minutes = db.Column(db.Integer, nullable=True)
     #: What the workers had before these were last put on them, to put it back.
     #: JSON, by the worker's own number (NSC001), which a restored backup keeps.
     shift_applied = db.Column(db.Text, nullable=True)
@@ -501,6 +502,10 @@ class Worker(db.Model):
     overtime_enabled = db.Column(db.Boolean, default=True)
     overtime_rate = db.Column(db.Float, nullable=True)
     overtime_type = db.Column(db.String(10), default='hour')  # hour, minute
+    #: Staying on this long after the shift is not overtime; longer, all of it
+    #: is, from the end of the shift. Empty on workers from before December
+    #: 2026: every minute over the hours of the shift is, as it was.
+    overtime_after_minutes = db.Column(db.Integer, nullable=True)
 
     # Late policy settings
     late_policy_enabled = db.Column(db.Boolean, default=False)

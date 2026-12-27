@@ -20,6 +20,7 @@
     <section class="bg-blue-50 rounded-2xl border border-blue-200 p-4 text-sm text-gray-800">
         <p><b>{{ shift.start }} - {{ shift.end }}</b> · {{ _('%(n)s minutes late cost nothing') % {'n': shift.free} }}</p>
         <p>{% if shift.fined.late_policy_enabled %}{{ _('Fine') }}: {{ shift.fined.late_deduction_per_day|money }} / {{ _(shift.fined.late_deduction_type) }}{% else %}{{ _('No fine: paid for the time worked') }}{% endif %}</p>
+        <p>{{ _('Overtime after %(n)s minutes') % {'n': shift.over} }}</p>
     </section>
 
     {% if effect %}
@@ -73,7 +74,7 @@
         <fieldset class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <h2 class="text-base font-semibold text-gray-800 mb-3">{{ _('What to put on them') }}</h2>
             <div class="space-y-2">
-                {% for value, name in (('hours', 'The work hours'), ('free', 'Minutes late that cost nothing'), ('fine', 'The fine for coming late')) %}
+                {% for value, name in (('hours', 'The work hours'), ('free', 'Minutes late that cost nothing'), ('fine', 'The fine for coming late'), ('over', 'Overtime after how many minutes')) %}
                 <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
                     <input type="checkbox" name="parts" value="{{ value }}"{{ ' checked' if value in parts }} class="w-5 h-5 shrink-0">
                     <span class="text-base text-gray-800">{{ _(name) }}</span>
@@ -92,7 +93,7 @@
             <label class="flex items-center gap-3 p-3 border-b border-gray-100 last:border-0 cursor-pointer">
                 <input type="checkbox" name="ids" value="{{ w.id }}"{{ ' checked' if w.id in chosen }} class="w-5 h-5 shrink-0">
                 <span class="min-w-0"><span class="block text-base text-gray-800 name-wrap">{{ w.full_name }}</span>
-                    <span class="block text-sm text-gray-600">{{ hours(w.start_time, w.end_time) }}{% if w.late_free_minutes is not none %} · {{ _('%(n)s min allowed') % {'n': w.late_free_minutes} }}{% endif %}</span></span>
+                    <span class="block text-sm text-gray-600">{{ hours(w.start_time, w.end_time) }}{% if w.late_free_minutes is not none %} · {{ _('%(n)s min allowed') % {'n': w.late_free_minutes} }}{% endif %}{% if w.overtime_enabled %} · {{ _('Overtime') }}{% endif %}</span></span>
             </label>
             {% endfor %}
         </fieldset>

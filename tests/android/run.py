@@ -493,7 +493,9 @@ tour = sorted([
     (morning + timedelta(days=13, minutes=12), 'postings', '/assignments'),
     (first(later, lambda d: d.day in (12, 14, 15)) + timedelta(hours=1, minutes=12), 'deposits', '/payroll'),
     (first(later, lambda d: d.day == 1) + timedelta(hours=1, minutes=12), 'last_month_pay', '/payroll'),
-    (first(morning + timedelta(days=1), lambda d: (d.date() - last_month.date()).days in (30, 45, 60))
+    # Past the days the clock has been to above: what was shown then does not
+    # come a second time, and on 27 December that was this one.
+    (first(morning + timedelta(days=4), lambda d: (d.date() - last_month.date()).days in (30, 45, 60))
      + timedelta(hours=1, minutes=42), 'old_dues', '/dues'),
     (first(later, lambda d: (d.day, d.month) in ((1, 4), (1, 10))) + timedelta(hours=1, minutes=42), 'wage_floor',
      '/settings'),

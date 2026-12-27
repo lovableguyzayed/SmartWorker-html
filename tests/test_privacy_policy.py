@@ -93,7 +93,7 @@ NOT_PERSONAL = {
     'hourly_rate', 'project_rate', 'start_time', 'end_time',
     'break_duration', 'overtime_enabled', 'overtime_rate', 'overtime_type',
     'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type',
-    'late_grace_minutes', 'late_free_minutes', 'no_work_no_pay', 'half_day_rate',
+    'late_grace_minutes', 'late_free_minutes', 'overtime_after_minutes', 'no_work_no_pay', 'half_day_rate',
     'half_day_grace_minutes', 'monthly_working_days',
     'standard_working_hours', 'closure_extra_pay_enabled',
     'closure_calculation_method', 'closure_extra_percentage',
