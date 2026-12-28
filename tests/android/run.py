@@ -443,9 +443,20 @@ print('    online as the page sees it:', js('navigator.onLine'), flush=True)
 js("document.querySelectorAll('.ep-row [data-status=present]').forEach((b, i) => i < 3 && setTimeout(() => b.click(), i * 700))")
 check('three marks wait on the phone', bool(until(lambda: js("(window.entriesHere ? entriesHere() : Promise.reject('not yet')).then((h) => h.waiting.length)", 3) == 3, 40)))
 time.sleep(3)
+UNDER_THE_BAR = """(() => { const bar = document.getElementById('offline-indicator').getBoundingClientRect();
+    return bar.height < 1 ? 'no bar' : [document.querySelector('h1'), ...document.querySelectorAll('header a, header button')]
+        .filter((e) => e && e.offsetParent && e.getBoundingClientRect().top < bar.bottom - 1).length; })()"""
+check('nothing at the top of Attendance is under the red bar', js(UNDER_THE_BAR), 0)
+js("(() => { const box = document.querySelector('header [name=search]'); box.value = 'imtiyaz'; box.form.requestSubmit(); })()")
+FOUND = "/search=/.test(location.search) ? [...document.querySelectorAll('.ep-row .ep-name')].map((e) => e.textContent.trim()).join() : 'not yet'"
+until(lambda: js(FOUND, 3) not in ('not yet', None), 30)
+check('a name is found with no internet', js(FOUND, 3), 'Imtiyaz')
+time.sleep(2)
+photo('11-found-without-internet')
 js("location.href='/dashboard'")
 time.sleep(6)
 photo('11-no-internet')
+check('nor of Home', js(UNDER_THE_BAR), 0)
 check('the app opens with no internet and says what waits', bool(js("document.getElementById('offline-status-text').textContent")))
 closed()
 clock(noon.replace(hour=13, minute=12))
