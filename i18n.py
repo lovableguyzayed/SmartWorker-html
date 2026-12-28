@@ -193,6 +193,9 @@ TRANSLATIONS = {
         'Currently working': 'अभी काम पर',
         'On the roll': 'रजिस्टर में',
         'Look back over the month': 'पूरे महीने का हिसाब देखें',
+        'More': 'और',
+        'More to do': 'और काम',
+        'Marked by': 'किसने लगाई',
         'Pick a date above to see that day in full.':
             'ऊपर कोई तारीख़ चुनें, उस दिन का पूरा ब्यौरा यहाँ दिखेगा।',
         'Paid Days': 'वेतन वाले दिन',
@@ -200,7 +203,6 @@ TRANSLATIONS = {
         'The rest: present': 'बाक़ी सब हाज़िर',
         'The rest: absent': 'बाक़ी सब ग़ैरहाज़िर',
         'All gone home': 'सब घर गए',
-        "Mark today's attendance": 'आज की हाज़िरी लगाएँ',
         'Mark attendance for %(day)s': '%(day)s की हाज़िरी लगाएँ',
         'Mark the %n not marked yet as present? Whoever is marked already stays as they are.':
             'जिन %n की हाज़िरी अभी नहीं लगी, उन्हें “हाज़िर” लगाना है? जिनकी लग चुकी है, वह नहीं बदलेगी।',
@@ -230,8 +232,8 @@ TRANSLATIONS = {
         'Transactions on this date': 'इस दिन के लेन-देन',
         'Transaction': 'लेन-देन',
         'Scan or type employee ID': 'आईडी स्कैन करें या टाइप करें',
-        'When a worker leaves, press Gone home under the name. Overtime is added then.':
-            'मज़दूर जाए तो नाम के नीचे “घर गया” दबाएँ। ओवरटाइम तभी जुड़ेगा।',
+        'When a worker leaves, press Gone home beside the name. Overtime is added then.':
+            'मज़दूर जाए तो नाम के सामने “घर गया” दबाएँ। ओवरटाइम तभी जुड़ेगा।',
         'Gone home': 'घर गया',
         '%s: gone home? The time now will be written.':
             '%s: घर गया? अभी का समय लिखा जाएगा।',
@@ -254,6 +256,7 @@ TRANSLATIONS = {
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
         'Left to mark: %(n)s': 'बाक़ी: %(n)s',
         'Left to mark': 'बाक़ी',
+        'To mark': 'बाक़ी',
         'Attendance, advances and wages in one place': 'हाज़िरी, एडवांस और मज़दूरी का हिसाब एक जगह',
         'For anybody who has workers to look after.': 'जिसके पास मज़दूर काम करते हैं, उसके लिए।',
         'Make a new account': 'नया खाता बनाएँ',
@@ -2309,6 +2312,11 @@ _NOTE_PATTERNS_SOURCE = {
          r'\1 दिन का पैसा मिनट के हिसाब से जुड़ा, क्योंकि उन दिनों शिफ़्ट पूरी नहीं हुई।'),
         (r'^Half-day rate applied for (\d+) day\(s\) \(half-shift \+ (\d+) min grace window\)\.$',
          r'\1 दिन आधे दिन का रेट लगा (आधी शिफ़्ट और \2 मिनट की छूट तक)।'),
+        (r'^(\S+) day\(s\) of this month were never marked and are charged as absences\.$',
+         r'इस महीने \1 दिन हाज़िरी नहीं लगी। वे ग़ैरहाज़िर गिने गए।'),
+        (r'^Late policy deduction applied per (\S+)\.$', lambda m: 'देर से आने की कटौती %s के हिसाब से लगी।'
+         % {'day': 'दिन', 'hour': 'घंटे', 'minute': 'मिनट'}.get(m.group(1), m.group(1))),
+        (r'^Closure day extra pay \((\S+?)% via .+\) applied\.$', r'बंदी के दिन काम करने का ज़्यादा पैसा जुड़ा (\1%)।'),
         # A notification written before notifications were reworked into
         # grouped rows. The application no longer writes this shape, but a
         # database seeded before the change still holds them, and they are
@@ -2485,6 +2493,29 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        'Attendance marked successfully.': 'हाज़िरी लग गई।',
+        'Attendance status updated successfully.': 'हाज़िरी बदल दी गई।',
+        'Check-in captured successfully.': 'आने का समय लिख दिया।',
+        'Payments are now counted against the oldest unpaid month first.':
+            'अब दिया हुआ पैसा सबसे पुराने बाक़ी महीने में पहले गिना जाएगा।',
+        'Payments are now counted against the month it was paid in.':
+            'अब दिया हुआ पैसा उसी महीने में गिना जाएगा जिसमें दिया गया।',
+        'Bank account number should be 9 to 18 digits.': 'बैंक खाता नंबर 9 से 18 अंकों का होता है।',
+        'IFSC should look like HDFC0001234.': 'IFSC ऐसा होता है: HDFC0001234।',
+        'UPI id should look like name@bank.': 'UPI आईडी ऐसी होती है: name@bank।',
+        'PAN should look like ABCDE1234F.': 'PAN ऐसा होता है: ABCDE1234F।',
+        'Please upload a valid image (JPG, JPEG, PNG, GIF, or WEBP).': 'यह फ़ोटो नहीं है। JPG या PNG फ़ोटो चुनें।',
+        'Could not upload the image right now. Please try again.': 'फ़ोटो अभी नहीं चढ़ी। थोड़ी देर बाद फिर कोशिश करें।',
+        'Could not upload the photo right now. Please try again.': 'फ़ोटो अभी नहीं चढ़ी। थोड़ी देर बाद फिर कोशिश करें।',
+        'Could not complete registration. Please try again.': 'खाता नहीं बन पाया। फिर कोशिश करें।',
+        'Could not reset password. The link may have expired.': 'पासवर्ड नहीं बदला। लिंक शायद पुराना हो गया है।',
+        'Could not reach the authentication service. Please try again.':
+            'लॉगिन सेवा से जवाब नहीं आया। थोड़ी देर बाद फिर कोशिश करें।',
+        'Invalid email or password.': 'ईमेल या पासवर्ड ग़लत है।',
+        # As Supabase words them.
+        'Invalid login credentials': 'ईमेल या पासवर्ड ग़लत है।',
+        'User already registered': 'यह ईमेल पहले से दर्ज है।',
+        'Email not confirmed': 'ईमेल की पुष्टि अभी बाक़ी है। अपना ईमेल खोलकर उसमें आया लिंक दबाएँ।',
         'Everybody is marked already. Nothing was changed.': 'सबकी हाज़िरी पहले से लगी है। कुछ नहीं बदला।',
         'It was so already. Nothing was changed.': 'यह पहले से ऐसा ही था। कुछ नहीं बदला।',
         'Choose how this worker is paid.': 'मज़दूरी का तरीक़ा चुनें।',
@@ -2822,6 +2853,7 @@ _SLOT_WORDS = {
     'present': 'हाज़िर', 'late': 'देर से', 'absent': 'ग़ैरहाज़िर', 'leave': 'छुट्टी',
     'Site': 'साइट', 'Project': 'प्रोजेक्ट', 'Department': 'विभाग', 'Task': 'काम',
     'archived': 'संग्रह में डाल दिया', 'restored': 'वापस ले आए', 'cancelled': 'रद्द कर दिया',
+    'on leave': 'छुट्टी', 'half day': 'आधा दिन',
 }
 
 
@@ -2832,6 +2864,17 @@ def _hi_words(shape):
     def repl(match):
         return shape.format(*(_SLOT_WORDS.get(part, part) for part in match.groups()))
     return repl
+
+
+def _hi_gone_home(match):
+    """One shift closed: the overtime it earned, or what a short day comes to."""
+    minutes, rupees, short = match.groups()
+    said = '“घर गया” लिख दिया।'
+    if minutes:
+        said += ' ओवरटाइम: %s मिनट%s।' % (minutes, ' (%s)' % rupees if rupees else '')
+    if short:
+        said += ' आधे दिन का पैसा लगेगा।' if short.startswith('Half') else ' जितना काम किया, उतने का पैसा लगेगा।'
+    return said
 
 
 #: The nouns a bulk action counts. A flash pattern cannot look a captured
@@ -2884,8 +2927,17 @@ _FLASH_PATTERNS_SOURCE = {
             for x in m.group(1).split(', '))),
         # With the rupees for the owner, without them for a munshi, and the
         # note that sometimes follows.
-        (r'^Shift closed\. Overtime: (\d+) minutes \((₹\S+)\)\.', r'घर गया लिखा गया। ओवरटाइम: \1 मिनट (\2)।'),
-        (r'^Shift closed\. Overtime: (\d+) minutes\.', r'घर गया लिखा गया। ओवरटाइम: \1 मिनट।'),
+        (r'^Shift closed(?: successfully|\. Overtime: (\S+) minutes(?: \((₹\S+)\))?)\.'
+         r'(?: (Half-day rate|Minute-based pro-rata daily wage) will apply \(.+\)\.)?$', _hi_gone_home),
+        (r'^(?:Checked out|Closed) (\S+) \S+\.(?: Overtime banked: (\S+) minutes\.)?$',
+         lambda m: '%s मज़दूर घर गए।%s' % (m.group(1), ' ओवरटाइम: %s मिनट।' % m.group(2) if m.group(2) else '')),
+        (r'^Check-in captured — (\S+) min late\.$', r'आने का समय लिख दिया, \1 मिनट देर से।'),
+        (r'^Marked (\S+) \S+ (present|late|absent|on leave|half day)\.$', _hi_words('{0} मज़दूरों पर “{1}” लगा दिया।')),
+        (r'^Payroll generated for (\S+) worker\(s\) — (.+?)\.'
+         r'(?: (\S+) record\(s\) already had money paid against them and were left untouched\.)?$',
+         lambda m: '%s: %s मज़दूरों का वेतन बन गया।%s' % (m.group(2), m.group(1), ' %s को पैसा दिया जा चुका है, उनका हिसाब नहीं बदला।'
+                                                      % m.group(3) if m.group(3) else '')),
+        (r'^Authentication service error \((.+)\)\.$', r'लॉगिन सेवा में गड़बड़ है (\1)। थोड़ी देर बाद फिर कोशिश करें।'),
         (r'^The new rate or shift counts from (.+?)\. The days before it stay as they were\.$',
          r'नया रेट या शिफ़्ट \1 से गिना जाएगा। उससे पहले के दिन वैसे ही रहेंगे।'),
         (r'^(\S+ \d{4}) is paid and does not change\. Choose (.+) or later\.$',
@@ -3199,17 +3251,17 @@ _FLASH_PATTERNS_SOURCE = {
         # wants its own shape rather than this one.
         (r'^(.+?) is inactive\.$', r'\1 अब काम पर नहीं है।'),
         # These three all start with a transaction type; see _hi_money.
-        (r'^(.+?) of ₹(\S+) added for (.+?)\.$',
-         _hi_money('{2} के लिए {0} ₹{1} जोड़ा गया।')),
+        (r'^(.+?) of (\S+) added for (.+?)\.$',
+         _hi_money('{2} के लिए {0} {1} जोड़ा गया।')),
         (r'^(.+?) (₹\S+) recorded for (.+?)\.$',
          _hi_money('{2} के लिए {0} {1} दर्ज कर लिया गया।')),
-        (r'^(.+?) of ₹(\S+) saved for (.+?)\. Payroll updates automatically\.$',
-         _hi_money('{2} के लिए {0} ₹{1} सेव हुआ। वेतन अपने-आप बदल जाएगा।')),
+        (r'^(.+?) of (\S+) saved for (.+?)\. Payroll updates automatically\.$',
+         _hi_money('{2} के लिए {0} {1} सेव हुआ। वेतन अपने-आप बदल जाएगा।')),
         # Same message on a month that has money paid against it. The
         # sentence about the pay is left off, because the warning raised
         # beside it says what actually happens.
-        (r'^(.+?) of ₹(\S+) saved for (.+?)\.$',
-         _hi_money('{2} के लिए {0} ₹{1} सेव हुआ।')),
+        (r'^(.+?) of (\S+) saved for (.+?)\.$',
+         _hi_money('{2} के लिए {0} {1} सेव हुआ।')),
         (r'^(.+?) deleted successfully\.$', _hi_words('{0}: हटा दिया गया।')),
         (r'^(.+?) name is required\.$', _hi_words('{0} का नाम ज़रूरी है।')),
         (r'^(.+?) is already here\.$', r'\1 पहले से है।'),

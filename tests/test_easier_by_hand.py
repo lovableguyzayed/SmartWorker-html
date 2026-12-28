@@ -202,20 +202,20 @@ with sync_playwright() as p:
     came = day_of(0)
     tab.asked.clear()
     tab.answer = False
-    tab.locator('.ep-bulk button').nth(1).tap()
+    tab.locator('[data-act=bulkAction][data-act-args*=absent]').tap()
     tab.wait_for_timeout(400)
     check('it says how many, and that the marked stay', tab.asked, ['Mark the 33 not marked yet as absent? Whoever is marked already stays as they are.'])
     check('  no: nobody is marked', day_of(5), None)
     tab.answer = True
-    tab.locator('.ep-bulk button').nth(1).tap()
+    tab.locator('[data-act=bulkAction][data-act-args*=absent]').tap()
     tab.wait_for_timeout(1500)
     check('  yes: the rest are absent, he who came and he who is on leave are not', (day_of(0), day_of(1), day_of(5)), (came, 'leave', 'absent'))
     tab.asked.clear()
-    tab.locator('.ep-bulk button').nth(0).tap()
+    tab.locator('[data-act=bulkAction][data-act-args*=present]').tap()
     tab.wait_for_timeout(500)
     check('with nobody left it says so and asks nothing', (tab.asked, 'Everybody is marked already' in tab.inner_text('#ep-toasts')), ([], True))
     tab.answer = False
-    tab.locator('.ep-bulk button').nth(2).tap()
+    tab.locator('[data-act=bulkAction][data-act-args*=close]').tap()
     tab.wait_for_timeout(300)
     check('"all gone home" asks first, with the number', tab.asked, ['1 are at work. Has everybody gone home? The time now will be written.'])
     tab.answer = True

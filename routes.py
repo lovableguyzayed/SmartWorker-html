@@ -4723,12 +4723,12 @@ def delete_worker(worker_id):
     # the rest there is the button above it, which keeps everything.
     balance = worker_ledger(worker)['outstanding']
     if balance > 0.005:
-        flash(f'{name} cannot be deleted while ₹{balance:,.2f} is still owed. '
+        flash(f'{name} cannot be deleted while {money.money(balance)} is still owed. '
               f'Settle the account or mark the worker inactive instead — '
               f'inactive keeps every record.', 'error')
         return redirect(url_for('worker_profile', worker_id=worker.id))
     if balance < -0.005:
-        flash(f'{name} cannot be deleted while ₹{-balance:,.2f} drawn in '
+        flash(f'{name} cannot be deleted while {money.money(-balance)} drawn in '
               f'advance has not been earned back. Recover it or mark the '
               f'worker inactive instead — inactive keeps every record.',
               'error')
@@ -6783,7 +6783,7 @@ def supervisor_transaction():
         payment_mode=mode, reference_no=reference, created_at=_pressed_at(),
     ))
     db.session.commit()
-    flash(f'{label} of ₹{amount:,.2f} added for {worker.full_name}.', 'success')
+    flash(f'{label} of {money.money(amount)} added for {worker.full_name}.', 'success')
     effect = _payroll_effect_note(worker, on_date, txn_type)
     if effect:
         flash(effect, 'warning')
@@ -7874,10 +7874,10 @@ def transactions_save():
     # translation — which is the exact bug that test was written for.
     note = _payroll_effect_note(worker, txn_date, txn_type)
     if note:
-        flash(f'{label} of ₹{amount:,.2f} saved for {worker.full_name}.', 'success')
+        flash(f'{label} of {money.money(amount)} saved for {worker.full_name}.', 'success')
         flash(note, 'warning')
     else:
-        flash(f'{label} of ₹{amount:,.2f} saved for {worker.full_name}. '
+        flash(f'{label} of {money.money(amount)} saved for {worker.full_name}. '
               f'Payroll updates automatically.', 'success')
     return redirect(redirect_to)
 
@@ -8172,7 +8172,7 @@ def worker_modify(worker_id):
             effective_date=effective_date, created_by=current_user.id,
         ))
         db.session.commit()
-        flash(f'{TRANSACTION_TYPE_LABELS.get(mod_type, mod_type).title()} of ₹{amount:,.2f} added for {worker.full_name}.', 'success')
+        flash(f'{TRANSACTION_TYPE_LABELS.get(mod_type, mod_type).title()} of {money.money(amount)} added for {worker.full_name}.', 'success')
 
     elif mod_type == 'leave_grant':
         days = min(max(parse_float(request.form.get('days'), 0.0), -366.0), 366.0)
@@ -9172,7 +9172,7 @@ def api_attendance_transaction():
     db.session.commit()
 
     messages = [{'category': 'success',
-                 'text': f'{TRANSACTION_TYPE_LABELS[txn_type]} of ₹{amount:.2f} added for {worker.full_name}.'}]
+                 'text': f'{TRANSACTION_TYPE_LABELS[txn_type]} of {money.money(amount)} added for {worker.full_name}.'}]
     note = _payroll_effect_note(worker, on_date, txn_type)
     if note:
         messages.append({'category': 'warning', 'text': note})

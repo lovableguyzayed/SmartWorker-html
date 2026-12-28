@@ -147,8 +147,10 @@ try:
               bool(DEVANAGARI.search(said)), False)
 finally:
     with app.app_context():
+        # The last day written for them is a row of its own; left here, it failed
+        # whichever test counted such rows next.
         for table in ('payroll_records', 'worker_transactions',
-                      'attendance_records'):
+                      'attendance_records', 'worker_modifications'):
             for wid in made:
                 db.session.execute(
                     text('delete from %s where worker_id = :i' % table),

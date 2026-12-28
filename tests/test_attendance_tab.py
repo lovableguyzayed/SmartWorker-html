@@ -8,8 +8,9 @@ than the work.
 
 Four things are measured here, and each one was a complaint:
 
-  * marking comes first. The quick-mark field, the bulk buttons and the
-    roster are above the calendar, and the calendar is at the foot under
+  * marking comes first, and of that the names (step 46, the owner's
+    choice; tests/test_names_first.py measures it). The ID box and the
+    counters are under them, and the calendar is at the foot under
     "Look back over the month", where you go deliberately (design S5).
 
   * whoever is on site is at the top of the roster, under a count, with
@@ -212,25 +213,27 @@ try:
                 return e ? Math.round(e.getBoundingClientRect().top + window.scrollY) : -1; };
             return { mark: y('.ep-quick'), roster: y('.ep-row'),
                      calendar: y('#cal-fold'), panel: y('#day-panel'),
-                     bulk: y('.ep-bulk'), stats: y('.ep-stats') };
+                     bulk: y('.ep-now'), stats: y('.ep-stats') };
         }""")
         print('       y: mark %d, calendar %d, panel %d, bulk %d, stats %d, roster %d'
               % (tops['mark'], tops['calendar'], tops['panel'],
                  tops['bulk'], tops['stats'], tops['roster']))
         check('the quick-mark field is on the screen at all',
               tops['mark'] > 0, True)
-        check('marking is above the roster', tops['mark'] < tops['roster'], True)
-        # Marking first, then the roster; the month calendar and the day
-        # it opens come after the roster (design review S5).
-        check('the bulk buttons are under the ID box', tops['mark'] < tops['bulk'], True)
-        check('then the counters', tops['bulk'] < tops['stats'], True)
-        check('then the roster', tops['stats'] < tops['roster'], True)
-        check('and the calendar after the roster',
-              tops['roster'] < tops['calendar'], True)
+        # One row for everybody at once, then the names, then what else there
+        # is to do; the month calendar and the day it opens come last.
+        check('the row for everybody at once is over the names',
+              0 < tops['bulk'] < tops['roster'], True)
+        check('and only that, and the heading of who is at work',
+              tops['roster'] - tops['bulk'] < 110, True)
+        check('the counters and the ID box are under the names',
+              tops['roster'] < tops['stats'] < tops['mark'], True)
+        check('and the calendar after them',
+              tops['mark'] < tops['calendar'], True)
         check('with the day panel under the calendar',
               tops['calendar'] < tops['panel'], True)
         check('the bulk buttons are there too', pg.evaluate(
-            "() => document.querySelectorAll('.ep-bulk button').length") >= 1, True)
+            "() => document.querySelectorAll('[data-act=bulkAction]').length") >= 1, True)
 
         # Every piece of this screen is in the HTML the server sent. Asking
         # for it again is what put "Loading <date>…" at the top of the tab.
@@ -284,7 +287,7 @@ try:
             return {
               reason: card ? card.innerText.trim() : null,
               quick: document.querySelectorAll('.ep-quick').length,
-              bulk: document.querySelectorAll('.ep-bulk button').length,
+              bulk: document.querySelectorAll('[data-act=bulkAction]').length,
               pills: document.querySelectorAll('.ep-row [data-act="markWorker"]').length,
               rows: document.querySelectorAll('.ep-row').length,
               way_out: document.querySelectorAll('.ep-closed-btn').length,

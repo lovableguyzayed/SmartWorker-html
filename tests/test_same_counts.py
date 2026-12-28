@@ -146,7 +146,7 @@ with sync_playwright() as p:
     print('\n== everybody at once ==')
     tab.goto(BASE + '/attendance')
     tab.on('dialog', lambda d: d.accept())
-    tab.evaluate("[...document.querySelectorAll('.ep-bulk button')][1].click()")
+    tab.evaluate("document.querySelector('[data-act=bulkAction][data-act-args*=absent]').click()")
     tab.wait_for_timeout(1500)
     now = counts(tab, None)
     # The button is for whoever nobody has marked. It used to turn the three

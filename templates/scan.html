@@ -482,7 +482,7 @@ function toast(message, category) {
     el.className = 'scan-toast ' + cls;
     el.textContent = message;
     host.appendChild(el);
-    setTimeout(function () { el.remove(); }, 4200);
+    setTimeout(function () { el.remove(); }, category === 'success' ? 4200 : timeToRead(message, 4200));
 }
 
 // The scanner library is a page-specific <head> script. Under SPA navigation

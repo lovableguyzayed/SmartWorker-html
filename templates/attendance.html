@@ -15,25 +15,28 @@
 /* Entry panel ----------------------------------------------------------
    Self-contained: the vendored Tailwind build is purged, so utilities that
    weren't present at compile time silently do nothing. Everything sizing-
-   and layout-critical for this panel is defined here. */
-.ep-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-    margin-bottom: 1.25rem;
-}
+   and layout-critical for this panel is defined here.
+
+   Above the names one row and no more: how many are left, and what is done
+   with everybody at once. It never changes its height, so that nothing moves
+   under a thumb on its way to the next name. */
+.ep-now { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; margin-bottom: 0.55rem; }
+.ep-left { flex: 0 0 auto; align-self: center; display: flex; align-items: baseline; gap: 0.3rem; padding-right: 0.15rem; }
+.ep-left b { font-size: min(1.5rem, 7vw); font-weight: 800; line-height: 1.1; color: #001F3F; font-variant-numeric: tabular-nums; }
+.ep-left span { font-size: min(0.95rem, 4.4vw); font-weight: 600; color: #374151; }
+.ep-now button { flex: 1 1 min(4.4rem, 18vw); }
+.ep-now .ep-jump { flex: 0 0 auto; padding: 0.25rem min(0.75rem, 3vw); color: #0062CC; }
+
+.ep-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 .ep-tab {
     display: flex; align-items: center; justify-content: center;
     min-height: 2.9rem;
     border-radius: 0.85rem;
     background: #f3f4f6;
-    color: #4b5563;
-    /* Sized to a third of the phone at most, so "Transaction" stays one
-       word at the largest text rather than losing its last letters. */
+    color: #374151;
     font-size: min(0.95rem, 4.2vw); font-weight: 600;
     text-align: center; line-height: 1.2; padding: 0.25rem 0.35rem;
 }
-.ep-tab-active { background: #001F3F; color: #fff; }
 
 .ep-section-label {
     font-size: 0.875rem; font-weight: 700; letter-spacing: 0.09em;
@@ -58,17 +61,17 @@
 }
 .ep-quick button:disabled { opacity: 0.5; }
 
-.ep-bulk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.7rem; }
-.ep-bulk button {
+.ep-bulk { display: grid; }
+.ep-bulk button, .ep-now button {
     min-height: 2.9rem; padding: 0.25rem 0.3rem; line-height: 1.2;
     border: 1px solid #e5e7eb; border-radius: 0.8rem;
     background: #fff; color: #374151;
     font-size: 0.875rem; font-weight: 500;
 }
-.ep-bulk button:disabled { opacity: 0.45; }
-.ep-hint { font-size: 0.875rem; color: #6b7280; margin-top: 0.7rem; line-height: 1.45; }
+.ep-bulk button:disabled, .ep-now button:disabled { opacity: 0.45; }
+#ep-marked-by { width: 100%; min-height: 3rem; padding: 0 0.75rem; border: 1px solid #e5e7eb; border-radius: 0.8rem; background: #fff; font-size: 1rem; color: #111827; }
 
-.ep-stats { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.9rem; }
+.ep-stats { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ep-stat {
     flex: 1 1 3rem; min-width: 0; text-align: center; padding: 0.4rem 0.2rem;
     border-radius: 0.6rem; background: #f9fafb; border: 1px solid #f3f4f6;
@@ -111,37 +114,46 @@
     text-transform: uppercase; color: #374151;
 }
 .ep-group i { color: #6b7280; font-size: 0.875rem; }
+.ep-group:first-child { border-radius: 1.4rem 1.4rem 0 0; }       /* as the card it stands on */
 .ep-row {
     /* The name, then the buttons under it. Beside them the name had 94px of a
        360px phone, and a fifth button would have left it 45. */
-    display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem;
-    padding: 0.85rem 0;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+    padding: 0.35rem 0 0.7rem;
     border-bottom: 1px solid #f1f3f5;
 }
 .ep-row:last-child { border-bottom: 0; }
 .ep-row-main { flex: 1 1 100%; min-width: 0; }
+/* The name, and at the end of its line what else there is to press. "Gone
+   home" appears there when he is marked: under the name it pushed everybody
+   below down by its height, and the next press landed on the wrong place. */
+.ep-top { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.4rem; }
 .ep-name {
-    display: -webkit-box; font-size: 0.98rem; font-weight: 700; color: #111827;
-    line-height: 1.3;
-    /* two lines rather than one ellipsed line — see .name-wrap in custom.css */
-    -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-    overflow: hidden; overflow-wrap: anywhere;
+    flex: 1 1 6.6rem; min-width: 0; min-height: 2.75rem;     /* room for two lines, and for a thumb */
+    display: flex; align-items: center;
+    font-size: 0.98rem; font-weight: 700; color: #111827; line-height: 1.3;
+    overflow-wrap: anywhere;
 }
-.ep-meta { font-size: 0.875rem; color: #6b7280; line-height: 1.4; margin-top: 0.1rem; }
+.ep-meta { font-size: 0.875rem; color: #6b7280; line-height: 1.4; margin-top: -0.25rem; }
 .ep-extra { font-size: 0.875rem; color: #6b7280; line-height: 1.4; }
 .ep-chip {
     display: inline-flex; align-items: center; gap: 0.2rem;
     font-size: 0.875rem; font-weight: 600; padding: 0.1rem 0.45rem;
     border-radius: 999px; margin-top: 0.25rem;
 }
-.ep-adjust { font-size: 0.875rem; font-weight: 600; color: #0062CC; margin-top: 0.2rem; display: inline-block; }
+.ep-adjust { font-size: 0.875rem; font-weight: 600; color: #0062CC; min-height: 2.75rem; padding: 0 0.3rem; }
 
 .ep-gone {
     font-size: 0.875rem; font-weight: 600; color: #0062CC; background: #fff;
     border: 1px solid #0062CC; border-radius: 0.65rem;
-    min-height: 2.75rem; padding: 0 0.5rem; margin: 0.35rem 0.5rem 0 0;
+    min-height: 2.75rem; padding: 0 0.5rem;
     white-space: nowrap;
 }
+.ep-top .ep-gone { margin: -0.25rem 0 0.25rem; }        /* off the line under it */
+/* The English words are longer, and need the room. */
+html[lang=en] .ep-top .ep-gone i { display: none; }
+html[lang=en] .ep-top .ep-gone { padding: 0 0.35rem; }
+html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 
 .ep-pills { display: flex; gap: 0.3rem; flex: 1 1 100%; min-width: 0; }
 .ep-pill {
@@ -151,7 +163,7 @@
        hit-testing, not by box size. On a touch screen the button itself is
        now 44px and the overlay only rounds off the gap. */
     position: relative;
-    flex: 1 1 0; min-width: 0; min-height: 3rem; padding: 0.25rem 0;
+    flex: 1 1 0; min-width: 0; min-height: 2.85rem; padding: 0.15rem 0;
     border: 0; border-radius: 0.65rem;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     font-size: 0.875rem;
@@ -257,11 +269,7 @@
     .ep-pill::after { inset: 0; }
     /* Padding, not line-height: a name that wraps to two lines would get
        44px between the lines and fall apart. */
-    .ep-name, .dv-name { display: inline-block; min-height: 2.75rem; padding-block: 0.4rem; }
-    /* The name's room for a thumb left a gap above the line under it. */
-    .ep-row .ep-meta { margin-top: -0.6rem; }
-    .ep-adjust { min-height: 2.75rem; padding-left: 0.75rem; padding-right: 0.75rem; }
-    .ep-tab { min-height: 2.75rem; display: inline-flex; align-items: center; }
+    .dv-name { display: inline-block; min-height: 2.75rem; padding-block: 0.4rem; }
 }
 
 
@@ -357,7 +365,8 @@
                 {% endfor %}
             </select>
             {% endif %}
-            {% if current_user.is_admin and attendance_users %}
+            {# Up here only while it is hiding somebody; it cost the names a row. #}
+            {% if current_user.is_admin and attendance_users and marker_filter %}
             <select name="marked_by" data-act="submit-form" aria-label="{{ _('All markers') }}">
                 <option value="0" class="text-gray-800">{{ _('All markers') }}</option>
                 {% for auser in attendance_users %}
@@ -379,16 +388,9 @@
 
 <div id="day-marks" hidden data-day="{{ selected_date.isoformat() }}" data-today="{{ today.isoformat() }}" data-live="1"
      data-marks='{{ day_marks|tojson }}'></div>
-<main class="p-4 pb-8">
-    {% if current_user.is_admin %}
-    <div class="ep-tabs">
-        <span class="ep-tab ep-tab-active">{{ _('Attendance') }}</span>
-        <a href="{{ url_for('transactions') }}" class="ep-tab">{{ _('Transaction') }}</a>
-        <a href="{{ url_for('add_worker') }}" class="ep-tab">{{ _('Worker') }}</a>
-    </div>
-    {% endif %}
-
-    {% if closure and not closure.allow_attendance %}
+{% set shut = closure and not closure.allow_attendance %}
+<main class="px-4 pb-8" style="padding-top: 0.6rem">
+    {% if shut %}
     {# A closure with attendance locked used to delete this whole section
        from the page. Nothing took its place, so the one screen in the app
        whose purpose is marking simply had no way to mark on that date and
@@ -410,40 +412,21 @@
         </button>
         {% endif %}
     </section>
-    {% else %}
-    <section class="mb-5">
-        <div class="ep-section-label" id="ep-date-label">{{ _("Mark today's attendance") if selected_date == today else _('Mark attendance for %(day)s') % {'day': selected_date|ldate('%d %b')} }}</div>
-        <div class="ep-field-label">{{ _('Scan or type employee ID') }}</div>
-        <form class="ep-quick" data-act="quickMark">
-            <input type="text" id="ep-quick-id" placeholder="CO001" autocomplete="off"
-                   autocapitalize="characters" inputmode="text" aria-label="{{ _('Employee ID') }}">
-            <button type="submit" id="ep-quick-btn">{{ _('Mark') }}</button>
-        </form>
-    </section>
+    {% elif attendance_data %}
+    {# The names are what this screen is opened for, so they come first (owner,
+       step 46): on a 360px phone the first of them was at 697px, behind the
+       bar at the foot. The rest of what was above them is at #ep-more. #}
+    {% if selected_date != today %}
+    <div class="ep-section-label" id="ep-date-label">{{ _('Mark attendance for %(day)s') % {'day': selected_date|ldate('%d %b')} }}</div>
     {% endif %}
-
-    {% if not (closure and not closure.allow_attendance) %}
-    <section class="mb-5">
-        <div class="ep-bulk">
-            {% if current_user.is_admin %}
-            <button type="button" data-act="bulkAction" data-act-args='["present"]'>{{ _('The rest: present') }}</button>
-            <button type="button" data-act="bulkAction" data-act-args='["absent"]'>{{ _('The rest: absent') }}</button>
-            {% endif %}
-            <button type="button" data-act="bulkAction" data-act-args='["close"]'
-                    {% if not current_user.is_admin %}style="grid-column: span 3"{% endif %}>{{ _('All gone home') }}</button>
-        </div>
-
-        <div class="ep-hint">{{ _('When a worker leaves, press Gone home under the name. Overtime is added then.') }}</div>
-
-        <div class="ep-stats">
-            {# Whom nobody has marked is not absent. Leave shows when there is any. #}
-            {% for key, label in [('present', _('Present')), ('late', _('Late')), ('absent', _('Absent')),
-                                  ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('At work now'))] %}
-            <div id="ep-box-{{ key }}" class="ep-stat{{ ' hidden' if key == 'leave' and not stats.leave }}"><b id="ep-stat-{{ key }}" data-count="{{ key }}" data-base="{{ stats[key] }}"
-                {%- if key == 'leave' %} data-hide-at-zero="#ep-box-leave"{% endif %}>{{ stats[key] }}</b><span>{{ label }}</span></div>
-            {% endfor %}
-        </div>
-    </section>
+    <div class="ep-now">
+        <div class="ep-left" id="ep-box-unmarked"><b id="ep-stat-unmarked" data-count="unmarked" data-base="{{ stats.unmarked }}">{{ stats.unmarked }}</b> <span>{{ _('To mark') }}</span></div>
+        {% if current_user.is_admin %}
+        <button type="button" data-act="bulkAction" data-act-args='["present"]'>{{ _('The rest: present') }}</button>
+        {% endif %}
+        <button type="button" data-act="bulkAction" data-act-args='["close"]'>{{ _('All gone home') }}</button>
+        <button type="button" class="ep-jump" data-act="scroll-to" data-act-target="ep-more">{{ _('More') }}</button>
+    </div>
     {% endif %}
 
     <!-- Attendance List -->
@@ -456,9 +439,10 @@
            once per group and the names inside each keep the roster's own
            order. The counts are over every worker on this date, not just
            this page — the same rule the pager line and the bulk buttons
-           already follow. #}
+           already follow. One group alone needs no heading. #}
+        {% set two_groups = 0 < open_count < total_rows %}
         {% for data in attendance_data %}
-        {% if loop.changed(data.on_shift) %}
+        {% if two_groups and loop.changed(data.on_shift) %}
         <div class="ep-group">
             {% if data.on_shift %}
             <i class="fa-solid fa-person-digging"></i>
@@ -474,17 +458,26 @@
              {% if not row_locked %}data-ms-item="{{ data.worker.id }}"
              data-ms-label="{{ data.worker.full_name }}"{% endif %}>
             <div class="ep-row-main">
-                <a href="{{ url_for('worker_profile', worker_id=data.worker.id) }}" class="ep-name">{{ data.worker.full_name }}</a>
-                <!-- One combined status line, built server-side so in-place
-                     updates use exactly the same text. -->
-                <div class="ep-meta" data-role="meta">{{ data.meta }}</div>
-
+                <div class="ep-top">
+                    <a href="{{ url_for('worker_profile', worker_id=data.worker.id) }}" class="ep-name">{{ data.worker.full_name }}</a>
+                    {% if current_user.is_admin and data.attendance %}
+                    <button type="button" class="ep-adjust"
+                            data-act="openAdjustModal" data-act-args='[{{ data.attendance.id }}, {{ data.worker.full_name|tojson }}, {{ data.attendance.status|tojson }}, "{{ data.attendance.check_in_time.strftime('%H:%M') if data.attendance.check_in_time else '' }}", "{{ data.attendance.check_out_time.strftime('%H:%M') if data.attendance.check_out_time else '' }}", {{ (data.attendance.leave_type or '')|tojson }}]'>{{ _('Adjust times') }}</button>
+                    {% endif %}
+                    {% if not row_locked %}
+                    <button type="button" class="ep-gone {{ '' if data.on_shift and data.attendance.status in ('present', 'late') else 'hidden' }}"
+                            data-gone="{{ data.worker.id }}" data-date="{{ selected_date.isoformat() }}"
+                            data-act="goneHome" data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
+                    {% endif %}
+                </div>
                 {% set extra = [] %}
                 {% if data.assignment and data.assignment.site %}{% set _discard = extra.append(data.assignment.site.name ~ (' • ' ~ data.assignment.project.name if data.assignment.project else '')) %}{% endif %}
                 {% if data.attendance and data.attendance.status == 'leave' and data.attendance.leave_type %}{% set _discard = extra.append(_(data.attendance.leave_type|capitalize) ~ ' ' ~ _('Leave')) %}{% endif %}
                 {% if current_user.is_admin and data.wage is not none and data.wage > 0 %}{% set _discard = extra.append(data.wage|money) %}{% endif %}
                 {% if current_user.is_admin and data.overtime_pay and data.overtime_pay > 0 %}{% set _discard = extra.append('OT ' ~ data.overtime_pay|money) %}{% endif %}
-                {% if extra %}<div class="ep-extra">{{ extra|join(' · ') }}</div>{% endif %}
+                {# One combined status line, built server-side so in-place updates
+                   use exactly the same text. #}
+                <div class="ep-meta"><span data-role="meta">{{ data.meta }}</span>{% if extra %}<span class="ep-extra"> · {{ extra|join(' · ') }}</span>{% endif %}</div>
 
                 {% if data.closure %}
                 <span class="ep-chip {{ 'bg-red-100 text-red-700' if not data.closure.allow_attendance else 'bg-orange-100 text-orange-700' }}"
@@ -496,19 +489,10 @@
                 <span class="ep-chip" style="background:#ffedd5;color:#c2410c">{{ _('Closure bonus') }}</span>
                 {% endif %}
 
-                {% if not row_locked %}
-                <button type="button" class="ep-gone {{ '' if data.on_shift and data.attendance.status in ('present', 'late') else 'hidden' }}"
-                        data-gone="{{ data.worker.id }}" data-date="{{ selected_date.isoformat() }}"
-                        data-act="goneHome" data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
-                {% endif %}
                 {% if data.last_night and not row_locked %}
                 <div class="ep-extra" data-night="{{ data.worker.id }}">{{ _('At work since yesterday, %s')|replace('%s', data.last_night.check_in_time.strftime('%I:%M %p').lstrip('0')) }}
                     <button type="button" class="ep-gone" data-act="goneFromNight"
                             data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}, "{{ data.last_night.date.isoformat() }}"]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button></div>
-                {% endif %}
-                {% if current_user.is_admin and data.attendance %}
-                <button type="button" class="ep-adjust"
-                        data-act="openAdjustModal" data-act-args='[{{ data.attendance.id }}, {{ data.worker.full_name|tojson }}, {{ data.attendance.status|tojson }}, "{{ data.attendance.check_in_time.strftime('%H:%M') if data.attendance.check_in_time else '' }}", "{{ data.attendance.check_out_time.strftime('%H:%M') if data.attendance.check_out_time else '' }}", {{ (data.attendance.leave_type or '')|tojson }}]'>{{ _('Adjust times') }}</button>
                 {% endif %}
             </div>
 
@@ -541,6 +525,7 @@
         {% endfor %}
     </div>
     <p class="ms-hint">{{ _('Press and hold a worker to mark several at once.') }}</p>
+    {% if not shut %}<p class="ms-hint">{{ _('When a worker leaves, press Gone home beside the name. Overtime is added then.') }}</p>{% endif %}
 
     {# Pager. The counters above and the bulk buttons both cover every worker
        on this date, not just the ones on this page. #}
@@ -590,12 +575,67 @@
             <i class="fa-solid fa-calendar-check text-3xl text-gray-500"></i>
         </div>
         <h2 class="text-xl font-semibold text-gray-800 mb-2">{{ _('No Workers Found') }}</h2>
+        {% if search or site_filter or marker_filter %}
+        <p class="text-gray-600 mb-6">{{ _('No workers match these filters.') }}</p>
+        <a href="{{ url_for('attendance', date=selected_date.isoformat()) }}"
+           class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Show all') }}</a>
+        {% else %}
         <p class="text-gray-600 mb-6">{{ _('Add workers to start marking attendance.') }}</p>
         <a href="{{ url_for('add_worker') }}" 
            class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">
             <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
         </a>
+        {% endif %}
     </div>
+    {% endif %}
+
+    {# What used to stand above the names. #}
+    {% if attendance_data or search or site_filter or marker_filter %}
+    <section id="ep-more" class="mb-5" style="padding-top: 1.5rem">
+        <h2 class="ep-section-label">{{ _('More to do') }}</h2>
+        <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 space-y-4">
+            {% if not shut %}
+            <div class="ep-stats">
+                {# Whom nobody has marked is not absent. Leave shows when there is any. #}
+                {% for key, label in [('present', _('Present')), ('late', _('Late')), ('absent', _('Absent')),
+                                      ('leave', _('Leave')), ('open', _('At work now'))] %}
+                <div id="ep-box-{{ key }}" class="ep-stat{{ ' hidden' if key == 'leave' and not stats.leave }}"><b id="ep-stat-{{ key }}" data-count="{{ key }}" data-base="{{ stats[key] }}"
+                    {%- if key == 'leave' %} data-hide-at-zero="#ep-box-leave"{% endif %}>{{ stats[key] }}</b><span>{{ label }}</span></div>
+                {% endfor %}
+            </div>
+            <div>
+                <div class="ep-field-label">{{ _('Scan or type employee ID') }}</div>
+                <form class="ep-quick" data-act="quickMark">
+                    <input type="text" id="ep-quick-id" placeholder="CO001" autocomplete="off"
+                           autocapitalize="characters" inputmode="text" aria-label="{{ _('Employee ID') }}">
+                    <button type="submit" id="ep-quick-btn">{{ _('Mark') }}</button>
+                </form>
+            </div>
+            {% if current_user.is_admin %}
+            <div class="ep-bulk">
+                <button type="button" data-act="bulkAction" data-act-args='["absent"]'>{{ _('The rest: absent') }}</button>
+            </div>
+            {% endif %}
+            {% endif %}
+            {% if current_user.is_admin and attendance_users and not marker_filter %}
+            <div>
+                <label class="ep-field-label" for="ep-marked-by" style="display:block">{{ _('Marked by') }}</label>
+                <select id="ep-marked-by" name="marked_by" form="attendance-filter-form" data-act="submit-form">
+                    <option value="0">{{ _('All markers') }}</option>
+                    {% for auser in attendance_users %}
+                    <option value="{{ auser.id }}">{{ auser.full_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {% if current_user.is_admin %}
+            <div class="ep-tabs">
+                <a href="{{ url_for('transactions') }}" class="ep-tab">{{ _('Transaction') }}</a>
+                <a href="{{ url_for('add_worker') }}" class="ep-tab">{{ _('Add Worker') }}</a>
+            </div>
+            {% endif %}
+        </div>
+    </section>
     {% endif %}
 
     {# ──────────────────────────────────────────────────────────────
@@ -777,11 +817,14 @@ function epToast(message, category) {
     if (category === 'success') cls = 'ep-toast-success';
     else if (category === 'error' || category === 'restricted') cls = 'ep-toast-error';
     else if (category === 'warning') cls = 'ep-toast-warning';
+    // One "saved" at a time. Five men marked in a row stacked five of them over
+    // the names still to come. A refusal stays until it can have been read.
+    host.querySelectorAll('.ep-toast-success, .ep-toast-info').forEach(function (old) { old.remove(); });
     var el = document.createElement('div');
     el.className = 'ep-toast ' + cls;
     el.textContent = message;
     host.appendChild(el);
-    setTimeout(function () { el.remove(); }, 4200);
+    setTimeout(function () { el.remove(); }, category === 'success' ? 4200 : timeToRead(message, 4200));
 }
 
 function epShowMessages(data, fallback) {

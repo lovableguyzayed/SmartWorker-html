@@ -153,7 +153,7 @@ try:
     check('he is still on the roll', still_there('OWED'), True)
     check('with his attendance and money untouched', rows_left('OWED'), 5)
     check('and the refusal names the figure',
-          '3,000.00 is still owed' in html, True)
+          '3,000 is still owed' in html, True)
     check('and points at the button that keeps everything',
           'mark the worker inactive instead' in html, True)
 
@@ -162,7 +162,7 @@ try:
     check('he is still on the roll', still_there('DREW'), True)
     check('with the advance still recorded', rows_left('DREW'), 1)
     check('and the refusal names that figure too',
-          '4,000.00 drawn in advance' in html, True)
+          '4,000 drawn in advance' in html, True)
 
     print('\n--- while a name typed by mistake still deletes ---')
     press_delete('EMPTY')
@@ -204,10 +204,10 @@ try:
     check('and his money is still on the books', balance('OWED'), 3000.0)
 
     print('\n--- and Javed reads both refusals in Hindi ---')
-    owed = ('ZZ cannot be deleted while ₹3,000.00 is still owed. Settle the '
+    owed = ('ZZ cannot be deleted while ₹3,000 is still owed. Settle the '
             'account or mark the worker inactive instead — inactive keeps '
             'every record.')
-    drew = ('ZZ cannot be deleted while ₹4,000.00 drawn in advance has not '
+    drew = ('ZZ cannot be deleted while ₹4,000 drawn in advance has not '
             'been earned back. Recover it or mark the worker inactive '
             'instead — inactive keeps every record.')
     check('the wage-debt refusal is translated',
