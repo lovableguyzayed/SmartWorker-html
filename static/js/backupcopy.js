@@ -188,7 +188,18 @@
             day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
     }
 
+    /* On Home, while the business has nobody in it (dashboard.html). */
+    function offer() {
+        var place = document.querySelector('[data-old-business]');
+        if (!place) return;
+        copies().then(function (kept) {
+            place.hidden = !kept.length;
+            if (kept.length) place.querySelector('[data-copy-when]').textContent = when(kept[0]);
+        }).catch(function () { place.hidden = true; });
+    }
+
     function show() {
+        offer();
         var place = document.querySelector('[data-phone-copies]');
         if (!place) return;
         var pattern = place.querySelector('template');

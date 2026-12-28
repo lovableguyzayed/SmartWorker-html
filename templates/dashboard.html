@@ -131,6 +131,15 @@
     {# One thing, for a business with nobody in it, where all below is noughts.
        It goes with the first worker, and then Home is what it always was. #}
     {% if nobody_yet and current_user.is_admin %}
+    {# The server has lost everything and he has signed up again: the business
+       is on this phone (backupcopy.js), and nothing said so. A backup loads
+       only while nobody has been added, so it comes before that button. #}
+    <section data-old-business hidden class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Your old records are on this phone') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Copy of:') }} <span data-copy-when class="font-medium text-gray-800"></span></p>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Bring them back first, then add workers. Do not log out before that: the copy would be erased.') }}</p>
+        <a href="{{ url_for('settings_restore') }}" class="tap-target flex items-center justify-center w-full mt-3 p-3 bg-accent text-white rounded-xl text-sm font-medium">{{ _('Bring the old records back') }}</a>
+    </section>
     <a id="first-worker" href="{{ url_for('add_worker') }}" class="tap-target flex items-center justify-center w-full p-4 bg-accent text-white rounded-2xl shadow-lg text-base font-semibold">
         <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
     </a>

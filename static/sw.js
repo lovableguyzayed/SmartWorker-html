@@ -16,7 +16,11 @@ async function storeSignInScreen() {
   const fresh = await fetch('/login', { credentials: 'same-origin' });
   if (!fresh.ok || fresh.redirected) return;
   const cache = await caches.open(CACHE_NAME);
-  await cache.put('/login', fresh);
+  // To somebody put out it says so. The copy is shown again to whoever is in
+  // by then, with no signal, and must not tell his phone to forget everything.
+  const headers = new Headers(fresh.headers);
+  headers.delete('X-Signed-Out');
+  await cache.put('/login', new Response(await fresh.blob(), { headers }));
 }
 
 // ignoreVary, because the page being opened and the copy stored here were asked
@@ -180,9 +184,10 @@ async function changePerson(request) {
 }
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'purge-pages') {
-    event.waitUntil(purgeCachedPages());
-  }
+  if (!event.data) return;
+  if (event.data.type === 'purge-pages') event.waitUntil(purgeCachedPages());
+  // Heard by the page, in an answer that does not come through here.
+  if (event.data.type === 'signed-out') event.waitUntil(forgetAll(true));
 });
 
 // Writes to the cache only if the person has not changed since `epoch`. The
@@ -195,16 +200,32 @@ async function keep(request, copy, epoch) {
   if (epoch !== sessionEpoch) await cache.delete(request);
 }
 
+// A page that used to open and is now answered by the sign-in screen means the
+// session ended without a sign-out: it expired, or the login was removed. The
+// sign-in screen itself says it when somebody was turned out.
+function signedOut(request, response) {
+  if (!response || response.type === 'opaqueredirect') return false;
+  return putOut(response)
+    || (response.redirected && new URL(response.url).pathname === '/login' && new URL(request.url).pathname !== '/login');
+}
+
+function putOut(response) {
+  return Boolean(response.headers.get('X-Signed-Out'));
+}
+
+// Turned out by a new password, or switched off: on a phone that was lost the
+// kept copies of the business must not outlive it. What is on the screen was
+// kept too, so every window is told to leave it (onphone.js).
+async function forgetAll(copiesToo) {
+  await forgetPerson();
+  if (copiesToo) await forgetCopies();
+  const open = await self.clients.matchAll({ type: 'window' });
+  open.forEach((client) => client.postMessage({ type: 'signed-out' }));
+}
+
 function cachePage(request, response, epoch) {
-  // A page that used to open and is now answered by the sign-in screen means
-  // the session ended without a sign-out: it expired, or the login was removed.
-  if (response && response.redirected && epoch === sessionEpoch
-      && new URL(response.url).pathname === '/login'
-      && new URL(request.url).pathname !== '/login') {
-    forgetPerson().catch(() => {});
-    // Turned out by a new password, or switched off: on a phone that was lost
-    // the kept copies of the business must not outlive it.
-    if (response.headers.get('X-Signed-Out')) forgetCopies().catch(() => {});
+  if (epoch === sessionEpoch && signedOut(request, response)) {
+    forgetAll(putOut(response)).catch(() => {});
     return response;
   }
   // Never cache auth redirects (e.g. /dashboard answered by /login) or errors
@@ -232,7 +253,19 @@ function withoutTokens(html) {
 
 // The kept screen is up; the server's has arrived behind it. If it says
 // something else, the screen is told, and shows it (onphone.js).
-async function keepAndTell(event, old, fresh, epoch) {
+async function keepAndTell(event, old, answer, epoch) {
+  // The app is started, or opened from a link: the browser follows a redirect
+  // by itself then, and this worker learns only that there was one. Asked again
+  // the way a screen change asks, to learn where it leads: a phone turned out by
+  // a new password opened on the kept screens, with nobody the wiser.
+  const fresh = answer && answer.type === 'opaqueredirect'
+    ? await fetch(event.request.url, { credentials: 'same-origin', headers: { Accept: 'text/html' } }) : answer;
+  if (signedOut(event.request, fresh)) {
+    if (epoch === sessionEpoch) await forgetAll(putOut(fresh));
+    // This one was perhaps not open yet when all of them were told.
+    await tell(event, { type: 'signed-out' });
+    return;
+  }
   if (!fresh || !fresh.ok || fresh.redirected) { cachePage(event.request, fresh, epoch); return; }
   const [before, after] = await Promise.all([old.text(), fresh.clone().text()]);
   if (withoutTokens(before) === withoutTokens(after)) {
@@ -240,12 +273,15 @@ async function keepAndTell(event, old, fresh, epoch) {
     return;
   }
   await keepPage(event.request, fresh, epoch);
-  if (epoch !== sessionEpoch) return;
+  if (epoch === sessionEpoch) await tell(event, { type: 'page-fresh', url: event.request.url });
+}
+
+async function tell(event, message) {
   // A screen just being opened is not there to be told for a moment.
   for (let i = 0; i < 20; i += 1) {
     const id = event.resultingClientId || event.clientId;
     const client = id && await self.clients.get(id);
-    if (client) { client.postMessage({ type: 'page-fresh', url: event.request.url }); return; }
+    if (client) { client.postMessage(message); return; }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 }

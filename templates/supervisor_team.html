@@ -88,7 +88,7 @@
             <input type="hidden" name="worker_id" value="{{ worker.id }}">
             <input type="hidden" name="date" value="{{ night.date.isoformat() }}">
             <input type="hidden" name="status" value="gone">
-            <p class="text-xs text-gray-600 mb-2">{{ _('At work since last evening, %s')|replace('%s', night.check_in_time.strftime('%I:%M %p').lstrip('0')) }}</p>
+            <p class="text-xs text-gray-600 mb-2">{{ _('At work since yesterday, %s')|replace('%s', night.check_in_time.strftime('%I:%M %p').lstrip('0')) }}</p>
             <button type="submit" class="tap-target w-full p-3 border border-accent text-accent rounded-xl text-sm font-medium">
                 <i class="fa-solid fa-right-from-bracket mr-2"></i>{{ _('Gone home') }}
             </button>

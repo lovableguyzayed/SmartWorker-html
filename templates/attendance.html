@@ -502,7 +502,7 @@
                         data-act="goneHome" data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
                 {% endif %}
                 {% if data.last_night and not row_locked %}
-                <div class="ep-extra" data-night="{{ data.worker.id }}">{{ _('At work since last evening, %s')|replace('%s', data.last_night.check_in_time.strftime('%I:%M %p').lstrip('0')) }}
+                <div class="ep-extra" data-night="{{ data.worker.id }}">{{ _('At work since yesterday, %s')|replace('%s', data.last_night.check_in_time.strftime('%I:%M %p').lstrip('0')) }}
                     <button type="button" class="ep-gone" data-act="goneFromNight"
                             data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}, "{{ data.last_night.date.isoformat() }}"]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button></div>
                 {% endif %}

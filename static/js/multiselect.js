@@ -323,7 +323,7 @@
             setTimeout(function () {
                 el.classList.add('ms-toast-out');
                 setTimeout(function () { el.remove(); }, 250);
-            }, 3200);
+            }, category === 'success' ? 3200 : timeToRead(text, 3200));
         }
     };
 

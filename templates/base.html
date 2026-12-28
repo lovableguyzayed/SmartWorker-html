@@ -348,7 +348,8 @@
                     {% else %}
                         {% set bg = 'bg-blue-700' %}{% set icon = 'fa-circle-info' %}
                     {% endif %}
-                    <div class="alert {{ bg }} text-white px-4 py-3 rounded-xl shadow-xl max-w-sm border border-white/20" style="pointer-events:auto">
+                    <div class="alert {{ bg }} text-white px-4 py-3 rounded-xl shadow-xl max-w-sm border border-white/20" style="pointer-events:auto"
+                         data-kind="{{ category }}" data-act="remove-closest" data-act-target=".alert">
                         <div class="flex items-start gap-3">
                             <i class="fa-solid {{ icon }} mt-0.5 shrink-0"></i>
                             <span class="flex-1 text-sm leading-snug">{{ message|lflash }}</span>
@@ -489,15 +490,18 @@
     <!-- Page-specific JavaScript -->
     {% block scripts %}{% endblock %}
     
-    <!-- Auto-hide flash messages -->
+    <!-- Messages go by themselves: "saved" after five seconds, and one that
+         says why something was refused after as long as it takes to read. -->
     <script nonce="{{ csp_nonce }}">
-        setTimeout(function() {
-            const flashMessages = document.getElementById('flash-messages');
-            if (flashMessages) {
-                flashMessages.style.opacity = '0';
-                setTimeout(() => flashMessages.remove(), 300);
-            }
-        }, 5000);
+        (function () {
+            const box = document.getElementById('flash-messages');
+            if (!box) return;
+            const toRead = [...box.querySelectorAll('.alert:not([data-kind=success])')].map((one) => one.textContent);
+            setTimeout(() => {
+                box.style.opacity = '0';
+                setTimeout(() => box.remove(), 300);
+            }, timeToRead(toRead.join(' '), 5000));
+        })();
     </script>
 
     <!-- Broken-image fallback: if an avatar or logo fails to load (for example

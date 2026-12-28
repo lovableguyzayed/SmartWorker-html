@@ -231,8 +231,8 @@ try:
         fill_cache(pg)
         ctx.clear_cookies()
         pg.evaluate('fetch("/payroll", {headers: {Accept: "text/html"}}).then(() => 0)')
-        pg.wait_for_timeout(1000)
-        check('the first refusal empties the phone', pg.evaluate(PAGES), [])
+        pg.wait_for_url('**/login')
+        check('the first refusal empties the phone, and it goes to the sign-in screen by itself', pg.evaluate(PAGES), [])
         ctx.close()
 
         print('\n== signing out with no signal ==')

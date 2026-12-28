@@ -28,6 +28,13 @@
 (function () {
     'use strict';
 
+    /* How long a message stays before it goes by itself. Five seconds, or
+     * three, was over before somebody who reads slowly had got to the end of
+     * why his entry was refused. */
+    window.timeToRead = function (text, least) {
+        return Math.max(least, String(text || '').trim().split(/\s+/).length * 900);
+    };
+
     /* Verbs that belong to no page in particular. A page's own function is
      * looked up on window by name; these are the handful of things that were
      * written inline precisely because there was no function to call. */

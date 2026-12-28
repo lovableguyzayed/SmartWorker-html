@@ -396,7 +396,8 @@ function showSyncToast(message, type = 'info') {
   toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'warning' ? 'exclamation-triangle' : 'info-circle'}"></i>`;
   toast.append(document.createTextNode(' ' + message));   // may hold a name
   document.body.appendChild(toast);
-  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 400); }, 4000);
+  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 400); },
+    type === 'success' ? 4000 : timeToRead(message, 4000));
 }
 
 /* ---------------------------------------------------------------------

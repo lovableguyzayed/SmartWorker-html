@@ -244,12 +244,21 @@ with sync_playwright() as p:
     page.goto(URL + '/settings/restore')
     page.wait_for_timeout(500)
     check('somebody else on this phone is not offered it', page.is_visible('[data-phone-copies]'), False)
+    page.goto(URL + '/dashboard')
+    page.wait_for_timeout(500)
+    check('  nor told of it on Home', [page.locator('#first-worker').count(), page.is_visible('[data-old-business]')], [1, False])
     ctx.clear_cookies()
     C = business(OWNER, 0)
     sign_in(OWNER)
     page.evaluate("""() => fetch('/language/hi', {method: 'POST', headers: {
         'X-CSRFToken': document.querySelector('meta[name=csrf-token]').content}})""")
-    page.goto(URL + '/settings/restore')
+    page.goto(URL + '/dashboard')
+    page.wait_for_selector('[data-old-business]', state='visible')
+    said = page.inner_text('[data-old-business]')
+    check('Home, with nobody in it, says that the business is on this phone, and of which day',
+          ['आपका पुराना हिसाब इस फ़ोन में है' in said, str(today_ist().day) in said, bool(re.search('[A-Za-z]{3}', said))], [True, True, False])
+    shot('ghar')
+    page.click('[data-old-business] a')
     page.wait_for_selector('[data-copy]')
     check('an empty account does not write over it', [page.evaluate('() => takePhoneCopy()'), page.evaluate(KEPT)],
           [False, [day(0)]])
@@ -261,6 +270,8 @@ with sync_playwright() as p:
     with app.app_context():
         q = lambda model: model.query.execution_options(include_all_tenants=True).filter_by(account_id=C).count()  # noqa: E731
         check('the same owner in a new account: all of it is back', [q(m.Worker), q(m.AttendanceRecord)], [3, 31])
+    page.goto(URL + '/dashboard')
+    check('and Home is what it always was', page.locator('[data-old-business], #first-worker').count(), 0)
     check('no error on the pages', wrong, [])
     browser.close()
 server.shutdown()

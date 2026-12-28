@@ -1157,19 +1157,33 @@ def load_user(user_id):
 
     Asked on every request, so a munshi switched off in Settings is out with
     the next thing he presses. Only the sign-in screen used to ask, and his
-    phone, which was past it, went on marking attendance."""
+    phone, which was past it, went on marking attendance.
+
+    `login_of` is which login this phone was let in as, and when that login was
+    made. A server that has lost its database starts again from number 1, and
+    a phone from before must not come in as whoever has its number now. Nor was
+    it put out: that day the copies it keeps may be all that is left."""
     number, _, key = str(user_id).partition('.')
     user = User.query.get(int(number)) if number.isdigit() else None
-    if user is None or (user.status or 'active') != 'active' or key != (user.session_key or ''):
-        g.turned_out = True
+    if user is None:
         return None
+    mine, said = '%d %s' % (user.id, user.created_at), session.get('login_of') or ''
+    if said != mine and said.startswith('%d ' % user.id):
+        return None
+    if (user.status or 'active') != 'active' or key != (user.session_key or ''):
+        g.turned_out = said == mine
+        return None
+    g.turned_out = False                    # asked twice: the session, then the cookie that lasts longer
+    if said != mine:
+        session['login_of'] = mine
+    session.pop('put_out', None)
     return user
 
 
 @app.after_request
 def _say_turned_out(response):
     """This phone was signed in and may not be any more: the password was
-    changed, or the login switched off. sw.js then drops the copies of the
+    changed, or the login switched off. The phone then drops the copies of the
     business it keeps as well, which it does not when a session merely ends."""
     if getattr(g, 'turned_out', False):
         response.headers['X-Signed-Out'] = '1'
@@ -1638,8 +1652,14 @@ def login():
     else:
         clear_login_otp_session()
         if getattr(g, 'turned_out', False):
-            flash('The password was changed, or this login was switched off. Sign in again.', 'info')
             logout_user()
+            session['put_out'] = True
+        if session.get('put_out'):
+            # A phone asks for this screen more than once as it leaves. The
+            # reason is on every answer, and alone, until somebody is in again.
+            g.turned_out = True
+            session.pop('_flashes', None)
+            flash('The password was changed, or this login was switched off. Sign in again.', 'info')
 
     return render_template('login.html')
 
@@ -1972,6 +1992,9 @@ def logout():
 def splash():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'), code=303)
+    # Put out, and not somebody new: the front page would offer them an account.
+    if getattr(g, 'turned_out', False) or session.get('put_out'):
+        return redirect(url_for('login'))
     return render_template('splash.html', language_chosen=(
         session.get('lang') in i18n.LANGUAGES or request.cookies.get(LANGUAGE_COOKIE) in i18n.LANGUAGES))
 

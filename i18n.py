@@ -209,7 +209,7 @@ TRANSLATIONS = {
         '%n are at work. Has everybody gone home? The time now will be written.':
             '%n लोग काम पर हैं। क्या सब घर गए? अभी का समय लिखा जाएगा।',
         'Nobody is at work now.': 'अभी कोई काम पर नहीं है।',
-        'At work since last evening, %s': 'कल शाम %s से काम पर',
+        'At work since yesterday, %s': 'कल %s से काम पर',
         'Adjust times': 'समय बदलें',
         "Today's Attendance": 'आज की हाज़िरी',
         'Attendance Calendar': 'हाज़िरी कैलेंडर',
@@ -704,6 +704,11 @@ TRANSLATIONS = {
         'Made by itself once a day, the last three days. They go if the phone is lost, so send one away every week.': 'रोज़ एक बार अपने आप बनती है, पिछले तीन दिन की। फ़ोन खोया तो ये भी जाएँगी, इसलिए हफ़्ते में एक बार बाहर भेजें।',
         'Download': 'डाउनलोड करें',
         'Kept by the app itself. Choose the newest.': 'ऐप ने ख़ुद रखी हैं। सबसे नई चुनें।',
+        'Your old records are on this phone': 'आपका पुराना हिसाब इस फ़ोन में है',
+        'Copy of:': 'कॉपी इस दिन की:',
+        'Bring them back first, then add workers. Do not log out before that: the copy would be erased.':
+            'पहले इसे वापस लाएँ, फिर मज़दूर जोड़ें। उससे पहले लॉगआउट न करें, वरना यह कॉपी मिट जाएगी।',
+        'Bring the old records back': 'पुराना हिसाब वापस लाएँ',
         'Send': 'भेजें',
         'No internet. This is the copy from {t}.': 'इंटरनेट नहीं है। यह {t} की कॉपी है।',
         'Load a backup back in': 'बैकअप वापस डालें',

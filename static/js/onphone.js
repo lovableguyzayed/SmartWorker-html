@@ -196,8 +196,18 @@
     };
     setInterval(showFresher, 3000);
 
+    /* Nobody is signed in any more. Not out of somebody's hands: what is being
+     * typed is let finish, and an entry on its way gets its answer first, or
+     * is put on the phone (offline-sync.js). */
+    function leave(since) {
+        if (location.pathname === '/login') return;
+        var sending = typeof unanswered !== 'undefined' && unanswered.size && Date.now() - since < 30 * 1000;
+        if (busy() || sending) setTimeout(leave, 1000, since); else location.replace('/login');
+    }
+
     if (navigator.serviceWorker) {
         navigator.serviceWorker.addEventListener('message', function (event) {
+            if (event.data && event.data.type === 'signed-out') { setTimeout(leave, 1000, Date.now()); return; }
             if (!event.data || event.data.type !== 'page-fresh') return;
             fresher = { url: event.data.url, until: Date.now() + 5 * 60 * 1000 };
             showFresher();
@@ -262,7 +272,17 @@
             { status: 200, headers: { 'Content-Type': 'application/json', 'X-Kept': '1' } });
     }
 
-    var nativeFetch = window.fetch.bind(window);
+    /* Put out by a new password, or switched off. sw.js sees the screens and
+     * not the answers, and an app that lies open asks for answers only: it is
+     * told by whoever hears of it first. */
+    function heard(res) {
+        var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+        if (worker && res.headers.get('X-Signed-Out')) worker.postMessage({ type: 'signed-out' });
+        return res;
+    }
+
+    var plainFetch = window.fetch.bind(window);
+    function nativeFetch(input, init) { return plainFetch(input, init).then(heard); }
     window.fetch = async function (input, init) {
         var method = ((init && init.method) || 'GET').toUpperCase();
         var bar = document.getElementById('offline-indicator');

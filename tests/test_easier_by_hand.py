@@ -5,6 +5,8 @@
     share: its script ran before the PDF maker was there.
   * On a weak line nothing on the screen changed for eight seconds, so it was
     pressed again, or given up.
+  * Why something was refused was on the screen for three to five seconds,
+    whatever its length.
   * "All absent" took those who had already been marked present with it, times
     and all, and "close shifts" asked nothing.
   * The form of a worker had its Save at the top only, out of sight at its end,
@@ -292,6 +294,29 @@ with sync_playwright() as p:
     check('the card screen makes nothing up about the QR code', re.findall(r'\d+%', tab.inner_text('main')), [])
     tab.goto(BASE + '/payroll/slip/%d' % ID[33])
     check('a payslip has no 500.0000 and no 2.0', re.findall(r'\d\.\d{3,}|(?<![\d.])\d+\.0(?!\d)', tab.inner_text('main')), [])
+
+    print('\n== a message stays as long as it takes to read ==')
+    tab = phone(OWNER, 'hi')
+    tab.clock.install()
+
+    def message(path, **form):
+        """Sends it, and the next screen has what the server said."""
+        form['csrf_token'] = tab.evaluate("document.querySelector('meta[name=csrf-token]').content")
+        tab.request.post(BASE + path, form=form, max_redirects=0)
+        tab.goto(BASE + '/transactions')
+        return len(tab.locator('#flash-messages .alert').inner_text().split())
+
+    def there(ms):
+        tab.clock.run_for(ms)
+        return tab.locator('#flash-messages .alert').count()
+
+    words = message('/settings/restore', action='load')
+    check('why something was refused: still there after eight seconds, and then it goes', (words > 8, there(8000), there(words * 900 - 7000)), (True, 1, 0))
+    message('/settings/restore', action='load')
+    tab.locator('#flash-messages .alert span').tap()
+    check('  a tap anywhere on it closes it', there(0), 0)
+    message('/transactions/save', worker_id=ID[3], txn_type='advance', amount='100', date=T.isoformat())
+    check('"saved" goes after five, as it always did', (there(4500), there(1500)), (1, 0))
     check('no script failed anywhere', wrong, [])
 
     print('\n== the reminders, in the app ==')
