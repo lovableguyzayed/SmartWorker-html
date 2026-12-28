@@ -198,7 +198,7 @@ check('and the photograph', photo('ek'), True)
 print('Yes')
 other_phone = signed_in('zzekattendance', 'staff12345')
 with owner.session_transaction() as s:
-    me = s['_user_id']
+    me = s['_user_id'].partition('.')[0]
 page = ask(owner, good)
 check('it says it is done', 'Account deleted' in page, True)
 check('and tells the phone whose entries to drop', 'data-deleted-login="%s"' % me in page, True)

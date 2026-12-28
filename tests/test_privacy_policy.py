@@ -90,7 +90,7 @@ NOT_PERSONAL = {
     'employee_type', 'pay_type', 'daily_rate', 'monthly_salary',
     'account_from',
     'recovery_made_at',
-    'session_key',              # a number of the app's own, says nothing of anybody
+    'session_key', 'ended_logins',              # numbers of the app's own, say nothing of anybody
     'hourly_rate', 'project_rate', 'start_time', 'end_time',
     'break_duration', 'overtime_enabled', 'overtime_rate', 'overtime_type',
     'late_policy_enabled', 'late_deduction_per_day', 'late_deduction_type',

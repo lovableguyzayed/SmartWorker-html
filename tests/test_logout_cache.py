@@ -55,12 +55,13 @@ for line in read('routes.py').splitlines():
     if hit:
         route = (hit.group(1), 'POST' in hit.group(2))
     # The same person, who has just changed the password: nobody new to hide
-    # the kept screens from. They would all go with every new password.
-    if line.startswith('def stay_signed_in('):
+    # the kept screens from. They would all go with every new password. And the
+    # two that the routes call to do it, which are not under any address.
+    if line.startswith(('def stay_signed_in(', 'def sign_in(', 'def sign_out(')):
         route = None
     # A GET that signs somebody out (/me, for an unlinked login) ends at
     # /login, which the worker notices by itself; that is walked below.
-    if route and re.match(r'\s+(login_user|logout_user)\(', line) and route[1]:
+    if route and re.match(r'\s+(login_user|logout_user|sign_in|sign_out)\(', line) and route[1]:
         found.add(route[0].split('/<')[0])
 check('sign-in routes were found', len(found) >= 5, True)
 check('none is missing from sw.js', sorted(found - set(listed)), [])

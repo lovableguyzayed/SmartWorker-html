@@ -79,7 +79,7 @@ let lastMutationAt = 0;
 // changes. tests/test_logout_cache.py checks this list against routes.py.
 const SESSION_PATHS = [
   '/login', '/login/verify-otp', '/register', '/register/details',
-  '/logout', '/account/delete', '/__setup'
+  '/logout', '/api/sign_out', '/account/delete', '/__setup'
 ];
 
 // Goes up each time the person changes. A page asked for before the change can
