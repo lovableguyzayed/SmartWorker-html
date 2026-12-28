@@ -539,8 +539,10 @@ input:checked + .toggle-slider:before {
         justify-content: center;
     }
     /* The rule above is stronger than .hidden, and brought back on a phone
-       whatever had been put away. */
+       whatever had been put away. Than .justify-between too: words that belong
+       at the two ends of a row stood in the middle with nothing between them. */
     .tap-target.hidden { display: none; }
+    .tap-target.justify-between { justify-content: space-between; }
     /* A worker's name is the link that opens their profile. It is wide but
        only 24px tall, which is a thin line to hit on a list of fifty.
        Padding, not flex: .name-wrap needs display:-webkit-box for its

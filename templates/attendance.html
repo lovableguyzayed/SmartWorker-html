@@ -389,6 +389,50 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 <div id="day-marks" hidden data-day="{{ selected_date.isoformat() }}" data-today="{{ today.isoformat() }}" data-live="1"
      data-marks='{{ day_marks|tojson }}'></div>
 {% set shut = closure and not closure.allow_attendance %}
+{% macro gone_button(id, name, shown) %}
+                    <button type="button" class="ep-gone {{ '' if shown else 'hidden' }}"
+                            data-gone="{{ id }}" data-date="{{ selected_date.isoformat() }}"
+                            data-act="goneHome" data-act-args='[{{ id }}, {{ name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
+{% endmacro %}
+{% macro pills(id, current_status) %}
+            <div class="ep-pills" data-role="pills">
+                {# Half a day cuts pay, so only the owner is offered it. #}
+                {# Absent and leave are the owner's to say too: a munshi had both
+                   buttons, and either one only told him so. #}
+                {% for value, cls, icon, label in [
+                    ('present', 'present', 'fa-check',  _('Present')),
+                    ('absent',  'absent',  'fa-xmark',  _('Absent')),
+                    ('late',    'late',    'fa-clock',  _('Late')),
+                    ('leave',   'leave',   'fa-house',  _('Leave')),
+                    ('half',    'half',    'fa-adjust', _('Half Day'))] if current_user.is_admin or value in ('present', 'late') %}
+                <button type="button" data-status="{{ value }}"
+                        class="ep-pill ep-pill-{{ cls }}{{ ' ep-pill-on' if current_status == value else '' }}"
+                        aria-label="{{ _('Mark') }} {{ label }}"
+                        data-act="markWorker" data-act-args='[{{ id }}, "{{ value }}"]'>
+                    <i class="fa-solid {{ icon }}"></i>
+                    <span>{{ label }}</span>
+                </button>
+                {% endfor %}
+            </div>
+{% endmacro %}
+{# A worker added on this phone and not on the server yet (waiting.js). He is
+   where whom nobody has marked is, so on the first page. #}
+{% macro new_man_row() %}
+        {% if current_user.is_admin and not shut and prev_start is none and not site_filter and not marker_filter %}
+        <template id="ep-new" data-search="{{ search|lower }}">
+        <div class="ep-row" data-left>
+            <div class="ep-row-main">
+                <div class="ep-top">
+                    <a class="ep-name" data-act="showEntries"></a>
+                    {{ gone_button(0, '', false) }}
+                </div>
+                <div class="ep-meta"><span data-role="meta"></span></div>
+            </div>
+            {{ pills(0, none) }}
+        </div>
+        </template>
+        {% endif %}
+{% endmacro %}
 <main class="px-4 pb-8" style="padding-top: 0.6rem">
     {% if shut %}
     {# A closure with attendance locked used to delete this whole section
@@ -464,9 +508,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
                             data-act="openAdjustModal" data-act-args='[{{ data.attendance.id }}, {{ data.worker.full_name|tojson }}, {{ data.attendance.status|tojson }}, "{{ data.attendance.check_in_time.strftime('%H:%M') if data.attendance.check_in_time else '' }}", "{{ data.attendance.check_out_time.strftime('%H:%M') if data.attendance.check_out_time else '' }}", {{ (data.attendance.leave_type or '')|tojson }}]'>{{ _('Adjust times') }}</button>
                     {% endif %}
                     {% if not row_locked %}
-                    <button type="button" class="ep-gone {{ '' if data.group == 'at_work' and data.attendance.status in ('present', 'late') else 'hidden' }}"
-                            data-gone="{{ data.worker.id }}" data-date="{{ selected_date.isoformat() }}"
-                            data-act="goneHome" data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
+                    {{ gone_button(data.worker.id, data.worker.full_name, data.group == 'at_work' and data.attendance.status in ('present', 'late')) }}
                     {% endif %}
                 </div>
                 {% set extra = [] %}
@@ -496,32 +538,14 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
             </div>
 
             {% if not row_locked %}
-            <div class="ep-pills" data-role="pills">
-                {# No record is NOT the same as marked absent — leave every pill pale. #}
-                {% set current_status = ('half' if data.attendance.is_half_day else data.attendance.status) if data.attendance else none %}
-                {# Half a day cuts pay, so only the owner is offered it. #}
-                {# Absent and leave are the owner's to say too: a munshi had both
-                   buttons, and either one only told him so. #}
-                {% for value, cls, icon, label in [
-                    ('present', 'present', 'fa-check',  _('Present')),
-                    ('absent',  'absent',  'fa-xmark',  _('Absent')),
-                    ('late',    'late',    'fa-clock',  _('Late')),
-                    ('leave',   'leave',   'fa-house',  _('Leave')),
-                    ('half',    'half',    'fa-adjust', _('Half Day'))] if current_user.is_admin or value in ('present', 'late') %}
-                <button type="button" data-status="{{ value }}"
-                        class="ep-pill ep-pill-{{ cls }}{{ ' ep-pill-on' if current_status == value else '' }}"
-                        aria-label="{{ _('Mark') }} {{ label }}"
-                        data-act="markWorker" data-act-args='[{{ data.worker.id }}, "{{ value }}"]'>
-                    <i class="fa-solid {{ icon }}"></i>
-                    <span>{{ label }}</span>
-                </button>
-                {% endfor %}
-            </div>
+            {# No record is NOT the same as marked absent — leave every pill pale. #}
+            {{ pills(data.worker.id, ('half' if data.attendance.is_half_day else data.attendance.status) if data.attendance else none) }}
             {% else %}
             <span class="ep-locked">{{ _('Locked') }}</span>
             {% endif %}
         </div>
         {% endfor %}
+        {{ new_man_row() }}
     </div>
     <p class="ms-hint">{{ _('Press and hold a worker to mark several at once.') }}</p>
     {% if not shut %}<p class="ms-hint">{{ _('When a worker leaves, press Gone home beside the name. Overtime is added then.') }}</p>{% endif %}
@@ -571,6 +595,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         {% include '_selection_bar.html' %}
     {% endwith %}
     {% else %}
+    <div hidden class="bg-white rounded-3xl shadow-lg border border-gray-100 px-3">{{ new_man_row() }}</div>
     <div class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-calendar-check text-3xl text-gray-500"></i>

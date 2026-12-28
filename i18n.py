@@ -242,6 +242,18 @@ TRANSLATIONS = {
             'इंटरनेट नहीं है। यह स्क्रीन अभी इस फ़ोन में नहीं है।',
         'No internet. Attendance and payments stay on this phone and go by themselves. Other changes will not be saved.':
             'इंटरनेट नहीं है। हाज़िरी और भुगतान इस फ़ोन में रहेंगे और ख़ुद चले जाएँगे। बाक़ी बदलाव सेव नहीं होंगे।',
+        'No internet. Attendance, payments and new workers stay on this phone and go by themselves. Other changes will not be saved.':
+            'इंटरनेट नहीं है। हाज़िरी, भुगतान और नए मज़दूर इस फ़ोन में रहेंगे और ख़ुद चले जाएँगे। बाक़ी बदलाव सेव नहीं होंगे।',
+        'New worker saved on this phone': 'नया मज़दूर इस फ़ोन में सेव हो गया',
+        'They will be added by themselves when the internet is back.': 'सिग्नल आते ही अपने आप जुड़ जाएगा।',
+        'The photo could not be kept. Add it later in the profile.': 'फ़ोटो नहीं रखी जा सकी। बाद में प्रोफ़ाइल में लगाएँ।',
+        'New worker': 'नया मज़दूर',
+        'Not added. Press the bar at the top.': 'नहीं जुड़ा। ऊपर की पट्टी दबाएँ।',
+        'Correct': 'ठीक करें',
+        'Remove {who} from the phone? What was written for them here goes too: {n}.':
+            '{who} को फ़ोन से हटाएँ? उनकी यहाँ लिखी हाज़िरी और पैसा भी हट जाएगा: {n}।',
+        '{who} was saved before this change. Open the profile and change it there.':
+            '{who} इस बदलाव से पहले ही जुड़ चुके थे। उनकी प्रोफ़ाइल खोलकर वहाँ बदलें।',
         'No answer from the server. Open this screen again and see what changed.':
             'सर्वर ने जवाब नहीं दिया। यह स्क्रीन फिर से खोलकर देखें कि क्या बदला।',
         'Something went wrong. Please try again.': 'कुछ गड़बड़ हुई। फिर से करें।',

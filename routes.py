@@ -1290,6 +1290,12 @@ def _write_only_once():
         answer = {'success': True, 'duplicate': True, 'messages': [
             {'category': 'info',
              'text': 'This was already saved. It was not recorded twice.'}]}
+        if request.endpoint == 'add_worker':
+            row = SentOnce.query.filter_by(account_id=account, ref=ref).first()
+            made = re.fullmatch(r'/worker/([0-9]+)#([0-9]+)', (row and row.path) or '')
+            worker = made and Worker.query.filter_by(id=int(made[1])).first()
+            answer['worker'] = _new_man(worker) if worker else None
+            answer['change'] = int(made[2]) if made else 0
         on_date = parse_iso_date(request.form.get('date'))
         if request.endpoint == 'api_attendance_transaction' and on_date \
                 and current_user.is_admin:
@@ -1300,6 +1306,25 @@ def _write_only_once():
     return redirect(safe_redirect_target(
         request.form.get('redirect_to') or back.path, home_for(current_user)),
         code=303)
+
+
+def _new_man(worker):
+    """Who the server made of a worker added on a phone with no signal. What was
+    marked and paid for him there goes by the phone's own number for him, until
+    it knows this one (settle in static/js/offline-sync.js)."""
+    return {'id': worker.id, 'code': worker.worker_id, 'name': worker.full_name}
+
+
+def _remember_made(worker):
+    """Beside the number of the entry, whom it made: the phone may not hear
+    the answer, and asks again. And as he was after which change made there: if
+    he has been put right on the phone since, that did not come here."""
+    ref = request.headers.get(ONCE_HEADER)
+    if ref:
+        db.session.flush()
+        change = parse_int(request.headers.get('X-Change'), 0)
+        SentOnce.query.filter_by(account_id=current_user.account_id, ref=ref).update({'path': '/worker/%d#%d' % (worker.id, max(change, 0))})
+    g.new_man = worker
 
 
 def worker_login_required(view):
@@ -3753,7 +3778,10 @@ def add_worker():
                 worker.profile_image = save_worker_profile_image(profile_image, worker_id)
             except ValueError as exc:
                 flash(str(exc), 'error')
-                return redirect(url_for('add_worker'))
+                # From a phone, later: his attendance and money are waiting
+                # behind him there. The photo can be taken again.
+                if 'X-Waited' not in request.headers:
+                    return redirect(url_for('add_worker'))
         
         # Generate QR code
         worker.qr_code = generate_qr_code(worker_id)
@@ -3765,6 +3793,7 @@ def add_worker():
         # whole save.
         for payment_error in apply_payment_details(worker, request.form):
             flash(payment_error, 'error')
+        _remember_made(worker)
         db.session.commit()
         
         flash(f'Worker {worker.full_name} added successfully with ID: {worker_id}', 'success')
@@ -8455,7 +8484,7 @@ def phone_pages():
     here = [w for w in workers if w.status == 'active']
     main = [url_for(name) for name in (
         'dashboard', 'attendance', 'workers', 'scan', 'payroll', 'dues', 'transactions', 'assignments', 'settings',
-        'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'reminders_page')]
+        'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'reminders_page', 'add_worker')]
     main += [url_for('attendance', start=n) for n in range(ATTENDANCE_PER_PAGE, len(here), ATTENDANCE_PER_PAGE)]
     main += [url_for('payroll', page=n, month=today.month, year=today.year)
              for n in range(2, (len(here) - 1) // PAYROLL_PER_PAGE + 2)]
@@ -10682,6 +10711,11 @@ def _tell_the_phone(response):
         refused = [{'category': 'restricted',
                     'text': 'Please contact the Administrator to make changes.'}]
         messages += refused
+    # A new worker is in even if his IFSC was not: that is said, and he is not
+    # sent again.
+    made = g.get('new_man')
+    if made:
+        return jsonify({'success': True, 'messages': messages, 'worker': _new_man(made)})
     return jsonify({'success': not refused, 'messages': messages})
 
 

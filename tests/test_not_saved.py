@@ -171,6 +171,14 @@ with sync_playwright() as p:
     ctx.set_offline(False)
     check('attendance goes by itself', until(
         lambda: status(1) == 'present' and pg.evaluate(WAITING) == 0), True)
+    # Marked by mistake, put right, and that was the mistake. The third press was
+    # taken for the first one again, and dropped (step 48).
+    ctx.set_offline(True)
+    for what in ('absent', 'leave', 'absent', 'absent'):
+        mark(1, what)
+    check('absent, leave, absent: three marks, and the same one pressed again is none', pg.evaluate(WAITING), 3)
+    ctx.set_offline(False)
+    check('and what was pressed last is what he is', until(lambda: pg.evaluate(WAITING) == 0) and status(1), 'absent')
     pg.goto(B + '/transactions')
     ctx.set_offline(True)
     pg.evaluate("""([w]) => { const f = [...document.forms].find((x) => /transactions\\/save/.test(x.action));

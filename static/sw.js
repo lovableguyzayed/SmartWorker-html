@@ -408,8 +408,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   const alwaysAsk = url.pathname === '/login' || url.pathname === '/account/delete'
-    || url.pathname === '/add_worker' || url.pathname.startsWith('/edit_worker/');
-  if (isPageRequest && !recentlyMutated && !alwaysAsk) {
+    || url.pathname.startsWith('/edit_worker/');
+  // The form of a new worker is asked for, but not for ever: he can be added
+  // with no signal (offline-sync.js), so on a line that carries nothing too.
+  if (isPageRequest && !recentlyMutated && !alwaysAsk && url.pathname !== '/add_worker') {
     // Instant open: serve cached page immediately, refresh cache in background
     event.respondWith(
       caches.match(request).then((cached) => {

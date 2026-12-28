@@ -69,6 +69,14 @@
             input.defaultValue = now;
             input.value = now;
         });
+        // The form of a new worker, filled in with the day it was drawn. Not
+        // one that is being put right (offline-sync.js): that day was written.
+        if (document.querySelector('#worker-form:not([data-entry])') && location.pathname === '/add_worker') {
+            [['join_date', was, now], ['account_from', was.slice(0, 8) + '01', now.slice(0, 8) + '01']].forEach(function (day) {
+                var input = document.querySelector('#worker-form [name=' + day[0] + ']');
+                if (input && input.value === day[1]) input.value = input.defaultValue = day[2];
+            });
+        }
         document.querySelectorAll('[data-ms-param-date="' + was + '"]').forEach(function (bar) {
             bar.setAttribute('data-ms-param-date', now);
         });
@@ -181,8 +189,11 @@
         if (want.url !== location.href.split('#')[0] || busy() || app.navigating) return;
         app.saveScroll();
         document.dispatchEvent(new Event('page:before-swap'));
+        var notes = Array.prototype.slice.call(document.querySelectorAll('.sync-toast'));
         app.render(html, location.href, false);
-        // The same screen with newer figures, not another screen arriving.
+        // The same screen with newer figures, not another screen arriving. What
+        // was being said, "added, with ID CO005", is let finish.
+        notes.forEach(function (note) { document.body.appendChild(note); });
         var screen = document.getElementById('mobile-app');
         if (screen) screen.classList.remove('screen-pop', 'screen-push');
     }

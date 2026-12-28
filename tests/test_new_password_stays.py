@@ -118,6 +118,10 @@ with sync_playwright() as p:
     check('and it is not told again', (tab.locator(BOX).count(), password in tab.content()), (0, False))
     check('he comes in with it', comes_in(password))
 
+    ends = [one.bounding_box() for one in tab.locator('a[href$="/login/powers"] > span').all()]
+    check('"rights and gang" and "only to look" stand at the two ends of their row, not in one word',
+          ends[1]['x'] - ends[0]['x'] - ends[0]['width'] > 20)
+
     print('\n== and a new one ==')
     tab.locator('button', has_text='पासवर्ड बदलें').tap()
     tab.wait_for_selector(BOX)

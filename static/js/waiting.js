@@ -139,6 +139,143 @@
         return box;
     }
 
+    /* ── A worker added on this phone ──────────────────────────────────────
+     * Not on the server yet, and at the gate already. He is on the list to be
+     * marked, and in the one money is given from, by the number of his entry
+     * (offline-sync.js), and is counted unless the server refused him. */
+    function newMen(items) {
+        return items.filter(function (item) { return item.url === '/add_worker'; }).map(function (item) {
+            var form = said(item);
+            var pay = form.get('pay_type');
+            var rate = Number(form.get({ daily: 'daily_rate', monthly: 'monthly_salary', hourly: 'hourly_rate', project: 'project_rate' }[pay])) || 0;
+            return { item: item, id: newManId(item), name: form.get('full_name') || '', since: form.get('join_date') || '',
+                     phone: form.get('phone') || '', work: [form.get('position'), (item.label && item.label.where) || form.get('department')].filter(Boolean).join(' • '),
+                     month: Math.round(rate * ({ daily: 30, hourly: 30 * (Number(form.get('standard_working_hours')) || 8) }[pay] || 1)) };
+        });
+    }
+
+    /* Before `next`, and whoever is there already is left as he is: a button of
+     * his may be under a thumb. */
+    function drawMen(men, box, next, draw) {
+        var there = {};
+        box.querySelectorAll('[data-new-man]').forEach(function (one) { there[one.dataset.newMan] = one; });
+        men.forEach(function (man) {
+            if (there[man.id]) { delete there[man.id]; return; }
+            var one = draw(man);
+            one.dataset.newMan = man.id;
+            box.insertBefore(one, next);
+        });
+        Object.keys(there).forEach(function (id) { there[id].remove(); });
+    }
+
+    /* Attendance: a row like any other. And whom money is given to. */
+    function paintMen(men) {
+        var blank = document.getElementById('ep-new');
+        if (blank) {
+            var list = blank.parentNode;
+            var here = men.filter(function (man) {
+                return man.since <= dayBox().dataset.day && man.name.toLowerCase().indexOf(blank.dataset.search) !== -1;
+            });
+            drawMen(here, list, Array.prototype.filter.call(list.children, function (one) { return !one.dataset.newMan; })[0], function (man) {
+                var row = blank.content.firstElementChild.cloneNode(true);
+                goesBy(row, man.id, man.name);
+                return row;
+            });
+            here.forEach(function (man) {
+                var row = list.querySelector('[data-new-man="' + man.id + '"]');
+                var line = syncText('newMan', 'New worker') + ' · '
+                    + (man.item.refused ? syncText('refusedMan', 'Not added. Press the bar at the top.') : syncText('notMarked', 'not marked'));
+                row.querySelector('.ep-name').textContent = man.name;
+                // Under a mark of his that waits, for when that is taken off.
+                if (row.serverSaid) row.serverSaid.line = line;
+                else row.querySelector('[data-role="meta"]').textContent = line;
+            });
+            list.hidden = !list.querySelector('.ep-row');
+        }
+        var choice = document.getElementById('txn-worker');
+        if (choice) {
+            drawMen(men, choice, choice.querySelector('option:not([value=""]):not([data-new-man])'), function (man) {
+                var option = document.createElement('option');
+                option.value = man.id;
+                option.textContent = man.name + ' (' + syncText('newMan', 'New worker') + ')';
+                if (man.month) option.dataset.askAbove = man.month;
+                return option;
+            });
+        }
+    }
+
+    /* The list of workers. */
+    function paintCards(men) {
+        var box = document.getElementById('men-waiting');
+        if (!box) return;
+        var shown = men.filter(function (man) {
+            return (man.name + ' ' + man.phone).toLowerCase().indexOf(box.dataset.search) !== -1;
+        });
+        box.hidden = !shown.length;
+        box.replaceChildren.apply(box, shown.map(function (man) {
+            var state = stateOf(man.item);
+            var card = el('button', 'block w-full text-left bg-white rounded-3xl shadow-lg border-2 p-4 '
+                + (man.item.refused ? 'border-red-200' : 'border-dashed border-gray-200'));
+            card.type = 'button';
+            card.dataset.act = 'showEntries';
+            card.append(el('div', 'text-lg font-semibold text-gray-800 break-words', man.name), el('div', 'text-sm text-gray-600', man.work),
+                el('div', 'text-sm font-medium mt-2 ' + state.cls, state.text));
+            return card;
+        }));
+    }
+
+    function goesBy(row, id, name) {
+        row.dataset.worker = id;
+        row.querySelectorAll('.ep-pill').forEach(function (pill) {
+            pill.dataset.actArgs = JSON.stringify([id, pill.dataset.status]);
+        });
+        var gone = row.querySelector('[data-gone]');
+        gone.dataset.gone = id;
+        gone.dataset.actArgs = JSON.stringify([id, name]);
+    }
+
+    /* The server has given him his own number, and this screen is from before
+     * that. He goes by it from here on, and is counted as one of the server's.
+     * Unless he is there already: he had been added, and the answer was lost. */
+    function hasNumber(item, worker) {
+        document.querySelectorAll('[data-new-man="' + newManId(item) + '"]').forEach(function (one) {
+            if (one.parentNode.querySelector('option[value="' + worker.id + '"], .ep-row[data-worker="' + worker.id + '"]')) {
+                one.remove();
+                return;
+            }
+            delete one.dataset.newMan;
+            if (one.matches('option')) {
+                one.value = worker.id;
+                one.textContent = worker.name + ' (' + worker.code + ')';
+                return;
+            }
+            goesBy(one, worker.id, worker.name);
+            one.querySelectorAll('.ep-pill-on').forEach(function (pill) { pill.classList.remove('ep-pill-on'); });
+            var name = one.querySelector('.ep-name');
+            name.href = '/worker/' + worker.id;
+            name.removeAttribute('data-act');
+            one.querySelector('[data-role="meta"]').textContent = worker.code + ' · ' + syncText('notMarked', 'not marked');
+            one.serverSaid = null;
+        });
+        var box = dayBox();
+        var marks = readMarks();
+        if (!box || worker.id in marks || closed(marks) || said(item).get('join_date') > box.dataset.day) return;
+        marks[worker.id] = '';
+        box.dataset.marks = JSON.stringify(marks);
+        document.querySelectorAll('[data-count="unmarked"], [data-count="all"]').forEach(function (tile) {
+            tile.dataset.base = Number(tile.dataset.base) + 1;
+        });
+        var rate = document.querySelector('[data-rate-of]');
+        if (rate) rate.dataset.rateOf = Number(rate.dataset.rateOf) + 1;
+    }
+
+    /* On a day the business is shut nobody is waited for (_waiting_for_a_mark
+     * in routes.py). */
+    function closed(marks) {
+        var left = document.querySelector('[data-count="unmarked"]');
+        return !!left && !Number(left.dataset.base) && count(marks).unmarked > 0;
+    }
+
     /* ── A day's attendance ─────────────────────────────────────────────────
      * {worker: 'present+'} as the server has it: the status, and + while his
      * shift is open. '' is somebody nobody has marked. */
@@ -160,6 +297,8 @@
         box.dataset.marks = JSON.stringify(marks);
     };
 
+    var cameAs = {};        // {new man: the place of his entry among the others}
+
     function withWaiting(marks, items, open) {
         var out = Object.assign({}, marks);
         items.forEach(function (item) {
@@ -168,6 +307,8 @@
             var who = form.get('worker_id');
             (who ? [who] : Object.keys(out)).forEach(function (id) {
                 if (!(id in out)) return;
+                // "All of them", pressed before he was added, was not about him.
+                if (!who && cameAs[id] > item.id) return;
                 var was = out[id];
                 // "The rest" is whoever nobody has marked.
                 if (!who && was && what !== 'close') return;
@@ -183,10 +324,11 @@
     }
 
     function count(marks) {
-        var n = { present: 0, late: 0, absent: 0, open: 0, leave: 0, unmarked: 0, came: 0, away: 0 };
+        var n = { present: 0, late: 0, absent: 0, open: 0, leave: 0, unmarked: 0, came: 0, away: 0, all: 0 };
         Object.keys(marks).forEach(function (id) {
             var status = marks[id].replace('+', '');
             n[status || 'unmarked'] += 1;
+            n.all += 1;
             if (marks[id].slice(-1) === '+') n.open += 1;
         });
         n.came = n.present + n.late;
@@ -194,7 +336,7 @@
         return n;
     }
 
-    function paintDay(items, refused) {
+    function paintDay(items, refused, men) {
         var box = dayBox();
         if (!box) return;
         var ofThisDay = function (item) {
@@ -205,6 +347,14 @@
         var turnedDown = refused.filter(ofThisDay);
         var marks = readMarks();
         var before = count(marks);
+        cameAs = {};
+        if (!closed(marks)) {
+            men.forEach(function (man) {
+                if (man.since > box.dataset.day) return;
+                marks[man.id] = '';
+                cameAs[man.id] = man.item.id;
+            });
+        }
         var after = count(withWaiting(marks, today, box.dataset.day === box.dataset.today ? '+' : ''));
         var figures = {};
         document.querySelectorAll('[data-count]').forEach(function (tile) {
@@ -217,8 +367,10 @@
             }
         });
         var rate = document.querySelector('[data-rate-of]');
-        if (rate && today.length) {
-            rate.textContent = (Math.round(1000 * figures.came / (Number(rate.dataset.rateOf) || 1)) / 10) + '%';
+        if (rate) {
+            rate.dataset.was = rate.dataset.was || rate.textContent;
+            var of = Number(rate.dataset.rateOf) + after.all - before.all;
+            rate.textContent = today.length || men.length ? (Math.round(1000 * figures.came / (of || 1)) / 10) + '%' : rate.dataset.was;
         }
 
         // The rows: Attendance, and a mukadam's own list.
@@ -273,11 +425,11 @@
         box.dataset.marks = JSON.stringify(marks);
         box.dataset.day = box.dataset.today = day;
         var none = count(marks);
-        document.querySelectorAll('[data-count]').forEach(function (tile) {
+        document.querySelectorAll('[data-count]:not([data-count="all"])').forEach(function (tile) {
             tile.dataset.base = none[tile.dataset.count];
         });
         var rate = document.querySelector('[data-rate-of]');
-        if (rate) rate.textContent = '0%';
+        if (rate) rate.dataset.was = rate.textContent = '0%';
         document.querySelectorAll('.ep-row, [data-role="team-status"]').forEach(function (row) { row.serverSaid = null; });
     };
 
@@ -307,8 +459,11 @@
 
     window.paintEffects = function (here) {
         var counted = arrived.concat(here.waiting);
+        var refusedMen = newMen(here.refused);
+        paintMen(newMen(here.waiting).concat(refusedMen));
+        paintCards(newMen(counted).concat(refusedMen));
         paintMoney(payments(counted), payments(here.refused));
-        paintDay(counted, here.refused);
+        paintDay(counted, here.refused, newMen(here.waiting));
         paintNote(here.waiting);
     };
 
@@ -317,6 +472,7 @@
     window.hasArrived = function (item, data) {
         var rows = data.rows || (data.row ? [data.row] : null);
         var box = dayBox();
+        if (item.url === '/add_worker' && data.worker) hasNumber(item, data.worker);
         if (box && box.dataset.live && rows && data.stats) {
             window.markedOnServer(rows);
             document.querySelectorAll('[data-count]').forEach(function (tile) {
@@ -332,7 +488,7 @@
     /* Ask for this screen again, and for the two kept ones that show the
      * entry, so that none of them says less than the phone just did. */
     window.askAgain = function () {
-        ['/dashboard', '/transactions', '/attendance'].forEach(function (path) {
+        ['/dashboard', '/transactions', '/attendance'].concat(newMen(arrived).length ? ['/workers'] : []).forEach(function (path) {
             if (path !== location.pathname) {
                 fetch(path, { credentials: 'same-origin', headers: { Accept: 'text/html' } }).catch(function () {});
             }
