@@ -269,7 +269,6 @@ TRANSLATIONS = {
         '{n} entries are still on this phone. They are not in these figures.':
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
         'To mark: %(n)s': 'बाक़ी: %(n)s',
-        'Left to mark': 'बाक़ी',
         'To mark': 'बाक़ी',
         'Attendance, advances and wages in one place': 'हाज़िरी, एडवांस और मज़दूरी का हिसाब एक जगह',
         'For anybody who has workers to look after.': 'जिसके पास मज़दूर काम करते हैं, उसके लिए।',
@@ -994,6 +993,7 @@ TRANSLATIONS = {
         'Reference': 'संदर्भ',
         'Ref': 'संदर्भ',
         'UTR / cheque no.': 'UTR / चेक नं.',
+        'UTR / cheque': 'UTR / चेक',
         'Not recorded': 'दर्ज नहीं',
         'Advances': 'पेशगी',
         'Wages Paid This Month': 'इस महीने दी गई मज़दूरी',
@@ -1062,6 +1062,14 @@ TRANSLATIONS = {
         'Handed over in person': 'सामने दिया गया',
         'Not yet confirmed': 'अभी पुष्टि नहीं हुई',
         'Worker confirms receipt': 'मज़दूर मिलने की पुष्टि करता है',
+        '%t of %a recorded. Hand the phone over — does the worker confirm receiving it?':
+            '%t: %a दर्ज हो गया। फ़ोन मज़दूर को दें — क्या पैसा मिल गया?',
+        'Receipt confirmed by the worker.': 'मज़दूर ने पैसा मिलने की पुष्टि कर दी।',
+        'Could not confirm that payment.': 'इस भुगतान की पुष्टि नहीं हो पाई।',
+        'No connection — the confirmation was not saved.': 'इंटरनेट नहीं है — पुष्टि सेव नहीं हुई।',
+        'Everybody is marked already. Nothing was changed.': 'सबकी हाज़िरी पहले से लगी है। कुछ नहीं बदला।',
+        'Please enter a valid 10-digit mobile number.': 'कृपया 10 अंकों का सही मोबाइल नंबर डालें।',
+        'Password must be at least 8 characters.': 'पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।',
         'My Account': 'मेरा खाता',
         # Stored enum values shown with .title() in templates
         'Holiday': 'त्योहार/छुट्टी',

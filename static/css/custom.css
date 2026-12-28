@@ -595,7 +595,12 @@ input:checked + .toggle-slider:before {
 .tiles { display: flex; flex-wrap: wrap; }
 .tiles > * { flex: 1 1 0; min-width: min-content; }
 .tiles-2 > * { flex-basis: calc(50% - 1rem); }
+/* A date or an hour in one of them: with bigger letters "12/28/2026" had lost
+   its last figure. */
+.tiles input:is([type=date], [type=time]) { min-width: min-content; }
+.tiles.hidden, .pair.hidden, .name-line.hidden { display: none; }
 .whole-words { min-width: min-content !important; overflow-wrap: normal !important; }
+.break-words { overflow-wrap: break-word; }
 
 /* Primary action button: accent fill, 16px radius, 48px tall.
    Tall dashboard/ID-card tiles are navigation cards, not buttons, and

@@ -48,6 +48,9 @@ fails = []
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 T = R.today_ist()
 OWNER, WORKER = '9811102601', '9811102602'
+# It is always twenty to twelve here. After six "Present" writes the whole day
+# with going home in it, and then there is nobody at work to be asked about.
+R.now_ist = lambda: datetime.combine(T, time(11, 40))
 WAIT = {'s': 0, 'on': ''}
 
 

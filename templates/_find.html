@@ -22,7 +22,7 @@
     {% if find_all %}
     {# More of them than are on this screen: the server looks through all. #}
     <a data-find-all="{{ find_all }}" href="{{ find_all }}" hidden
-       class="tap-target flex items-center justify-center p-3 border-2 border-accent text-accent rounded-xl text-sm font-medium">{{ _('Search all workers') }}</a>
+       class="tap-target w-full flex items-center justify-center p-3 border-2 border-accent text-accent rounded-xl text-sm font-medium">{{ _('Search all workers') }}</a>
     {% endif %}
     <p data-find-none hidden class="text-sm text-gray-600 px-1">{{ _('Nobody here by that name.') }}</p>
 </div>

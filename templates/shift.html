@@ -19,7 +19,7 @@
     <form id="shift-form" method="POST" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <p class="text-sm text-gray-600">{{ _('A new worker gets these by themselves. They can be changed for one worker on their own form.') }}</p>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="tiles gap-3">
             <div>
                 <label for="start" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Work starts') }}</label>
                 <input type="time" id="start" name="start" value="{{ shift.start }}" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">

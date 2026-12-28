@@ -111,7 +111,7 @@ check('absent is who was marked absent', home['away'], '1')
 
 def to_mark(c=None):
     page = (c or client).get('/dashboard').get_data(as_text=True)
-    line = re.search(r'id="left-to-mark" class="([^"]*)"[^>]*>Left to mark: (\d+)<', page)
+    line = re.search(r'id="left-to-mark" class="([^"]*)"[^>]*>To mark: (\d+)<', page)
     left = int(line.group(2))
     assert ('hidden' in line.group(1).split()) == (left == 0), line.group(0)
     return left

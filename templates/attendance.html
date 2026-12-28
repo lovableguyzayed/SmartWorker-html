@@ -169,9 +169,10 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
     font-size: 0.875rem;
     transition: filter 0.12s ease;
 }
-/* Five of them: each as wide as its word asks, so "Half Day" takes from "Late". */
+/* Five of them: each as wide as its word asks, so "Half Day" takes from "Late",
+   and none is narrower than a thumb: 40px and the padding. */
 .ep-pills-five .ep-pill { flex: 1 1 auto; min-width: min-content; padding: 0.15rem 0.125rem; }
-.ep-pills-five .ep-pill span { white-space: normal; }
+.ep-pills-five .ep-pill span { white-space: normal; min-width: 40px; text-align: center; }
 .ep-pill::after { content: ''; position: absolute; inset: -0.25rem; }
 .ep-pill:active:not(:disabled) { filter: brightness(0.92); }
 .ep-pill:disabled { opacity: 0.4; }
@@ -805,7 +806,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
                         <option value="leave">{{ _('Leave') }}</option>
                     </select>
                 </div>
-                <div id="adjust-time-fields" class="grid grid-cols-2 gap-3">
+                <div id="adjust-time-fields" class="tiles gap-3">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Check-in') }}</label>
                         <input type="time" name="check_in_time" id="adjust-checkin" class="w-full p-3 border border-lightGray rounded-xl">

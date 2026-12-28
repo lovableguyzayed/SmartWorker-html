@@ -122,7 +122,7 @@
             <div class="flex items-center justify-between p-4 rounded-2xl border {{ 'bg-red-50 border-red-100' if not closure.allow_attendance else 'bg-green-50 border-green-100' }}"
                  data-ms-item="{{ closure.id }}" data-ms-label="{{ closure.reason }}">
                 <div class="flex-1">
-                    <div class="flex items-center space-x-2 mb-1">
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
                         <div class="text-sm font-semibold {{ 'text-red-800' if not closure.allow_attendance else 'text-green-800' }}">
                             {{ closure.date|ldate('%d %b %Y') }}
                         </div>

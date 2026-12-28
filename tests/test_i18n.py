@@ -12,6 +12,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import i18n  # noqa: E402
+from jinja2 import Environment  # noqa: E402
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          'templates')
@@ -210,6 +211,21 @@ check('and the check is actually looking at the scanner',
       len(_unguarded_in_scripts(
           open(os.path.join(TEMPLATES, 'scan.html'), encoding='utf-8').read()
           .replace('|tojson', ''))) > 10, True)
+
+# 2a. And each of them has its Hindi. Seven had none: after money was handed
+#     over at the gate, a Hindi screen asked the worker in English whether he
+#     had it. Read the way Jinja reads them, so that a message written as
+#     several literals, or inside a script, is not missed.
+_reads = Environment(extensions=['jinja2.ext.i18n', 'jinja2.ext.do'])
+english_only, asked = [], 0
+for name in sorted(os.listdir(TEMPLATES)):
+    if name.endswith('.html'):
+        for line, _fn, text in _reads.extract_translations(open(os.path.join(TEMPLATES, name), encoding='utf-8').read(), gettext_functions=('_',)):
+            asked += 1
+            if isinstance(text, str) and re.search('[A-Za-z]{2}', text) and i18n.translate(text, 'hi') == text and text not in ('ID', 'IFSC', 'PAN'):
+                english_only.append((name, line, text[:60]))
+check('every sentence on a screen has its Hindi', english_only, [])
+check('and all the screens were read', asked > 2000, True)
 
 # 2b. The check above only sees a string somebody remembered to wrap in _().
 #     An English sentence written straight into the script is invisible to

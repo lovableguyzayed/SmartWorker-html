@@ -3,7 +3,8 @@
  *   broken  a word with its beginning on one line and its end on the next
  *   out     words that stand out of the button, tile or pill they are in
  *   over    words that lie on other words, touch them, or lie under a coloured dot
- *   cut     what a list box or an empty box says does not fit in it
+ *   cut     what a list box can say, what an empty box asks for, or the
+ *           number, date or hour that stands in one, does not fit in it
  *   half    a line of which only the upper half can be seen
  *   aside   a column of a table that is off the side of the screen
  *
@@ -78,14 +79,17 @@
             else if (x > -2 && y > 6 && a.tall !== 2 && b.tall !== 2 && box(a.e) !== box(b.e) && !box(a.e).contains(box(b.e)) && !box(b.e).contains(box(a.e))) found.over.push('"' + a.t + '" touches "' + b.t + '" ' + where(a.e));
         }
     }
-    // Every choice of a list box, not only the one that is made now. The arrow
-    // the phone draws takes room of its own: a box that holds only "M" shows how much.
-    const probe = document.createElement('div'), bare = document.createElement('select');
+    // Every choice of a list box, not only the one that is made now, laid out
+    // beside the page as the box would show it. The arrow the phone draws takes
+    // room of its own: a box that holds only "M" shows how much. And where the
+    // phone enlarges letters by itself, a size that was read off the page must
+    // not be enlarged once more.
+    const lay = (tag, look) => { const e = document.createElement(tag); e.style.cssText = 'position:absolute;visibility:hidden;width:max-content;min-width:0;min-height:0;padding:0;border:0;' + look; document.body.append(e); return e; };
+    const one = lay('div', 'font:16px sans-serif'), bare = lay('select', 'font:16px sans-serif');
+    one.textContent = 'M';
     bare.add(new Option('M'));
-    for (const e of [probe, bare]) { e.style.cssText = 'position:absolute;visibility:hidden;width:max-content;min-width:0;min-height:0;padding:0;border:0'; document.body.append(e); }
-    probe.textContent = 'M';
-    for (const like of [probe, bare]) like.style.font = '16px sans-serif';
-    const arrow = bare.getBoundingClientRect().width - probe.getBoundingClientRect().width;
+    const arrow = bare.getBoundingClientRect().width - one.getBoundingClientRect().width, zoom = parseFloat(getComputedStyle(one).fontSize) / 16;
+    one.remove(); bare.remove();
     for (const e of document.querySelectorAll('select')) {
         if (!e.clientWidth || hidden(e)) continue;
         const s = getComputedStyle(e);
@@ -94,11 +98,18 @@
         for (const o of e.options) {
             const t = o.text.trim();
             if (!t || t.split(/[\s(]+/).some((w) => known.has(w.replace(/[,.()]/g, '')))) continue;
-            probe.style.font = s.font; probe.style.letterSpacing = s.letterSpacing; probe.style.whiteSpace = s.whiteSpace; probe.style.width = room + 'px'; probe.textContent = t;
-            if (probe.scrollWidth > room + 1.5 || (s.whiteSpace === 'normal' && probe.offsetHeight > tall + 1)) found.cut.push(t + ', room for ' + room.toFixed(0) + 'px' + (o.selected ? '' : ' if it is chosen') + ', ' + (e.name || e.id));
+            const line = lay('div', ''), said = document.createElement('span');
+            line.style.font = s.font;
+            line.style.fontSize = parseFloat(s.fontSize) / zoom + 'px';
+            line.style.width = room + 'px';
+            line.style.whiteSpace = s.whiteSpace;
+            said.textContent = t;
+            line.append(said);
+            const asks = said.getBoundingClientRect();
+            line.remove();
+            if (asks.width > room + 1.5 || asks.height > tall + 1) found.cut.push(t + ', ' + asks.width.toFixed(0) + 'x' + asks.height.toFixed(0) + ' in ' + room.toFixed(0) + 'x' + tall.toFixed(0) + (o.selected ? '' : ' if it is chosen') + ', ' + (e.name || e.id));
         }
     }
-    probe.remove(); bare.remove();
     // A date or an hour: its box, made as wide as it asks to be, against its box here.
     for (const e of document.querySelectorAll('input[type=date], input[type=time], input[type=month]')) {
         if (!e.clientWidth || hidden(e) || getComputedStyle(e).opacity === '0') continue;

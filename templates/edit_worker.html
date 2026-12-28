@@ -187,7 +187,7 @@
                    them, so they are not under "More details". By the hour or by
                    the job there are none. #}
                 <div id="shift-box" class="hidden bg-blue-50 rounded-2xl p-3 border border-blue-200 space-y-3">
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="tiles gap-2">
                         <div>
                             <label for="shift-start" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Work starts') }}</label>
                             <input type="time" id="shift-start" name="start_time" value="{{ (worker.start_time.strftime('%H:%M') if worker.start_time else '') if worker else shift.start }}"

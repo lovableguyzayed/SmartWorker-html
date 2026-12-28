@@ -15,7 +15,8 @@ narrow phone, a usual one and a wide one, and with the phone's letters bigger.
 The day is held at the 30th of September, a Wednesday: the longest names a day
 and a month have. In May everything would fit.
 
-    python3 tests/test_words_fit.py en 360 /dashboard      one screen, and what is wrong
+    python3 tests/test_words_fit.py en+hi all              everything, and what is wrong
+    python3 tests/test_words_fit.py en 360x1 /dashboard    one screen in one size
 
 Runs on a database of its own, made here and thrown away.
 """
@@ -86,6 +87,10 @@ BASE = 'http://localhost:%d' % server.server_port
 
 PAST = (TODAY - timedelta(days=4)).isoformat()
 press = lambda sel, n=0: "() => document.querySelectorAll('%s')[%d].click()" % (sel.replace("'", '"'), n)
+several = lambda scope: "() => { window.MultiSelect.enter('%s'); window.MultiSelect.selectAll(); }" % scope
+UNFOLD = "() => document.querySelectorAll('details').forEach((d) => { d.open = true; })"
+#: Somebody at the gate, who is then paid and asked to say that he has it.
+SCANNED = "() => lookupWorker('%s', 'worker_id').then(() => { const b = document.getElementById('result-pay'); if (!b.classList.contains('hidden')) showPaymentAck({ id: 1, amount_text: '₹12,500', label: document.getElementById('pay-type').options[2].text }); })"
 SCREENS = {
     None: ['/', '/login', '/register', '/forgot-password', '/reset-password', '/privacy', '/nothing-here'],
     OWNER: ['/dashboard', '/workers', '/add_worker', *['/worker/%d' % I[n] for n in (0, 1, 3, 4, 5, 9)], '/worker/%d/account' % I[0],
@@ -106,11 +111,16 @@ OPENS = {OWNER: [
     ('/worker/%d' % I[0], 'a change of rate or post', press('[data-act=showModifyModal]')),
     ('/worker/%d' % I[0], 'a posting', press('[data-act=showAssignModal]')),
     ('/worker/%d' % I[3], 'the balance of leave', press('[data-act=showLeaveModal]')),
-    ('/worker/%d' % I[3], 'what is folded away', "() => document.querySelectorAll('details').forEach((d) => { d.open = true; })"),
+    ('/worker/%d' % I[3], 'extra leave', "() => { document.querySelector('[data-act=showModifyModal]').click(); const s = document.getElementById('mod-type'); s.value = 'leave_grant'; s.dispatchEvent(new Event('change', { bubbles: true })); }"),
+    ('/worker/%d' % I[3], 'what is folded away', UNFOLD),
+    ('/attendance', 'what is folded away', UNFOLD),
+    ('/payroll/preview', 'what is folded away', UNFOLD),
+    ('/scan', 'somebody scanned', SCANNED % 'HS004'),
     ('/attendance', 'other hours', press('[data-act=openAdjustModal]')),
     ('/attendance?date=' + PAST, 'money on a day', press('[data-act=dvAddTxn]')),
     ('/attendance?date=' + PAST, 'a closed day', press('[data-act=dvAddClosure]')),
     ('/transactions', 'a new entry of money', press('[data-act=openTxnModal]')),
+    ('/transactions', 'an entry being changed', press('[data-act=editTxn]')),
     ('/payroll?month=8&year=2026', 'a part payment', press('[data-act=openSettleModal]')),
     ('/assignments', 'the posting of one', press('[data-act=openAssignModal]')),
     ('/profile', 'own details', press('[data-act=showEditModal]')),
@@ -119,12 +129,15 @@ OPENS = {OWNER: [
     ('/id_card/%d' % I[0], 'the card to be saved', press('[data-act=showDownloadModal]')),
     ('/worker_attendance/%d' % I[0], 'the figures of a month', press('[data-act=showStatsModal]')),
     *[('/settings', 'settings, part %d' % n, press('[data-act=showSection]', n)) for n in range(1, 7)],
-    ('/workers', 'several workers chosen', "() => window.MultiSelect.enter('workers')"),
-    ('/attendance', 'several to be marked', "() => window.MultiSelect.enter('attendance')"),
-    ('/transactions', 'several entries chosen', "() => window.MultiSelect.enter('transactions')"),
+    *[('/settings', 'settings, %s being changed' % what, press('[data-act=%s]' % act)) for what, act in (('a site', 'editSite'), ('a project', 'editProject'), ('a user', 'editAttendanceUser'))],
+    ('/closures', 'closed at one site', "() => { const s = document.getElementById('closure-scope'); s.value = 'site'; toggleScopeFields(); }"),
+    ('/closures', 'closed for one project', "() => { const s = document.getElementById('closure-scope'); s.value = 'project'; toggleScopeFields(); }"),
+    *[(path, 'several chosen', several(scope)) for path, scope in (('/workers', 'workers'), ('/attendance', 'attendance'), ('/transactions', 'transactions'),
+        ('/payroll?month=8&year=2026', 'payroll'), ('/closures', 'closures'), ('/assignments', 'assignments'), ('/notifications', 'notifications'))],
     ('/add_worker', 'the whole form, paid by the month', """() => { document.querySelectorAll('details').forEach((d) => { d.open = true; });
         const s = document.querySelector('[name=pay_type]'); s.value = 'monthly'; s.dispatchEvent(new Event('change', { bubbles: true })); }"""),
-], HEAD: [('/me/team', 'money from the head of a gang', "() => document.querySelectorAll('details').forEach((d) => { d.open = true; })")]}
+], MUNSHI: [('/scan', 'somebody scanned', SCANNED % 'HS004'), ('/attendance', 'what is folded away', UNFOLD)],
+    HEAD: [('/me/team', 'money from the head of a gang', UNFOLD), ('/scan', 'somebody scanned', SCANNED % 'HS002')]}
 
 #: Letters as big as the phone's owner wants them. Android enlarges the letters and leaves the boxes.
 BIGGER = """(k) => { const still = new CSSStyleSheet(); still.replaceSync('* { transition: none !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, still];
@@ -162,10 +175,13 @@ def read(tab, found, lang, where, sizes=SIZES, big=(360, 1.3)):
     tab.set_viewport_size({'width': 360, 'height': 740})
 
 
-def look(p, langs, only=None):
-    found, opened, started = {}, 0, clock.time()
-    browser = p.chromium.launch(executable_path=os.environ.get('UX_CHROME') or None)
-    for lang in langs:
+OPENED = {}
+
+
+def look(lang, found, only=None):
+    opened, started = 0, clock.time()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('UX_CHROME') or None)
         for who in SCREENS:
             tab = open_phone(browser, who, lang)
             for path in SCREENS[who]:
@@ -180,19 +196,33 @@ def look(p, langs, only=None):
                     continue
                 tab.goto(BASE + path)
                 tab.wait_for_timeout(120)
-                tab.evaluate(act)
+                try:
+                    tab.evaluate(act)
+                except Exception as why:
+                    print('  %s %s: %s did not open: %s' % (lang, path, name, str(why)[:120]))
+                    continue
                 tab.wait_for_timeout(250)
                 read(tab, found, lang, '%s, %s' % (path, name))
                 opened += 1
             tab.context.close()
-    browser.close()
-    print('  looked at %d screens in %.0f s' % (opened, clock.time() - started))
+        browser.close()
+    OPENED[lang] = opened
+    print('  %s: looked at %d screens in %.0f s' % (lang, opened, clock.time() - started))
+
+
+def look_both(langs, only=None):
+    """The two languages at the same time, each with a browser of its own."""
+    found = {}
+    hands = [threading.Thread(target=look, args=(lang, found, only)) for lang in langs]
+    for hand in hands:
+        hand.start()
+    for hand in hands:
+        hand.join()
     return found
 
 
 if len(sys.argv) > 1:                                       # looking at one thing by hand
-    with sync_playwright() as p:
-        got = look(p, [sys.argv[1]], sys.argv[3] if len(sys.argv) > 3 else None)
+    got = look_both(sys.argv[1].split('+'), sys.argv[3] if len(sys.argv) > 3 else None)
     for size in sorted(got):
         if len(sys.argv) > 2 and sys.argv[2] not in ('%d' % size[1], '%dx%s' % size[1:], 'all'):
             continue
@@ -202,8 +232,10 @@ if len(sys.argv) > 1:                                       # looking at one thi
     sys.exit()
 
 print('== every word whole and in its place ==')
-with sync_playwright() as p:
-    got = look(p, ['en', 'hi'])
+got = look_both(['en', 'hi'])
+ALL = sum(len(SCREENS[who]) + len(OPENS.get(who, [])) for who in SCREENS)
+check('all %d of them, in both languages, in four sizes' % ALL, [OPENED, sorted(got)],
+      [{'en': ALL, 'hi': ALL}, [(lang, *size) for lang in ('en', 'hi') for size in ((320, 1), (360, 1), (360, 1.3), (412, 1))]])
 for size in sorted(got):
     for kind in KINDS:
         check('%s, %dpx, letters x%s: nothing %s' % (*size, kind), [x[:200] for x in got[size].get(kind, [])], [])

@@ -44,6 +44,8 @@
     text-align: center;
     min-height: 3.4rem;
 }
+/* In English the six of them make two rows: three and three, not five and one. */
+@media (max-width: 599px) { html[lang=en] .scan-stat { flex-basis: 28%; min-width: max-content; } }
 .scan-stat-num { font-size: 1.25rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .scan-stat-label { font-size: min(0.875rem, 4vw); opacity: 0.85; margin-top: 0.1rem; white-space: nowrap; }
 
@@ -177,8 +179,11 @@
     background: #fff;
 }
 .pay-field:focus { outline: 2px solid #4338ca; outline-offset: -1px; }
-/* The mode/reference row sits under the type/amount row. */
-.pay-grid + .pay-grid { margin-top: 0.6rem; }
+/* The mode/reference row sits under the type/amount row. A UTR is long: its
+   box is the wider one, and has a line of its own on a small phone. */
+.pay-ref { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.6rem; }
+.pay-ref select { flex: 1 1 6rem; width: auto; min-width: 0; }
+.pay-ref input { flex: 1.35 1 9.5rem; width: auto; min-width: 0; }
 .pay-note { margin-top: 0.6rem; }
 .pay-save { width: 100%; margin-top: 0.7rem; }
 /* The confirmation step. Set apart from the Record button above it, because
@@ -245,7 +250,7 @@
     <!-- Live counts for today, refreshed in place after every mark -->
     <div class="scan-stats">
         {% for key, label in [('present', _('Present')), ('late', _('Late')), ('absent', _('Absent')),
-                              ('leave', _('Leave')), ('unmarked', _('Left to mark')), ('open', _('At work now'))] %}
+                              ('leave', _('Leave')), ('unmarked', _('To mark')), ('open', _('At work now'))] %}
         <div id="box-{{ key }}" class="scan-stat{{ ' hidden' if key == 'leave' and not stats.leave }}">
             <div class="scan-stat-num" id="stat-{{ key }}" data-count="{{ key }}" data-base="{{ stats[key] }}"
                 {%- if key == 'leave' %} data-hide-at-zero="#box-leave"{% endif %}>{{ stats[key] }}</div>
@@ -297,8 +302,8 @@
         <div class="flex items-center space-x-3">
             <div class="res-avatar" id="result-photo-wrap"></div>
             <div class="flex-1 min-w-0">
-                <div class="res-name truncate" id="result-name"></div>
-                <div class="res-meta truncate" id="result-meta"></div>
+                <div class="res-name break-words" id="result-name"></div>
+                <div class="res-meta break-words" id="result-meta"></div>
                 <div class="res-today" id="result-today"></div>
             </div>
         </div>
@@ -335,7 +340,7 @@
                 <i class="fa-solid fa-indian-rupee-sign"></i>{{ _('Payment') }}
             </h3>
             <div class="pay-grid">
-                <select id="pay-type" class="pay-field" aria-label="{{ _('Type') }}">
+                <select id="pay-type" class="pay-field long-choice" aria-label="{{ _('Type') }}">
                     {# Settling wages first, because at the gate that is the
                        commonest reason money changes hands. It used to have
                        to be entered as an advance. #}
@@ -356,20 +361,20 @@
                     </optgroup>
                 </select>
                 <input type="number" id="pay-amount" class="pay-field" inputmode="decimal"
-                       step="0.01" min="0.01" placeholder="{{ _('Amount (₹)') }}"
+                       step="0.01" min="0.01" placeholder="₹"
                        aria-label="{{ _('Amount (₹)') }}">
             </div>
             {# Cash is the default because at a crusher gate it is nearly
                always cash, and a field that has to be set every time gets
                set wrongly. #}
-            <div class="pay-grid">
-                <select id="pay-mode" class="pay-field" aria-label="{{ _('Paid by') }}">
+            <div class="pay-ref">
+                <select id="pay-mode" class="pay-field long-choice" aria-label="{{ _('Paid by') }}">
                     {% for value, label in payment_modes.items() %}
                     <option value="{{ value }}" {{ 'selected' if value == 'cash' }}>{{ _(label) }}</option>
                     {% endfor %}
                 </select>
                 <input type="text" id="pay-reference" class="pay-field" maxlength="60"
-                       placeholder="{{ _('UTR / cheque no.') }}"
+                       placeholder="{{ _('UTR / cheque') }}"
                        aria-label="{{ _('Reference') }}">
             </div>
             <input type="text" id="pay-note" maxlength="200" class="pay-field pay-note"
@@ -788,7 +793,8 @@ function showPaymentAck(txn) {
     document.getElementById('pay-ack-text').textContent =
         SCAN_TEXT.ack_prompt
             .replace('%a', txn.amount_text)
-            .replace('%t', txn.label);
+            // As it is called in the list it was chosen from, in the same language.
+            .replace('%t', (document.querySelector('#pay-type option[value="' + txn.type + '"]') || {}).text || txn.label);
     box.classList.remove('hidden');
 }
 

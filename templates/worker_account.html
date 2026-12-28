@@ -201,7 +201,7 @@
         {# The payslip screen is the office's; a worker login has its own. #}
         <a href="{{ url_for('worker_payslip', month=row.month, year=row.year) if current_user.is_worker and current_user.worker_id == worker.id
                     else url_for('payroll_slip', worker_id=worker.id, month=row.month, year=row.year) }}"
-           class="tap-target mt-3 flex items-center justify-center gap-2 text-sm text-accent font-medium">
+           class="tap-target w-full mt-3 flex items-center justify-center gap-2 text-sm text-accent font-medium">
             <i class="fa-solid fa-file-invoice"></i>{{ _('Open payslip') }}
         </a>
     </section>
