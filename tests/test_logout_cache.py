@@ -129,8 +129,20 @@ LOGOUT = """() => {
 }"""
 
 
+def to_sign_in(pg):
+    """The screen may be going there by itself at that very moment: a quarter of a
+    minute after it opened it asks for the daily copy, and learns that nobody is
+    signed in (onphone.js)."""
+    for _ in range(4):
+        try:
+            pg.goto(B + '/login')
+            return
+        except Exception:
+            pg.wait_for_timeout(500)
+
+
 def sign_in(pg, mobile, password):
-    pg.goto(B + '/login')
+    to_sign_in(pg)
     pg.fill('input[name=username]', mobile)
     pg.fill('input[name=password]', password)
     pg.click('#signin-form button[type=submit]')
@@ -220,7 +232,6 @@ try:
         fill_cache(pg)
         ctx.clear_cookies()   # gone without a sign-out
         pg.wait_for_timeout(15500)
-        pg.goto(B + '/login')
         sign_in(pg, '9811100022', 'doosra12345')
         pg.wait_for_timeout(15500)
         pg.goto(B + '/workers')
