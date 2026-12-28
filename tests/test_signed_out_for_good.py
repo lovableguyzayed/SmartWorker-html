@@ -240,6 +240,9 @@ with sync_playwright() as p:
     leave(tab)
     tab.wait_for_url('**/login')
     check('the sign-in screen, and no error', asks(tab))
+    tab.evaluate("window.dispatchEvent(new Event('offline')) && 0")         # Android says so once more to a new screen
+    until(lambda: tab.locator('.sync-toast').count())
+    check('and it says what is needed there, not that attendance will be kept', tab.locator('.sync-toast').first.inner_text().strip(), 'No internet. It is needed to sign in.')
     check('nothing of his is on the phone', {n: v for n, v in tab.evaluate(KEPT).items() if v and n != 'smartworker-owed'}, {'smartworker-v55': ['/login']})
     tab = again(tab)
     check('opened again: the same', asks(tab))

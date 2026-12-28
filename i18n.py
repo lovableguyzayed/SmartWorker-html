@@ -475,6 +475,7 @@ TRANSLATIONS = {
         'Have you taken the paid plan at Render? After this the app will not remind you.':
             'क्या आपने Render पर पैसे वाला प्लान ले लिया है? इसके बाद ऐप याद नहीं दिलाएगी।',
         'The paid plan is taken': 'पैसे वाला प्लान ले लिया',
+        'No internet. It is needed to sign in.': 'इंटरनेट नहीं है। लॉगिन करने के लिए इंटरनेट चाहिए।',
         'Only the {n} names on this phone were looked through. The others can be found when the internet is back.':
             'इस फ़ोन पर रखे {n} नामों में ही ढूँढा गया। बाक़ी नाम इंटरनेट आने पर मिलेंगे।',
         'A paid plan was taken for the database': 'डेटाबेस का पैसे वाला प्लान लिया गया',
