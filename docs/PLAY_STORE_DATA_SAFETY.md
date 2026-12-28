@@ -41,7 +41,7 @@ Nothing is processed "on device only".
 | Phone number | ✅ | `Worker.phone`, `User.phone` — also used for OTP sign-in (`sms.py`) |
 | Address | ✅ | `Worker.address` |
 | **Government ID** | ✅ | `Worker.aadhaar_number` (**last 4 digits only** — `routes.py`: `worker.aadhaar_number = raw[-4:]`) and `Worker.pan_number` (**stored and displayed in full**) |
-| Other info | ✅ | `Worker.position`, `department`, `join_date`, `worker_id` (employee number) |
+| Other info | ✅ | `Worker.position`, `department`, `join_date`, `worker_id` (worker ID) |
 | Race / ethnicity, political, religious, sexual orientation | ❌ | no such field exists |
 
 ### Financial info
