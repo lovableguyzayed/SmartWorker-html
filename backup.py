@@ -33,7 +33,7 @@ import zipfile
 
 #: Columns never written to a backup, by table. Secrets and bulk.
 OMITTED = {
-    'users': ('password_hash', 'session_key', 'recovery_hash', 'recovery_made_at',
+    'users': ('password_hash', 'session_key', 'ended_logins', 'recovery_hash', 'recovery_made_at',
               'supabase_uid', 'profile_image'),
     'workers': ('profile_image', 'qr_code'),
     'accounts': ('owner_uid', 'last_backup_at'),

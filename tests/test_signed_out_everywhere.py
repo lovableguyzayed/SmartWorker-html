@@ -28,6 +28,7 @@ import authguard  # noqa: E402
 import models as m  # noqa: E402
 import routes as R  # noqa: E402
 from app import app, db  # noqa: E402
+from flask_login import encode_cookie  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
 
@@ -90,9 +91,11 @@ with app.app_context():                     # as every row was before this was w
     m.User.query.filter_by(phone=OWNER).one().session_key = None
     db.session.commit()
 mine, other = sign_in(OWNER), sign_in(OWNER)
-with mine.session_transaction() as s:
-    check('a login of before says only its number', s['_user_id'].isdigit())
-check('and is good', (inside(mine), inside(other)), ((True, None), (True, None)))
+for c in (mine, other):                     # and as every phone was, with no number to its login
+    with c.session_transaction() as s:
+        s['_user_id'] = who = s['_user_id'].partition('.')[0]
+    c.set_cookie('remember_token', encode_cookie(who, key=app.secret_key))
+check('a login of before is good', (inside(mine), inside(other)), ((True, None), (True, None)))
 
 print('\n== the password is changed on one phone ==')
 page = mine.post('/profile', data=dict(action='change_password', current_password='malik12345', new_password='naya12345',

@@ -61,6 +61,33 @@ class User(UserMixin, db.Model):
     #: this having been written.
     session_key = db.Column(db.String(32), nullable=True)
 
+    #: The logins that were signed out of, the newest first, each by the number
+    #: it was given when it began (sign_in in routes.py). Signing out used to
+    #: be something the phone did: it threw the cookie away. Android writes that
+    #: down half a minute late, and an app closed sooner woke up with the cookie
+    #: from before. The next person to open it was the owner.
+    ended_logins = db.Column(db.Text, nullable=True)
+    ENDED_KEPT = 60
+
+    #: Which login this request came with. Not kept here: it is in the cookie.
+    login_no = None
+
+    def end_login(self):
+        """This phone's login, for good. The other phones' go on.
+
+        A login from before there were numbers was given one with a "u" (see
+        load_user). The cookie without a number may still be what the phone wakes
+        up with, so when such a one ends, those without a number, "-", do too."""
+        if not self.login_no:
+            return
+        ended = (self.ended_logins or '').split()
+        old = ['-'] if '-' in ended or self.login_no.startswith('u') else []
+        others = [no for no in ended if no not in ('-', self.login_no)]
+        self.ended_logins = ' '.join(([self.login_no] + others)[:self.ENDED_KEPT] + old)
+
+    def has_ended(self, login_no):
+        return (login_no or '-') in (self.ended_logins or '').split()
+
     def set_password(self, password):
         if self.password_hash:
             self.sign_out_everywhere()
@@ -70,7 +97,8 @@ class User(UserMixin, db.Model):
         self.session_key = secrets.token_hex(8)
 
     def get_id(self):
-        return '%d.%s' % (self.id, self.session_key) if self.session_key else str(self.id)
+        """What the cookie says: who, since which password, by which login."""
+        return ('%d.%s.%s' % (self.id, self.session_key or '', self.login_no or '')).rstrip('.')
 
     def check_password(self, password):
         if not self.password_hash:

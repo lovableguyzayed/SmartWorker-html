@@ -1164,10 +1164,14 @@ def load_user(user_id):
     `login_of` is which login this phone was let in as, and when that login was
     made. A server that has lost its database starts again from number 1, and
     a phone from before must not come in as whoever has its number now. Nor was
-    it put out: that day the copies it keeps may be all that is left."""
-    number, _, key = str(user_id).partition('.')
+    it put out: that day the copies it keeps may be all that is left.
+
+    A login that was signed out of is over, whatever cookie the phone comes
+    with (User.ended_logins). It is not put out either: they did it themselves."""
+    number, _, rest = str(user_id).partition('.')
+    key, _, login_no = rest.partition('.')
     user = User.query.get(int(number)) if number.isdigit() else None
-    if user is None:
+    if user is None or user.has_ended(login_no):
         return None
     mine, said = '%d %s' % (user.id, user.created_at), session.get('login_of') or ''
     if said != mine and said.startswith('%d ' % user.id):
@@ -1179,7 +1183,31 @@ def load_user(user_id):
     if said != mine:
         session['login_of'] = mine
     session.pop('put_out', None)
+    user.login_no = login_no
+    if not login_no:
+        # Signed in before logins had numbers. It gets one now, so that it can be
+        # signed out of like the others, and nobody has to sign in again for it.
+        user.login_no = 'u' + secrets.token_hex(5)
+        session['_user_id'], session['_remember'] = user.get_id(), 'set'
     return user
+
+
+def sign_in(user):
+    """What every way of signing in ends with. Each login has a number of its
+    own, by which it can be ended: see sign_out()."""
+    user.login_no = secrets.token_hex(5)
+    login_user(user, remember=True)
+    reminders.signed_in_here(user)
+
+
+def sign_out():
+    """This phone, and on the server too: see User.ended_logins."""
+    user = current_user._get_current_object()
+    # Locked, or of two phones signing out at once only one would be.
+    db.session.refresh(user, with_for_update=True)
+    user.end_login()
+    db.session.commit()
+    logout_user()
 
 
 @app.after_request
@@ -1197,6 +1225,7 @@ def _say_turned_out(response):
 # the whole company's wages.
 WORKER_ENDPOINTS = frozenset({
     'worker_home',          # their own attendance and pay
+    'sign_out_heard',
     'worker_payslip',       # their own payslip
     'worker_account',       # their own running account, and what is owed
     # Confirming they received a payment. The only write a plain worker
@@ -1671,8 +1700,7 @@ def login():
             flash('This account has been disabled. Please contact the Administrator.', 'error')
             return render_template('login.html')
         authguard.clear('pw_fail_id', id_key)
-        login_user(user, remember=True)
-        reminders.signed_in_here(user)
+        sign_in(user)
         clear_login_otp_session()
         next_page = safe_redirect_target(request.args.get('next'), home_for(user))
         return redirect(next_page, code=303)
@@ -1771,9 +1799,7 @@ def login_verify_otp():
             'message': _say('This account has been disabled. Please contact the Administrator.')
         }), 403
 
-    login_user(user, remember=True)
-
-    reminders.signed_in_here(user)
+    sign_in(user)
 
     return jsonify({
         'success': True,
@@ -1810,8 +1836,7 @@ def register_details():
 
     user = create_owner(full_name[:100], mobile, business[:120] or None, email or None)
     clear_register_otp_session()
-    login_user(user, remember=True)
-    reminders.signed_in_here(user)
+    sign_in(user)
     return jsonify({'success': True, 'redirect_url': home_for(user)})
 
 
@@ -1869,8 +1894,7 @@ def register():
                                 email or None, password)
 
         clear_register_otp_session()
-        login_user(user, remember=True)
-        reminders.signed_in_here(user)
+        sign_in(user)
         return redirect(home_for(user), code=303)
 
     return render_template('register.html', form={})
@@ -2011,8 +2035,22 @@ def logout():
     # old bookmark, a stale page) just goes home instead.
     if request.method != 'POST':
         return redirect(home_for(current_user))
-    logout_user()
+    sign_out()
     return redirect(url_for('login'), code=303)
+
+
+@app.route('/api/sign_out', methods=['POST'])
+@csrf.exempt
+def sign_out_heard():
+    """A sign-out as the phone tells of it (sw.js), at once or when there is a
+    signal again. The screen it was pressed on may be from yesterday and its form
+    token no good, so it comes without. What stands for it is a header, which
+    another site cannot send here; nor does the cookie come with its requests."""
+    if request.headers.get('X-Sign-Out') != '1':
+        abort(400)
+    if current_user.is_authenticated:
+        sign_out()
+    return jsonify({'success': True})
 
 # Main Routes
 @app.route('/')
@@ -6905,7 +6943,7 @@ def worker_home():
     """
     worker = Worker.query.filter_by(id=current_user.worker_id).first()
     if not worker:
-        logout_user()
+        sign_out()
         flash('This login is not linked to a worker record. '
               'Please contact the Administrator.', 'error')
         return redirect(url_for('login'))

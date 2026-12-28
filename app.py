@@ -389,6 +389,7 @@ SCHEMA_PATCHES = {
         ('can_mark_attendance', "BOOLEAN NOT NULL DEFAULT 0"),
         ('can_record_transactions', "BOOLEAN NOT NULL DEFAULT 0"),
         ('session_key', "VARCHAR(32)"),
+        ('ended_logins', "TEXT"),
         ('recovery_hash', "VARCHAR(256)"),
         ('recovery_made_at', "DATETIME"),
     ],

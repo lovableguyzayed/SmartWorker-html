@@ -15,6 +15,7 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.webkit.CookieManager;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -298,6 +299,10 @@ public class RemoteBridge extends CordovaPlugin {
     @Override
     public void onPause(boolean multitasking) {
         Reminders.inFront = false;
+        // Whoever has signed in, or out, a moment ago: Android writes that down
+        // every half minute, and an app swiped away sooner came back with
+        // whoever was signed in before.
+        CookieManager.getInstance().flush();
     }
 
     @Override

@@ -187,8 +187,24 @@ def closed():
     return until(lambda: not sh('pidof ' + PKG).strip(), 15) is not None
 
 
+def cut_off():
+    """Gone in the middle of what it was doing, with no time to write anything down."""
+    sh('su 0 kill -9 ' + sh('pidof ' + PKG).strip())
+    return until(lambda: not sh('pidof ' + PKG).strip(), 15) is not None
+
+
 def launch():
     sh('monkey -p %s -c android.intent.category.LAUNCHER 1' % PKG)
+
+
+def internet(on):
+    if on:
+        adb('reverse', 'tcp:5000', 'tcp:5000')
+    sh('svc wifi ' + ('enable' if on else 'disable'))
+    sh('svc data ' + ('enable' if on else 'disable'))
+    if not on:
+        adb('reverse', '--remove-all')
+    time.sleep(4)
 
 
 def sign_in(mobile, password):
@@ -238,30 +254,52 @@ morning = real.replace(hour=9, minute=0, second=0, microsecond=0)
 print('== a munshi, the first day on this phone, and the internet goes ==', flush=True)
 launch()
 check('he signs in', bool(sign_in('9811101504', 'doosra12345')))
-# Android writes a sign-in, and a sign-out, down every half minute. An app closed
-# sooner has forgotten it; that is not what is looked at here.
-time.sleep(35)
-sh('svc wifi disable')
-sh('svc data disable')
-adb('reverse', '--remove-all')
-time.sleep(3)
+time.sleep(4)
+internet(False)
 closed()
 launch()
 ASKS = "location.port === '5000' && document.readyState === 'complete' && (document.querySelector('[name=password]') ? 'sign in' : location.pathname)"
+WHO = "fetch('/api/session', {cache: 'no-store'}).then((r) => r.json()).then((j) => j.user ? 'somebody' : 'nobody')"
 check('closed, and opened with no internet: it is Home, and he is not asked to sign in', until(lambda: js(ASKS, 2), 60), '/dashboard')
 time.sleep(3)
 photo('00-first-day-no-internet')
 js("document.querySelector('.app-bottom-nav a[href=\"/attendance\"]').click()")
 check('and the list is there to be marked', until(lambda: js("location.pathname === '/attendance' && document.querySelectorAll('.ep-row').length", 2), 30), 2)
-adb('reverse', 'tcp:5000', 'tcp:5000')
-sh('svc wifi enable')
-sh('svc data enable')
-time.sleep(5)
+internet(True)
+check('signed in still, though the app was closed a few seconds after', until(lambda: js(WHO, 2), 40), 'somebody')
+
+print('\n== he signs out ==', flush=True)
+
+
+def signs_out():
+    js("location.href='/profile'")
+    until(lambda: js("!!document.getElementById('logout-form')", 2), 40)
+    js("document.getElementById('logout-form').submit()")
+    return until(lambda: js("!!document.querySelector('[name=password]') && 'sign in'", 2), 40)
+
+
 js("location.href='/profile'")
 until(lambda: js("!!document.getElementById('logout-form')", 2), 40)
+time.sleep(3)
+internet(False)
 js("document.getElementById('logout-form').submit()")
-check('he signs out', bool(until(lambda: where().startswith('/login'), 40)))
-time.sleep(35)
+check('with no internet: the sign-in screen, and no error', until(lambda: js("!!document.querySelector('[name=password]') && 'sign in'", 2), 40), 'sign in')
+time.sleep(1.5)
+photo('00-signed-out-no-internet')
+closed()
+internet(True)
+launch()
+until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
+check('and it holds when the internet is back', until(lambda: js(WHO, 2), 40), 'nobody')
+check('he signs in again', bool(sign_in('9811101504', 'doosra12345')))
+time.sleep(35)                      # until it has been written down
+check('and out', signs_out(), 'sign in')
+time.sleep(1.5)
+cut_off()
+launch()
+until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
+check('the app is cut off at once, before the phone has written it down: it holds', until(lambda: js(WHO, 2), 40), 'nobody')
+photo('00-signed-out-cut-off')
 
 print('\n== turned on ==', flush=True)
 check('signed in', bool(sign_in('9811101501', 'namuna12345')))

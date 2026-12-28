@@ -100,7 +100,7 @@ self.addEventListener('activate', (event) => {
     // The kept answers go with the kept pages: what an older version let
     // somebody see should not stay on his phone.
     caches.keys().then((keys) => {
-      const old = keys.filter((k) => k !== CACHE_NAME);
+      const old = keys.filter((k) => k !== CACHE_NAME && k !== OWED);
       return Promise.all(old.map((k) => caches.delete(k)).concat(old.length ? [forgetKept()] : []));
     })
   );
@@ -168,19 +168,75 @@ function forgetCopies() {
   });
 }
 
+// A sign-out is written down here first and then told to the server. With no
+// signal the server did not hear of it, and the cookie that signs this phone in
+// is out of this worker's reach: whoever opened the app when the signal was back
+// was the owner again. So it is owed until the server says that nobody is signed
+// in, and is settled before anything else is asked. In a store of its own: the
+// others are emptied, and a new version of this file throws them away.
+const OWED = 'smartworker-owed';
+const SETTLE_MS = 6000;
+let owed;                         // a promise of yes or no, once it was looked up
+let settling = null;
+let notHeardAt = 0;
+
+function signOutOwed() {
+  owed = owed || caches.has(OWED);
+  return owed;
+}
+
+async function oweSignOut() {
+  await (await caches.open(OWED)).put('/logout', new Response(''));
+  owed = Promise.resolve(true);
+}
+
+// One at a time, and given up after a while: a sign-out that was still on its way
+// when the next one had signed in would be theirs.
+function settleSignOut() {
+  if (!settling) {
+    const stop = new AbortController();
+    const late = setTimeout(() => stop.abort(), SETTLE_MS);
+    settling = tellSignOut(stop.signal).catch((why) => { notHeardAt = Date.now(); throw why; })
+      .finally(() => { clearTimeout(late); settling = null; });
+  }
+  return settling;
+}
+
+async function tellSignOut(signal) {
+  const res = await fetch('/api/sign_out', {
+    method: 'POST', credentials: 'same-origin', headers: { 'X-Sign-Out': '1' }, signal });
+  if (!res.ok || !(await res.json()).success) throw new TypeError('not signed out');
+  await caches.delete(OWED);
+  owed = Promise.resolve(false);
+}
+
+// Every screen, and every sign-in, is asked for through here. The sign-in screen
+// comes right after a sign-out nobody heard: the one kept here, not a second wait.
+async function ask(request) {
+  if (await signOutOwed()) {
+    if (request.method === 'GET' && Date.now() - notHeardAt < 3000) throw new TypeError('no answer just now');
+    await settleSignOut();
+  }
+  return fetch(request);
+}
+
 // Emptied before the request, so a sign-out with no signal still leaves
 // nothing behind, and again after it, for whatever the old session asked for
 // while the answer was on its way.
 async function changePerson(request) {
-  const leaving = ['/logout', '/account/delete'].includes(new URL(request.url).pathname);
+  const path = new URL(request.url).pathname;
+  const leaving = ['/logout', '/account/delete'].includes(path);
+  if (path === '/logout') await oweSignOut();
   await forgetPerson();
   if (leaving) await forgetCopies();
-  const response = await fetch(request);
+  const response = path === '/logout'
+    ? await settleSignOut().catch(() => {}).then(() => Response.redirect('/login', 303))
+    : await ask(request);
   await forgetPerson();
   if (leaving) await forgetCopies();
   // The browser follows the redirect to /login without asking this worker, so
   // the screen to fall back to with no signal has to be fetched here.
-  if (new URL(request.url).pathname === '/logout') storeSignInScreen().catch(() => {});
+  if (path === '/logout') storeSignInScreen().catch(() => {});
   return response;
 }
 
@@ -393,7 +449,7 @@ self.addEventListener('fetch', (event) => {
   if (isPageRequest && url.pathname === '/') {
     event.respondWith(onPhone(HOMES).then((home) => (home
       ? Response.redirect(home, 302)
-      : fetch(request).then((res) => cachePage(request, res, epoch)).catch(async () => {
+      : ask(request).then((res) => cachePage(request, res, epoch)).catch(async () => {
         const other = await onPhone(WORKPLACES);
         return other ? Response.redirect(other, 302) : nothingKept();
       }))));
@@ -402,7 +458,7 @@ self.addEventListener('fetch', (event) => {
 
   // Fetched ahead for later (wholeapp.js): from the server, whatever is here.
   if (request.headers.get('X-For-Phone')) {
-    event.respondWith(fetch(request).then((res) => {
+    event.respondWith(ask(request).then((res) => {
       if (res && res.ok && !res.redirected && epoch === sessionEpoch) {
         event.waitUntil(keepPage(request, res.clone(), epoch).catch(() => {}));
         return res;
@@ -422,11 +478,11 @@ self.addEventListener('fetch', (event) => {
       caches.match(request).then((cached) => {
         if (cached) {
           const old = cached.clone();
-          event.waitUntil(fetch(request)
+          event.waitUntil(ask(request)
             .then((res) => keepAndTell(event, old, res, epoch)).catch(() => {}));
           return cached;
         }
-        return fetch(request).then((res) => cachePage(request, res, epoch)).catch(nothingKept);
+        return ask(request).then((res) => cachePage(request, res, epoch)).catch(nothingKept);
       })
     );
     return;
@@ -434,7 +490,7 @@ self.addEventListener('fetch', (event) => {
 
   if (isPageRequest && !alwaysAsk) {
     event.respondWith(caches.match(request).then((cached) => {
-      const network = fetch(request);
+      const network = ask(request);
       if (!cached) return network.then((res) => cachePage(request, res, epoch)).catch(nothingKept);
       const old = cached.clone();
       return new Promise((resolve) => {
@@ -453,7 +509,7 @@ self.addEventListener('fetch', (event) => {
 
   // Fresh-data path: network-first with cache fallback for offline
   event.respondWith(
-    fetch(request)
+    ask(request)
       .then((res) => cachePage(request, res, epoch))
       .catch(() =>
         caches.match(request).then((cached) =>
