@@ -21,7 +21,7 @@ COUNT = re.compile(r'\b(len|count|num|total|skipped|done|left|days?|minutes|writ
 #: Slots that hold one of the app's own words.
 OWN = {'labels.get(action, action)': 'present', 'PER[old[0]]': 'a day', 'PER[new[0]]': 'a month', 'late_unit_label': 'hour', 'state': 'archived', 'status': 'present', 'entity_label': 'Site', 'user.status': 'active', 'month': 'December 2026'}
 #: Marks and names that are the same in Hindi.
-KEPT = re.compile(r'SmartWorker|WhatsApp|Google|UTR|QR|PDF|Excel|OTP|SMS|JPG|JPEG|PNG|GIF|WEBP|IFSC|PAN|UPI|HDFC\d+|ABCDE1234F|name@bank|Share|zip')
+KEPT = re.compile(r'SmartWorker|WhatsApp|Google|UTR|QR|PDF|Excel|OTP|SMS|JPG|JPEG|PNG|GIF|WEBP|IFSC|PAN|UPI|HDFC\d+|ABCDE1234F|name@bank|Share|zip|Render|%\(\w+\)s')
 #: Told to a log, a pattern, the database or a clock, and to nobody else.
 QUIET = {'debug', 'info', 'warning', 'error', 'exception', 'critical', 'print', 'compile', 'text', 'execute', 'match', 'search', 'sub', 'split',
          'strftime', 'startswith'}

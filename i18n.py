@@ -475,7 +475,6 @@ TRANSLATIONS = {
         'Have you taken the paid plan at Render? After this the app will not remind you.':
             'क्या आपने Render पर पैसे वाला प्लान ले लिया है? इसके बाद ऐप याद नहीं दिलाएगी।',
         'The paid plan is taken': 'पैसे वाला प्लान ले लिया',
-        'Written down. The app will not remind you of the database again.': 'लिख लिया। अब ऐप डेटाबेस की याद नहीं दिलाएगी।',
         'A paid plan was taken for the database': 'डेटाबेस का पैसे वाला प्लान लिया गया',
         'Where your records are kept': 'आपका हिसाब कहाँ रखा है',
         'With Render, since %(day)s.': 'Render कंपनी के सर्वर पर, %(day)s से।',
@@ -2582,6 +2581,7 @@ FLASH_MESSAGES = {
         'Saved: monthly workers get the full salary even when absent.':
             'सेव हो गया: महीने वाले को न आने पर भी पूरी तनख़्वाह मिलेगी।',
         'The last day cannot be in the future.': 'आख़िरी दिन आगे की तारीख़ का नहीं हो सकता।',
+        'Written down. The app will not remind you of the database again.': 'लिख लिया। अब ऐप डेटाबेस की याद नहीं दिलाएगी।',
         'Last day saved.': 'आख़िरी दिन सेव हो गया।',
         'Write his last day first, or his salary will be paid for the time he was away.':
             'पहले आख़िरी दिन लिखें, वरना जितने दिन वे नहीं थे उनकी भी तनख़्वाह जुड़ेगी।',

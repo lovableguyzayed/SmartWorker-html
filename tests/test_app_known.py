@@ -101,6 +101,12 @@ with sync_playwright() as p:
     tab.evaluate("document.getElementById('signin-form').requestSubmit()")
     tab.wait_for_url('**/dashboard')
     until(tab, '!!navigator.serviceWorker.controller')
+    # Two screens are kept before the app is known. Which others are, fetched ahead,
+    # depends on how busy the machine is.
+    tab.goto(BASE + '/workers')
+    until(tab, "caches.match('/workers').then((kept) => !!kept)")
+    tab.goto(BASE + '/dashboard')
+    until(tab, "caches.match('/dashboard').then((kept) => !!kept)")
     tab.reload()
     tab.wait_for_timeout(1500)
     check('kept without cordova.js', tab.evaluate('typeof window.cordova'), 'undefined')
@@ -112,7 +118,9 @@ with sync_playwright() as p:
     tab.wait_for_timeout(2500)
     check('once, not over and over', len(loads) <= 2)
     tab.goto(BASE + '/workers')
-    check('and the next screen has it at once', tab.evaluate('typeof window.cordova'), 'object')
+    check('so is the next screen that was kept without it', until(tab, '!!window.cordova'))
+    tab.goto(BASE + '/workers?search=nobody')
+    check('and a screen that was not kept has it at once', tab.evaluate('typeof window.cordova'), 'object')
     browser.close()
 server.shutdown()
 
