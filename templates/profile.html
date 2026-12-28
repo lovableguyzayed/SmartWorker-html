@@ -209,7 +209,7 @@
                 <i class="fa-solid fa-users mr-2"></i>
                 {{ _('Manage Workers') }}
             </a>
-            <a href="{{ url_for('notifications') }}" class="flex items-center justify-center p-4 bg-blue-500/10 text-blue-600 rounded-2xl hover:bg-blue-500/20 transition-colors relative">
+            <a href="{{ url_for('notifications') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-blue-500/10 text-blue-600 rounded-2xl hover:bg-blue-500/20 transition-colors relative">
                 <i class="fa-solid fa-bell mr-2"></i>
                 {{ _('Notifications') }}
                 {% if unread_notifications %}
@@ -257,26 +257,7 @@
     </section>
 
     <!-- Interface language -->
-    <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
-        <h2 class="text-base font-semibold text-gray-800 mb-1">{{ _('Language') }}</h2>
-        <p class="text-xs text-gray-500 mb-3">
-            {{ _('Saved for this phone only, so a site phone can be in Hindi while the office stays in English.') }}
-        </p>
-        <div class="grid grid-cols-2 gap-2">
-            {% for code, label in languages.items() %}
-            <form method="POST" action="{{ url_for('set_language', lang=code) }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="redirect_to" value="{{ request.full_path }}">
-                <button type="submit"
-                        class="w-full p-3 rounded-2xl font-semibold border-2 transition-colors
-                               {{ 'border-accent text-accent bg-accent/5' if current_lang == code
-                                  else 'border-gray-200 text-gray-600' }}">
-                    {{ label }}
-                </button>
-            </form>
-            {% endfor %}
-        </div>
-    </section>
+    {% include '_language.html' %}
 
     <!-- Logout Section -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
@@ -287,9 +268,9 @@
             <i class="fa-solid fa-sign-out-alt mr-2"></i>
             {{ _('Sign Out') }}
         </button>
-        <a href="{{ url_for('privacy', lang=current_lang) }}" class="tap-target flex items-center justify-center mt-2 text-sm font-medium text-accent">{{ _('Privacy Policy') }}</a>
+        <a href="{{ url_for('privacy', lang=current_lang) }}" class="tap-target w-full flex items-center justify-center mt-2 text-sm font-medium text-accent">{{ _('Privacy Policy') }}</a>
         {% if current_user.role == 'admin' %}
-        <a href="{{ url_for('delete_account') }}" class="tap-target flex items-center justify-center mt-1 text-sm font-medium text-red-700">{{ _('Delete this account for good') }}</a>
+        <a href="{{ url_for('delete_account') }}" class="tap-target w-full flex items-center justify-center mt-1 text-sm font-medium text-red-700">{{ _('Delete this account for good') }}</a>
         {% endif %}
     </section>
 </main>

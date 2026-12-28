@@ -36,12 +36,17 @@ def language(lang):
 
 
 def read(paths, shots, name):
-    """{kind: [what, where]} over these screens."""
+    """{kind: [what, where]} over these screens. A path, or (path, what opens there, how)."""
     found = {}
     for path in paths:
+        path, opened, press = path if isinstance(path, tuple) else (path, '', '')
         if not visit(path):
             check('%s opens' % path, where())
             continue
+        if press:
+            js(press)
+            time.sleep(1)
+            path = '%s, %s' % (path, opened)
         got = json.loads(js('JSON.stringify((%s)(%s))' % (READ, json.dumps(TYPED))) or '{}')
         for kind, items in got.items():
             for item in items:
@@ -79,7 +84,15 @@ SCREENS = ['/dashboard', '/workers', '/add_worker', '/worker/%d' % FIRST, '/work
            '/worker/%d/report' % FIRST, '/worker_attendance/%d' % FIRST, '/id_card/%d' % FIRST, '/edit_worker/%d' % (FIRST + 3),
            '/attendance', '/scan', '/payroll', '/payroll/preview', '/payroll/slip/%d' % FIRST, '/dues', '/transactions', '/closures',
            '/assignments', '/notifications', '/settings', '/settings/shift', '/reminders', '/profile']
-SHOTS = {'/dashboard': 'home', '/workers': 'workers', '/worker/%d' % FIRST: 'worker', '/worker/%d/report' % FIRST: 'report', '/attendance': 'attendance',
+PRESS = "document.querySelectorAll('[data-act=%s]')[%d].click()"
+SCREENS += [('/settings', 'projects', PRESS % ('showSection', 2) + "; document.getElementById('project-start').scrollIntoView({ block: 'center' })"),
+            # The longest choice there is, made: it takes two lines of its box.
+            ('/settings', 'pay', PRESS % ('showSection', 6) + "; (() => { const e = document.querySelector('[name=rounding_stage]'); e.selectedIndex = 1; e.scrollIntoView({ block: 'center' }); })()"),
+            ('/worker/%d' % FIRST, 'a change', PRESS % ('showModifyModal', 0)), ('/transactions', 'money', PRESS % ('openTxnModal', 0)),
+            ('/attendance', 'hours', PRESS % ('openAdjustModal', 0))]
+SHOTS = {'/settings, projects': 'projects', '/settings, pay': 'pay', '/worker/%d, a change' % FIRST: 'change', '/transactions, money': 'money',
+         '/attendance, hours': 'hours', '/settings/shift': 'shift', '/edit_worker/%d' % (FIRST + 3): 'form',
+         '/dashboard': 'home', '/workers': 'workers', '/worker/%d' % FIRST: 'worker', '/worker/%d/report' % FIRST: 'report', '/attendance': 'attendance',
          '/scan': 'scan', '/transactions': 'transactions', '/profile': 'profile'}
 for number, (scale, name) in enumerate(((1.0, 'usual'), (1.3, 'bigger')), 2):
     print('\n== the phone\'s letters: %s ==' % name, flush=True)

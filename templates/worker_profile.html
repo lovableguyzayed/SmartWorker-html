@@ -94,7 +94,7 @@
     <!-- Quick Actions -->
     <section class="grid grid-cols-3 gap-3">
         <a href="{{ url_for('worker_attendance', worker_id=worker.id) }}"
-           class="flex flex-col items-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
+           class="flex flex-col items-center text-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
             <div class="w-12 h-12 bg-accent/10 rounded-xl flex items-center justify-center mb-2">
                 <i class="fa-solid fa-calendar-check text-accent text-xl"></i>
             </div>
@@ -102,7 +102,7 @@
         </a>
 
         <a href="{{ url_for('id_card', worker_id=worker.id) }}"
-           class="flex flex-col items-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
+           class="flex flex-col items-center text-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
             <div class="w-12 h-12 bg-purple-500/10 rounded-xl flex items-center justify-center mb-2">
                 <i class="fa-solid fa-id-card text-purple-500 text-xl"></i>
             </div>
@@ -110,7 +110,7 @@
         </a>
 
         <a href="{{ url_for('worker_report', worker_id=worker.id) }}"
-           class="flex flex-col items-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
+           class="flex flex-col items-center text-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
             <div class="w-12 h-12 bg-red-500/10 rounded-xl flex items-center justify-center mb-2">
                 <i class="fa-solid fa-file-pdf text-red-700 text-xl"></i>
             </div>
@@ -120,21 +120,21 @@
 
     <section class="grid grid-cols-3 gap-3">
         <button data-act="showModifyModal"
-           class="flex flex-col items-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
+           class="flex flex-col items-center text-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
             <div class="w-12 h-12 bg-amber-500/10 rounded-xl flex items-center justify-center mb-2">
                 <i class="fa-solid fa-arrow-up-right-dots text-amber-500 text-xl"></i>
             </div>
             <span class="text-sm font-medium text-gray-800">{{ _('Promote') }}</span>
         </button>
         <button data-act="showAssignModal"
-           class="flex flex-col items-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
+           class="flex flex-col items-center text-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
             <div class="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center mb-2">
                 <i class="fa-solid fa-diagram-project text-blue-500 text-xl"></i>
             </div>
             <span class="text-sm font-medium text-gray-800">{{ _('Assign') }}</span>
         </button>
         <a href="{{ url_for('payroll') }}"
-           class="flex flex-col items-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
+           class="flex flex-col items-center text-center p-4 bg-white rounded-2xl shadow-lg border border-gray-100 hover:shadow-xl transition-all">
             <div class="w-12 h-12 bg-green-500/10 rounded-xl flex items-center justify-center mb-2">
                 <i class="fa-solid fa-file-invoice-dollar text-green-700 text-xl"></i>
             </div>
@@ -277,13 +277,13 @@
                         {% endfor %}
                     </select>
 
-                    <select name="joining_mode" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="joining_mode" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         {% for key, label in salary_labels.joining_mode.items() %}
                         <option value="{{ key }}" {{ 'selected' if effective_policy.joining_mode == key }}>{{ _(label) }}</option>
                         {% endfor %}
                     </select>
 
-                    <select name="calculation_method" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="calculation_method" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         {% for key, label in salary_labels.calculation_method.items() %}
                         <option value="{{ key }}" {{ 'selected' if effective_policy.calculation_method == key }}>{{ _(label) }}</option>
                         {% endfor %}
@@ -304,10 +304,11 @@
                         <span>{{ _('Deduct for unpaid absences') }}</span>
                         <input type="checkbox" name="absence_deduction_enabled" {{ 'checked' if effective_policy.absence_deduction_enabled }}>
                     </label>
-                    <input type="number" name="deduction_rate" min="0" step="0.01"
-                           value="{{ effective_policy.deduction_rate|plain }}"
-                           class="w-full p-3 border border-lightGray rounded-xl"
-                           placeholder="{{ _('Deduction per day (blank = daily salary)') }}">
+                    <label class="block text-sm text-gray-700">{{ _('Deduction per day') }}
+                        <input type="number" name="deduction_rate" min="0" step="0.01"
+                               value="{{ effective_policy.deduction_rate|plain }}"
+                               class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base"
+                               placeholder="{{ _('Empty: daily salary') }}"></label>
 
                     <button type="submit" class="w-full bg-accent text-white py-3 rounded-2xl font-semibold">{{ _('Save override') }}</button>
                 </form>
@@ -677,12 +678,12 @@
         {% if recent_transactions %}
         <div class="space-y-2">
             {% for txn in recent_transactions[:5] %}
-            <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+            <div class="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-xl">
                 <div>
                     <div class="text-sm font-medium text-gray-800">{{ txn.txn_type|ltxn }}</div>
                     <div class="text-xs text-gray-500">{{ txn.date|ldate('%d %b %Y') }}{% if txn|lsaid %} • {{ txn|lsaid }}{% endif %}</div>
                 </div>
-                <div class="font-semibold {{ 'text-green-700' if txn.is_earning else 'text-red-700' }}">
+                <div class="amount font-semibold {{ 'text-green-700' if txn.is_earning else 'text-red-700' }}">
                     {{ '+' if txn.is_earning else '−' }}{{ txn.amount|money }}
                 </div>
             </div>
@@ -737,7 +738,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Modification Type') }}</label>
-                    <select name="mod_type" id="mod-type" data-act="toggleModFields" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="mod_type" id="mod-type" data-act="toggleModFields" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         <option value="promotion">{{ _('Promotion (designation + salary)') }}</option>
                         <option value="salary_change">{{ _('Salary Increment') }}</option>
                         <option value="bonus">{{ _('One-time Bonus') }}</option>

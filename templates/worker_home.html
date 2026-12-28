@@ -70,19 +70,19 @@
     </section>
 
     <section class="grid grid-cols-4 gap-2">
-        <div class="bg-green-50 rounded-2xl p-3 text-center">
+        <div class="bg-green-50 rounded-2xl px-1 py-3 text-center">
             <div class="text-xl font-bold text-green-700">{{ att_summary.present_days }}</div>
             <div class="text-[0.65rem] text-green-700">{{ _('Present') }}</div>
         </div>
-        <div class="bg-red-50 rounded-2xl p-3 text-center">
+        <div class="bg-red-50 rounded-2xl px-1 py-3 text-center">
             <div class="text-xl font-bold text-red-700">{{ att_summary.absent_days }}</div>
             <div class="text-[0.65rem] text-red-700">{{ _('Absent') }}</div>
         </div>
-        <div class="bg-yellow-50 rounded-2xl p-3 text-center">
+        <div class="bg-yellow-50 rounded-2xl px-1 py-3 text-center">
             <div class="text-xl font-bold text-yellow-700">{{ att_summary.late_days }}</div>
             <div class="text-[0.65rem] text-yellow-700">{{ _('Late') }}</div>
         </div>
-        <div class="bg-blue-50 rounded-2xl p-3 text-center">
+        <div class="bg-blue-50 rounded-2xl px-1 py-3 text-center">
             <div class="text-xl font-bold text-blue-700">{{ att_summary.leave_days }}</div>
             <div class="text-[0.65rem] text-blue-700">{{ _('Leave') }}</div>
         </div>
@@ -118,6 +118,8 @@
         <i class="fa-solid fa-hand-holding-dollar"></i>{{ _('My Account') }}
     </a>
     {% endif %}
+
+    {% include '_language.html' %}
 
     <form method="POST" action="{{ url_for('logout') }}" data-native>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

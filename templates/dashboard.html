@@ -7,24 +7,20 @@
 /* Today's Attendance ledger. Self-contained: the vendored Tailwind build is
    purged, so utilities not present at compile time silently do nothing —
    everything layout- and size-critical for this section is defined here. */
-.att-row {
-    display: grid;
-    /* The time columns were 3.3rem but the times themselves render at 43px,
-       so the slack went to waste while the name column had 89px for names
-       that need over 200px. Tightened the times and the side padding and
-       gave every spare pixel to the name. */
-    grid-template-columns: minmax(0, 1fr) 2.95rem 2.95rem 3.7rem;
-    column-gap: 0.4rem;
-    align-items: center;
-    padding: 0.5rem 0.75rem;
+/* A table, so that each column is as wide as the longest thing in it, in
+   either language and at any size of letters, and the name has all the rest.
+   The columns used to have widths of their own: "12:30pm" and "Half Day" were
+   wider, and lay on one another every evening. */
+.att-table { display: table; width: 100%; }
+.att-row { display: table-row; }
+.att-row > * {
+    display: table-cell; width: 1%; vertical-align: middle; text-align: center;
+    padding: 0.5rem 0.2rem; white-space: nowrap; border-top: 1px solid #f3f4f6;
 }
-.att-headrow {
-    padding-top: 0.35rem;
-    padding-bottom: 0.35rem;
-    background: rgba(249, 250, 251, 0.8);
-    border-top: 1px solid #f3f4f6;
-    border-bottom: 1px solid #f3f4f6;
-}
+.att-row > :first-child { width: auto; padding-left: 0.75rem; text-align: left; white-space: normal; }
+.att-row > :last-child { padding-right: 0.75rem; text-align: right; }
+.att-headrow { background: rgba(249, 250, 251, 0.8); }
+.att-headrow > * { padding-top: 0.35rem; padding-bottom: 0.35rem; }
 .att-h {
     font-size: 0.875rem;
     font-weight: 600;
@@ -57,7 +53,8 @@
     font-size: 0.875rem; font-weight: 600;
     font-variant-numeric: tabular-nums; white-space: nowrap;
 }
-.att-ampm { font-size: 0.875rem; font-weight: 400; color: #6b7280; margin-left: 1px; }
+/* Under the figure, which leaves the name room for "Venkateshwara". */
+.att-ampm { display: block; font-size: 0.875rem; font-weight: 400; color: #6b7280; line-height: 1.1; }
 .att-empty { font-size: 0.875rem; color: #6b7280; }
 .att-live {
     display: inline-flex; align-items: center; gap: 0.25rem;
@@ -70,7 +67,7 @@
 @keyframes att-pulse { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .att-live-dot { animation: none; } }
 .att-status {
-    display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem;
+    display: inline-flex; align-items: center; gap: 0.25rem;
     font-size: 0.875rem; font-weight: 500; white-space: nowrap;
 }
 .att-dot { width: 0.4rem; height: 0.4rem; border-radius: 9999px; flex-shrink: 0; }
@@ -164,7 +161,7 @@
                     <div data-count="came" data-base="{{ present_today }}" class="text-2xl font-bold">{{ present_today }}</div>
                     <div class="text-sm opacity-90">{{ _('Present Today') }}</div>
                     <div id="left-to-mark" class="text-xs opacity-90 {{ '' if to_mark else 'hidden' }}" data-count="unmarked" data-base="{{ to_mark }}"
-                         data-hide-at-zero="#left-to-mark" data-words="{{ _('Left to mark: %(n)s') % {'n': '%n'} }}">{{ _('Left to mark: %(n)s') % {'n': to_mark} }}</div>
+                         data-hide-at-zero="#left-to-mark" data-words="{{ _('To mark: %(n)s') % {'n': '%n'} }}">{{ _('To mark: %(n)s') % {'n': to_mark} }}</div>
                 </div>
                 <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
                     <i class="fa-solid fa-check-circle text-xl"></i>
@@ -239,19 +236,19 @@
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Quick Actions') }}</h2>
         <div class="grid grid-cols-2 gap-3">
-            <a href="{{ url_for('add_worker') }}" class="flex items-center justify-center p-4 bg-accent text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('add_worker') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-accent text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-user-plus mr-2"></i>
                 {{ _('Add Worker') }}
             </a>
-            <a href="{{ url_for('transactions') }}" class="flex items-center justify-center p-4 bg-teal-700 text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('transactions') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-teal-700 text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-money-bill-transfer mr-2"></i>
                 {{ _('Transactions') }}
             </a>
-            <a href="{{ url_for('assignments') }}" class="flex items-center justify-center p-4 bg-purple-700 text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('assignments') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-purple-700 text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-diagram-project mr-2"></i>
                 {{ _('Assignments') }}
             </a>
-            <a href="{{ url_for('closures') }}" class="flex items-center justify-center p-4 bg-orange-700 text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('closures') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-orange-700 text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-calendar-xmark mr-2"></i>
                 {{ _('Closures') }}
             </a>
@@ -266,8 +263,8 @@
     </section>
     {% endif %}
 
-    <!-- Today's Attendance — fixed-grid ledger: columns always align, fits the
-         phone width exactly (no horizontal scrolling), one compact type scale. -->
+    <!-- Today's Attendance: columns always align, fits the phone width exactly
+         (no horizontal scrolling), one compact type scale. -->
     {% if recent_attendance %}
     <section data-only-today class="bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden">
         <div class="flex items-center justify-between px-4 pt-4 pb-2">
@@ -276,18 +273,17 @@
         </div>
 
         <!-- Column headers -->
-        <div class="att-row att-headrow">
-            <span class="att-h">{{ _('Worker') }}</span>
-            <span class="att-h" style="text-align:center">{{ _('In') }}</span>
-            <span class="att-h" style="text-align:center">{{ _('Out') }}</span>
-            <span class="att-h" style="text-align:right">{{ _('Status') }}</span>
-        </div>
-
-        <div class="divide-y divide-gray-100">
+        <div class="att-table">
+            <div class="att-row att-headrow">
+                <span class="att-h">{{ _('Worker') }}</span>
+                <span class="att-h">{{ _('In') }}</span>
+                <span class="att-h">{{ _('Out') }}</span>
+                <span class="att-h">{{ _('Status') }}</span>
+            </div>
             {% for attendance, worker in recent_attendance %}
             <div class="att-row hover:bg-gray-50 transition-colors">
                 <!-- Worker: photo + name open the full profile -->
-                <a href="{{ url_for('worker_profile', worker_id=worker.id) }}"
+                <div><a href="{{ url_for('worker_profile', worker_id=worker.id) }}"
                    class="att-worker-link flex items-center space-x-2 min-w-0" title="{{ _('Open the profile of %(name)s') % {'name': worker.full_name} }}">
                     {% if worker.profile_image %}
                     <img loading="lazy" decoding="async" src="{{ worker.profile_image }}"
@@ -301,10 +297,10 @@
                         <span class="att-name block name-wrap">{{ worker.full_name }}</span>
                         <span class="att-id block truncate">{{ worker.worker_id }}</span>
                     </span>
-                </a>
+                </a></div>
 
                 <!-- Check-in -->
-                <span style="text-align:center">
+                <span>
                     {% if attendance.check_in_time %}
                     <span class="att-time" style="color:#16a34a">{{ attendance.check_in_time.strftime('%I:%M').lstrip('0') }}<span class="att-ampm">{{ attendance.check_in_time.strftime('%p').lower() }}</span></span>
                     {% else %}
@@ -313,7 +309,7 @@
                 </span>
 
                 <!-- Check-out ("shift" with a pulse while still open) -->
-                <span style="text-align:center">
+                <span>
                     {% if attendance.check_out_time %}
                     <span class="att-time" style="color:#374151">{{ attendance.check_out_time.strftime('%I:%M').lstrip('0') }}<span class="att-ampm">{{ attendance.check_out_time.strftime('%p').lower() }}</span></span>
                     {% elif attendance.check_in_time %}
@@ -332,9 +328,9 @@
                 } %}
                 {% set dot, color, label = status_style.get(attendance.status, ('#9ca3af', '#6b7280', _(attendance.status|capitalize))) %}
                 {% if attendance.is_half_day %}{% set label = _(attendance.day_name) %}{% endif %}
-                <span class="att-status" style="color: {{ color }}">
+                <span><span class="att-status" style="color: {{ color }}">
                     <span class="att-dot" style="background: {{ dot }}"></span>{{ label }}
-                </span>
+                </span></span>
             </div>
             {% endfor %}
         </div>

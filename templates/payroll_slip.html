@@ -74,7 +74,7 @@
 @media screen {
     .slip-wrapper:not(.pdf-capturing) .cal-cell,
     .slip-wrapper:not(.pdf-capturing) .slip-draft-note { font-size: 0.875rem; }
-    .slip-wrapper:not(.pdf-capturing) .cal-cell.header { font-size: min(0.875rem, 4vw); letter-spacing: 0; }
+    .slip-wrapper:not(.pdf-capturing) .cal-cell.header { font-size: min(0.875rem, 4vw); letter-spacing: -0.02em; text-transform: none; }
     .print-frame { table-layout: fixed; }
     .slip-wrapper .grid.grid-cols-5 { grid-template-columns: repeat(auto-fit, minmax(4.25rem, 1fr)); }
     .slip-wrapper .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -91,6 +91,8 @@
     .pay-row > .amount,
     .slip-wrapper [data-pdf-split].flex.justify-between > .amount { min-width: 0; margin-left: auto; }
     .slip-wrapper .grid.grid-cols-4 { grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr)); }
+    .slip-wrapper:not(.pdf-capturing) .slip-leave { display: flex; flex-wrap: wrap; }
+    .slip-wrapper:not(.pdf-capturing) .slip-leave > div { flex: 1 1 0; min-width: min-content; }
     .slip-net { flex-wrap: wrap; gap: 0.5rem 1rem; }
     .slip-net .text-2xl { white-space: nowrap; }
     /* Company name and "PAYSLIP / month" side by side while they fit; the
@@ -98,6 +100,7 @@
        broken inside a word ("Uttaran-chal"). */
     .slip-head-row { flex-wrap: wrap; gap: 0.25rem 1rem; }
     .slip-head-row > .min-w-0 { flex: 1 1 12rem; }
+    .slip-head-row > .text-right { margin-left: auto; }
     .slip-head-row .text-lg { overflow-wrap: normal; }
     /* Photo, name and the paid/pending badge: the badge moves under the
        name when the three do not fit, rather than squeezing the name to a
@@ -556,7 +559,7 @@
                     <div class="text-xs font-semibold text-blue-800 uppercase tracking-wider mb-1.5">
                         <i class="fa-solid fa-umbrella-beach mr-1"></i>{{ _('Leave Balance (since joining)') }}
                     </div>
-                    <div class="grid grid-cols-4 gap-2 text-center">
+                    <div class="slip-leave grid grid-cols-4 gap-2 text-center">
                         <div><div class="text-sm font-bold text-blue-700">{{ lb.monthly_quota|plain }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Quota/mo') }}</div></div>
                         {# "Carried" has to be what the pay actually carried,
                            not what has piled up. With carry-forward off this

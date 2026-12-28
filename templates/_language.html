@@ -1,0 +1,24 @@
+{# The language of this phone. On Profile, and on a worker's own two screens: he
+   has no Profile, and could change it only before signing in. #}
+<section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+    <h2 class="text-base font-semibold text-gray-800 {{ 'mb-3' if current_user.is_worker else 'mb-1' }}">{{ _('Language') }}</h2>
+    {% if not current_user.is_worker %}
+    <p class="text-xs text-gray-500 mb-3">
+        {{ _('Saved for this phone only, so a site phone can be in Hindi while the office stays in English.') }}
+    </p>
+    {% endif %}
+    <div class="grid grid-cols-2 gap-2">
+        {% for code, label in languages.items() %}
+        <form method="POST" action="{{ url_for('set_language', lang=code) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="redirect_to" value="{{ request.full_path }}">
+            <button type="submit"
+                    class="w-full p-3 rounded-2xl font-semibold border-2 transition-colors
+                           {{ 'border-accent text-accent bg-accent/5' if current_lang == code
+                              else 'border-gray-200 text-gray-600' }}">
+                {{ label }}
+            </button>
+        </form>
+        {% endfor %}
+    </div>
+</section>

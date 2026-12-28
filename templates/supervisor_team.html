@@ -119,7 +119,7 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="worker_id" value="{{ worker.id }}">
                 <input type="hidden" name="date" value="{{ on_date.isoformat() }}">
-                <div class="grid grid-cols-2 gap-2">
+                <div class="pair">
                     <select name="txn_type" required
                             class="tap-target p-3 border border-lightGray rounded-xl text-sm">
                         {% for key, label in txn_types.items() %}
@@ -133,7 +133,7 @@
                 {# How the money moved, and the UTR or cheque number it can
                    be matched against later. Both optional — a mukadam
                    handing over cash at the gate has neither to give. #}
-                <div class="grid grid-cols-2 gap-2">
+                <div class="pair">
                     <select name="payment_mode"
                             aria-label="{{ _('Paid by') }}"
                             class="tap-target p-3 border border-lightGray rounded-xl text-sm">
@@ -158,6 +158,8 @@
         {% endif %}
     </section>
     {% endfor %}
+
+    {% include '_language.html' %}
 
     <p class="text-xs text-gray-500 text-center leading-relaxed">
         {{ _('You can mark present and late. Absences, leave and any correction are the Administrator\'s to make.') }}

@@ -1,0 +1,212 @@
+"""Every word is whole and in its own place, in English as in Hindi.
+
+The app was looked at in Hindi, whose words are short. In English, on the same
+360px phone, twenty-eight places were broken, and in Hindi five: "Presen / t"
+in a pill, "Holid / ay", the time somebody left lying under the dot of
+"Present", "Decemb" and "All work" in the boxes of Transactions, and in a
+worker's report the last column, what he is to be paid, off the side of the
+screen. A test for sideways scrolling sees none of that.
+
+So each screen is read off the screen itself (cut_words.js): for the owner, the
+munshi, a worker, the head of a gang, a business with nobody in it yet, and
+nobody signed in; with the boxes that open on a press; in both languages; on a
+narrow phone, a usual one and a wide one, and with the phone's letters bigger.
+
+The day is held at the 30th of September, a Wednesday: the longest names a day
+and a month have. In May everything would fit.
+
+    python3 tests/test_words_fit.py en 360 /dashboard      one screen, and what is wrong
+
+Runs on a database of its own, made here and thrown away.
+"""
+import os
+import sys
+import tempfile
+import threading
+import time as clock
+from datetime import datetime, timedelta
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..')
+sys.path[:0] = [ROOT, HERE]
+os.environ['DATABASE_URL'] = 'sqlite:///' + os.path.join(tempfile.mkdtemp(), 't.db')
+os.environ.setdefault('SESSION_SECRET', 'test')
+os.environ['ADMIN_DEFAULT_PASSWORD'] = 'seed-pass-123'
+os.environ.pop('SMS_PROVIDER', None)
+
+import logging  # noqa: E402
+import timeutil  # noqa: E402
+
+AHEAD = datetime(2026, 9, 30, 17, 40) - datetime.now()
+
+
+class Clock(datetime):
+    @staticmethod
+    def now(tz=None):
+        return datetime.now(tz) + AHEAD
+
+
+timeutil.datetime = Clock
+
+import main  # noqa: E402,F401
+import bulk  # noqa: E402,F401
+import authguard  # noqa: E402
+import full_business  # noqa: E402
+import models as m  # noqa: E402
+import routes as R  # noqa: E402
+from app import app, db  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+from werkzeug.serving import make_server  # noqa: E402
+
+logging.disable(logging.CRITICAL)
+TODAY = timeutil.today_ist()
+OWNER, MUNSHI, WORKER, HEAD, NEW = '9811105301', '9811105302', '9811105303', '9811105304', '9811105305'
+READ = open(os.path.join(HERE, 'cut_words.js'), encoding='utf-8').read()
+KINDS = ('broken', 'out', 'over', 'cut', 'half', 'aside')
+fails = []
+
+
+def check(label, got, want=True):
+    if got == want:
+        print('  PASS ' + label)
+    else:
+        fails.append(label)
+        print('  FAIL %s\n       got  %r\n       want %r' % (label, got, want))
+
+
+with app.app_context():
+    full_business.make(m, R, db, TODAY, (OWNER, MUNSHI, WORKER, HEAD))
+    R.create_owner('Arun Mehta', NEW, 'Himalaya Stone Works', None, full_business.PASSWORD)
+    db.session.commit()
+I = full_business.months(app, m, TODAY, OWNER)
+authguard.reset_for_tests()
+server = make_server('127.0.0.1', 0, app, threaded=True)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+BASE = 'http://localhost:%d' % server.server_port
+
+PAST = (TODAY - timedelta(days=4)).isoformat()
+press = lambda sel, n=0: "() => document.querySelectorAll('%s')[%d].click()" % (sel.replace("'", '"'), n)
+SCREENS = {
+    None: ['/', '/login', '/register', '/forgot-password', '/reset-password', '/privacy', '/nothing-here'],
+    OWNER: ['/dashboard', '/workers', '/add_worker', *['/worker/%d' % I[n] for n in (0, 1, 3, 4, 5, 9)], '/worker/%d/account' % I[0],
+            '/worker/%d/report' % I[0], '/worker/%d/report' % I[3], '/worker_attendance/%d' % I[0], '/id_card/%d' % I[0],
+            '/edit_worker/%d' % I[0], '/edit_worker/%d' % I[3], '/edit_worker/%d' % I[5], '/worker/%d/login/powers' % I[3],
+            '/attendance', '/attendance?date=' + PAST, '/scan', '/payroll', '/payroll?month=8&year=2026', '/payroll/preview',
+            '/payroll/slip/%d' % I[0], '/payroll/slip/%d' % I[3], '/payroll/slip/%d?month=8&year=2026' % I[0], '/payroll/old-rates',
+            '/payroll/twice', '/dues', '/transactions', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence',
+            '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete'],
+    MUNSHI: ['/dashboard', '/attendance', '/workers', '/scan', '/profile', '/worker/%d' % I[0]],
+    WORKER: ['/me', '/me/payslip', '/worker/%d/account' % I[0], '/reminders'],
+    HEAD: ['/me', '/me/team', '/scan'],
+    NEW: ['/dashboard', '/workers', '/attendance', '/payroll', '/payroll/preview', '/dues', '/transactions', '/closures', '/assignments', '/settings'],
+}
+#: What opens on a press, and on which screen.
+OPENS = {OWNER: [
+    ('/worker/%d' % I[0], 'the menu of a worker', press('[data-act=showWorkerActionsModal]')),
+    ('/worker/%d' % I[0], 'a change of rate or post', press('[data-act=showModifyModal]')),
+    ('/worker/%d' % I[0], 'a posting', press('[data-act=showAssignModal]')),
+    ('/worker/%d' % I[3], 'the balance of leave', press('[data-act=showLeaveModal]')),
+    ('/worker/%d' % I[3], 'what is folded away', "() => document.querySelectorAll('details').forEach((d) => { d.open = true; })"),
+    ('/attendance', 'other hours', press('[data-act=openAdjustModal]')),
+    ('/attendance?date=' + PAST, 'money on a day', press('[data-act=dvAddTxn]')),
+    ('/attendance?date=' + PAST, 'a closed day', press('[data-act=dvAddClosure]')),
+    ('/transactions', 'a new entry of money', press('[data-act=openTxnModal]')),
+    ('/payroll?month=8&year=2026', 'a part payment', press('[data-act=openSettleModal]')),
+    ('/assignments', 'the posting of one', press('[data-act=openAssignModal]')),
+    ('/profile', 'own details', press('[data-act=showEditModal]')),
+    ('/profile', 'a new password', press('[data-act=showPasswordModal]')),
+    ('/profile', 'the recovery code', press('[data-act=showRecoveryModal]')),
+    ('/id_card/%d' % I[0], 'the card to be saved', press('[data-act=showDownloadModal]')),
+    ('/worker_attendance/%d' % I[0], 'the figures of a month', press('[data-act=showStatsModal]')),
+    *[('/settings', 'settings, part %d' % n, press('[data-act=showSection]', n)) for n in range(1, 7)],
+    ('/workers', 'several workers chosen', "() => window.MultiSelect.enter('workers')"),
+    ('/attendance', 'several to be marked', "() => window.MultiSelect.enter('attendance')"),
+    ('/transactions', 'several entries chosen', "() => window.MultiSelect.enter('transactions')"),
+    ('/add_worker', 'the whole form, paid by the month', """() => { document.querySelectorAll('details').forEach((d) => { d.open = true; });
+        const s = document.querySelector('[name=pay_type]'); s.value = 'monthly'; s.dispatchEvent(new Event('change', { bubbles: true })); }"""),
+], HEAD: [('/me/team', 'money from the head of a gang', "() => document.querySelectorAll('details').forEach((d) => { d.open = true; })")]}
+
+#: Letters as big as the phone's owner wants them. Android enlarges the letters and leaves the boxes.
+BIGGER = """(k) => { const still = new CSSStyleSheet(); still.replaceSync('* { transition: none !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, still];
+    const all = [...document.querySelectorAll('body, body *')].map((e) => [e, getComputedStyle(e)]).map(([e, s]) => [e, parseFloat(s.fontSize), parseFloat(s.lineHeight)]);
+    for (const [e, size, line] of all) { e.style.setProperty('font-size', size * k + 'px', 'important'); if (line) e.style.setProperty('line-height', line * k + 'px', 'important'); } }"""
+SIZES = ((360, 1), (320, 1), (412, 1))
+
+
+def open_phone(browser, who, lang):
+    tab = browser.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True, service_workers='block').new_page()
+    tab.on('dialog', lambda d: d.accept())
+    tab.goto(BASE + '/login')
+    tab.request.post(BASE + '/language/' + lang, form={'csrf_token': tab.evaluate("document.querySelector('meta[name=csrf-token]').content")})
+    if who:
+        tab.goto(BASE + '/login')
+        tab.fill('[name=username]', who)
+        tab.fill('[name=password]', full_business.PASSWORD)
+        tab.keyboard.press('Enter')
+        tab.wait_for_url(lambda u: '/login' not in u)
+    return tab
+
+
+def read(tab, found, lang, where, sizes=SIZES, big=(360, 1.3)):
+    for width, letters in sizes:
+        tab.set_viewport_size({'width': width, 'height': 740})
+        tab.wait_for_timeout(60)
+        for kind, items in tab.evaluate(READ, full_business.TYPED).items():
+            found.setdefault((lang, width, letters), {}).setdefault(kind, []).extend('%s: %s' % (where, x) for x in items)
+    if big:
+        tab.set_viewport_size({'width': big[0], 'height': 740})
+        tab.evaluate(BIGGER, big[1])
+        tab.wait_for_timeout(60)
+        for kind, items in tab.evaluate(READ, full_business.TYPED).items():
+            found.setdefault((lang,) + big, {}).setdefault(kind, []).extend('%s: %s' % (where, x) for x in items)
+    tab.set_viewport_size({'width': 360, 'height': 740})
+
+
+def look(p, langs, only=None):
+    found, opened, started = {}, 0, clock.time()
+    browser = p.chromium.launch(executable_path=os.environ.get('UX_CHROME') or None)
+    for lang in langs:
+        for who in SCREENS:
+            tab = open_phone(browser, who, lang)
+            for path in SCREENS[who]:
+                if only and path != only:
+                    continue
+                tab.goto(BASE + path)
+                tab.wait_for_timeout(80)
+                read(tab, found, lang, path)
+                opened += 1
+            for path, name, act in OPENS.get(who, []):
+                if only and path != only:
+                    continue
+                tab.goto(BASE + path)
+                tab.wait_for_timeout(120)
+                tab.evaluate(act)
+                tab.wait_for_timeout(250)
+                read(tab, found, lang, '%s, %s' % (path, name))
+                opened += 1
+            tab.context.close()
+    browser.close()
+    print('  looked at %d screens in %.0f s' % (opened, clock.time() - started))
+    return found
+
+
+if len(sys.argv) > 1:                                       # looking at one thing by hand
+    with sync_playwright() as p:
+        got = look(p, [sys.argv[1]], sys.argv[3] if len(sys.argv) > 3 else None)
+    for size in sorted(got):
+        if len(sys.argv) > 2 and sys.argv[2] not in ('%d' % size[1], '%dx%s' % size[1:], 'all'):
+            continue
+        for kind in KINDS:
+            for item in got[size].get(kind, []):
+                print('  %s %dx%s %-6s %s' % (*size, kind, item[:230]))
+    sys.exit()
+
+print('== every word whole and in its place ==')
+with sync_playwright() as p:
+    got = look(p, ['en', 'hi'])
+for size in sorted(got):
+    for kind in KINDS:
+        check('%s, %dpx, letters x%s: nothing %s' % (*size, kind), [x[:200] for x in got[size].get(kind, [])], [])
+
+print('\n%d failed' % len(fails) if fails else '\nAll good')
+sys.exit(1 if fails else 0)

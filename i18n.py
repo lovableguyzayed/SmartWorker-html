@@ -69,7 +69,7 @@ TRANSLATIONS = {
         'You will sign in with this number.': 'इसी नंबर से आप लॉगिन करेंगे।',
         'Your mobile number': 'आपका मोबाइल नंबर',
         'Your name': 'आपका नाम',
-        'e.g. Sharma Stone Crusher': 'जैसे: शर्मा स्टोन क्रशर',
+        'e.g. Sharma Crusher': 'जैसे: शर्मा क्रशर',
         'optional': 'ज़रूरी नहीं',
         'optional — for password reset': 'ज़रूरी नहीं — पासवर्ड भूलने पर काम आता है',
         'optional — for reports': 'ज़रूरी नहीं — रिपोर्ट के लिए',
@@ -83,6 +83,7 @@ TRANSLATIONS = {
         'Payslip ready. Tap Share again to send it.': 'पर्ची तैयार है। भेजने के लिए फिर से Share दबाएँ।',
         'tap to change': 'बदलने के लिए दबाएँ',
         'Search name or ID': 'नाम या आईडी खोजें',
+        'Name or ID': 'नाम या आईडी',
         'Show all': 'सब दिखाएँ',
         'Search all workers': 'सब मज़दूरों में खोजें',
         'Nobody here by that name.': 'इस नाम का यहाँ कोई नहीं है।',
@@ -267,7 +268,7 @@ TRANSLATIONS = {
         'On the server now': 'सर्वर पर पहुँच गया',
         '{n} entries are still on this phone. They are not in these figures.':
             'इस फ़ोन में {n} एंट्री भेजनी बाक़ी हैं। वे इस हिसाब में नहीं जुड़ी हैं।',
-        'Left to mark: %(n)s': 'बाक़ी: %(n)s',
+        'To mark: %(n)s': 'बाक़ी: %(n)s',
         'Left to mark': 'बाक़ी',
         'To mark': 'बाक़ी',
         'Attendance, advances and wages in one place': 'हाज़िरी, एडवांस और मज़दूरी का हिसाब एक जगह',
@@ -825,7 +826,7 @@ TRANSLATIONS = {
         'Only used to judge an hourly rate against the daily floor.':
             'सिर्फ़ घंटे की दर को दिन की न्यूनतम दर से जाँचने के लिए।',
         'Which workers': 'कौन से मज़दूर',
-        'Leave blank for every worker': 'हर मज़दूर के लिए ख़ाली छोड़ें',
+        'Empty: every worker': 'ख़ाली: हर मज़दूर',
         'A designation you already use, such as Helper or Operator. A '
         'floor set for his designation is used instead of the one for '
         'every worker.':
@@ -1269,7 +1270,7 @@ TRANSLATIONS = {
         'shift': 'शिफ़्ट',
 
         # --- workers list ---------------------------------------------------
-        'Manage Employee Records': 'मज़दूरों का रिकॉर्ड',
+        'Worker records': 'मज़दूरों का रिकॉर्ड',
         'All Departments': 'सभी विभाग',
         'Press and hold a worker to select several at once.':
             'एक साथ कई चुनने के लिए किसी मज़दूर को दबाकर रखें।',
@@ -1279,7 +1280,7 @@ TRANSLATIONS = {
         'Start by adding your first worker to the system.':
             'शुरू करने के लिए पहला मज़दूर जोड़ें।',
         'Add First Worker': 'पहला मज़दूर जोड़ें',
-        'Search by name, ID, or phone...': 'नाम, आईडी या फ़ोन से खोजें...',
+        'Name, ID or phone': 'नाम, आईडी या फ़ोन',
         'Worker list pages': 'मज़दूरों की सूची के पन्ने',
 
         # --- payroll --------------------------------------------------------
@@ -1994,7 +1995,6 @@ TRANSLATIONS = {
         'Days worked during closure — bonus earned': 'बंदी में किए गए दिन — कमाया हुआ इनाम',
         'Deadline': 'आख़िरी तारीख़',
         'Deduct for unpaid absences': 'बिना तनख़्वाह ग़ैरहाज़िरी पर कटौती',
-        'Deduction per day (blank = daily salary)': 'रोज़ की कटौती (ख़ाली = दिहाड़ी)',
         'Deduction rate per day': 'रोज़ की कटौती का रेट',
         'Delay Penalty (project-based workers)': 'देरी का जुर्माना (प्रोजेक्ट वाले मज़दूर)',
         'Delete Worker': 'मज़दूर हटाएँ',
@@ -2035,7 +2035,6 @@ TRANSLATIONS = {
         'GST No.': 'जीएसटी नं.',
         'Half Day Grace Window (Minutes)': 'आधे दिन की छूट (मिनट)',
         'Half Day Rate': 'आधे दिन का रेट',
-        'Half day payment amount': 'आधे दिन के भुगतान की रक़म',
         'Half-Day Grace': 'आधे दिन की छूट',
         'Half-day rate remains active for this many minutes after half-shift time':
             'आधी शिफ़्ट के बाद इतने मिनट तक आधे दिन का रेट चलता है',
@@ -2061,7 +2060,7 @@ TRANSLATIONS = {
         'Leave Policy Deductions': 'छुट्टी के नियम से कटौती',
         'Leave Type': 'छुट्टी का प्रकार',
         'Leave allowance (days per month)': 'महीने में मिलने वाली छुट्टी (दिन)',
-        'Leave blank to use the daily salary': 'दिहाड़ी इस्तेमाल करने के लिए ख़ाली छोड़ें',
+        'Empty: daily salary': 'ख़ाली: दिहाड़ी के बराबर',
         'Leave days per month': 'महीने में छुट्टी के दिन',
         'Live Insights': 'लाइव जानकारी',
         'Live Reports': 'लाइव रिपोर्ट',
@@ -2137,7 +2136,7 @@ TRANSLATIONS = {
         'PDF Report': 'PDF रिपोर्ट',
         'Paid monthly leave': 'महीने की तनख़्वाह वाली छुट्टी',
         'Part Time': 'आधा समय',
-        'Password (leave blank to keep current)': 'पासवर्ड (वही रखने के लिए ख़ाली छोड़ें)',
+        'Leave it empty to keep the old one.': 'पुराना ही रखना है तो ख़ाली छोड़ दें।',
         'Payment Information': 'भुगतान की जानकारी',
         'Payment Settings': 'भुगतान की सेटिंग',
         'Payroll Policies': 'वेतन के नियम',
@@ -2236,9 +2235,8 @@ TRANSLATIONS = {
         'e.g. 10 for 10%': 'जैसे 10% के लिए 10',
         'e.g. Approved extra leave': 'जैसे मंज़ूर की गई अतिरिक्त छुट्टी',
         'e.g. Senior Supervisor': 'जैसे वरिष्ठ सुपरवाइज़र',
-        'e.g. Transferred for finishing work': 'जैसे फ़िनिशिंग के काम के लिए तबादला',
-        'e.g., National Holiday, Festival, Company Event':
-            'जैसे राष्ट्रीय छुट्टी, त्योहार, कंपनी का कार्यक्रम',
+        'e.g. finishing work': 'जैसे फ़िनिशिंग का काम',
+        'e.g. Diwali, repair work': 'जैसे दिवाली, मरम्मत',
         'eligible days': 'गिने जाने वाले दिन',
         'per day': 'प्रतिदिन',
         '— No project —': '— कोई प्रोजेक्ट नहीं —',

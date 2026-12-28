@@ -11,7 +11,7 @@
             </a>
             <div>
                 <h1 class="text-xl font-semibold">{{ _('Workers') }}</h1>
-                <div class="text-sm opacity-90">{{ _('Manage Employee Records') }}</div>
+                <div class="text-sm opacity-90">{{ _('Worker records') }}</div>
             </div>
         </div>
         <div class="flex items-center space-x-2">
@@ -20,8 +20,8 @@
                 <i class="fa-solid fa-diagram-project text-lg"></i>
             </a>
             {% endif %}
-            <a href="{{ url_for('add_worker') }}" class="tap-target bg-white/20 backdrop-blur-sm px-4 py-2 rounded-xl text-sm font-medium border border-white/30">
-                <i class="fa-solid fa-plus mr-2"></i>{{ _('Add Worker') }}
+            <a href="{{ url_for('add_worker') }}" class="tap-target bg-white/20 backdrop-blur-sm px-4 py-2 rounded-xl text-sm font-medium border border-white/30" aria-label="{{ _('Add Worker') }}">
+                <i class="fa-solid fa-plus mr-2"></i>{{ _('Add') }}
             </a>
         </div>
     </div>
@@ -33,7 +33,7 @@
             <div class="relative">
                 <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-white/90"></i>
                 <input type="text" name="search" value="{{ search }}" 
-                       placeholder="{{ _('Search by name, ID, or phone...') }}"
+                       placeholder="{{ _('Name, ID or phone') }}"
                        class="w-full pl-10 pr-4 py-3 bg-white/20 backdrop-blur-sm border border-white/30 rounded-xl text-white placeholder-white/70 focus:ring-2 focus:ring-white/50">
             </div>
             <div class="flex space-x-2">
@@ -109,7 +109,7 @@
                 </div>
                 
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center justify-between gap-2 mb-1">
+                    <div class="name-line items-center mb-1">
                         {# The name wraps and the badge keeps its size: on a
                            320px screen a long name was pushing the badge
                            past the edge of the card. #}
@@ -117,8 +117,8 @@
                         <span class="bg-accent/10 text-accent px-2 py-1 rounded-lg text-xs font-medium shrink-0">{{ worker.employee_type|lterm }}</span>
                     </div>
                     <div class="text-sm text-gray-600 mb-2">{{ worker.position }} • {{ worker.department|ldept }}</div>
-                    <div class="flex items-center justify-between">
-                        <div class="text-sm text-gray-500">ID: {{ worker.worker_id }}</div>
+                    <div class="name-line items-center">
+                        <div class="text-sm text-gray-500 whitespace-nowrap">ID: {{ worker.worker_id }}</div>
                         <div class="flex items-center space-x-2">
                             {% if current_user.is_admin %}
                             {% if worker.salary_still_runs %}<span class="inline-block bg-red-100 text-red-700 px-2 py-0.5 rounded-full text-xs font-semibold">{{ _('Write last day') }}</span>{% endif %}

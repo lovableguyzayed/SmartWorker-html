@@ -73,11 +73,11 @@
 
 .ep-stats { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .ep-stat {
-    flex: 1 1 3rem; min-width: 0; text-align: center; padding: 0.4rem 0.2rem;
+    flex: 1 0 auto; min-width: 2.6rem; text-align: center; padding: 0.4rem 0.3rem;
     border-radius: 0.6rem; background: #f9fafb; border: 1px solid #f3f4f6;
 }
 .ep-stat b { display: block; font-size: 1rem; font-variant-numeric: tabular-nums; color: #111827; }
-.ep-stat span { font-size: 0.875rem; color: #6b7280; }
+.ep-stat span { font-size: 0.875rem; color: #6b7280; white-space: nowrap; }
 
 /* A closed day, where the marking controls would otherwise be.
    Red rather than grey: this is a ban, not a disabled state, and the
@@ -169,6 +169,9 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
     font-size: 0.875rem;
     transition: filter 0.12s ease;
 }
+/* Five of them: each as wide as its word asks, so "Half Day" takes from "Late". */
+.ep-pills-five .ep-pill { flex: 1 1 auto; min-width: min-content; padding: 0.15rem 0.125rem; }
+.ep-pills-five .ep-pill span { white-space: normal; }
 .ep-pill::after { content: ''; position: absolute; inset: -0.25rem; }
 .ep-pill:active:not(:disabled) { filter: brightness(0.92); }
 .ep-pill:disabled { opacity: 0.4; }
@@ -287,6 +290,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 .dv-txn { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.45rem 0;
           border-bottom: 1px solid #f5f6f8; font-size: 0.875rem; }
 .dv-txn:last-child { border-bottom: 0; }
+.dv-txn b { white-space: nowrap; }
 .dv-empty { font-size: 0.875rem; color: #6b7280; padding: 0.5rem 0; }
 
 #ep-toasts {
@@ -354,7 +358,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         <div class="att-filters">
             <div class="att-search">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input type="search" name="search" value="{{ search }}" placeholder="{{ _('Search name or ID') }}"
+                <input type="search" name="search" value="{{ search }}" placeholder="{{ _('Name or ID') }}"
                        aria-label="{{ _('Search name or employee ID…') }}">
             </div>
             {% if sites %}
@@ -395,7 +399,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
                             data-act="goneHome" data-act-args='[{{ id }}, {{ name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
 {% endmacro %}
 {% macro pills(id, current_status) %}
-            <div class="ep-pills" data-role="pills">
+            <div class="ep-pills{{ ' ep-pills-five' if current_user.is_admin }}" data-role="pills">
                 {# Half a day cuts pay, so only the owner is offered it. #}
                 {# Absent and leave are the owner's to say too: a munshi had both
                    buttons, and either one only told him so. #}
@@ -742,7 +746,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         <div id="dv-txn" class="hidden p-4 pt-0 space-y-3">
             <label class="block text-sm font-medium text-gray-700">{{ _('Worker') }}
                 <select id="dv-txn-worker" required class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base"><option value="">{{ _('Select worker…') }}</option></select></label>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-3">
                 <label class="block text-sm font-medium text-gray-700">{{ _('Type') }}
                     <select id="dv-txn-type" class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base">
                         {# Wages paid are written on the Transactions screen, with how they were paid. #}

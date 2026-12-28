@@ -23,7 +23,7 @@
     <form method="GET" class="bg-white/15 backdrop-blur-lg rounded-2xl p-3 border border-white/20 space-y-2">
         <div class="relative">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 transform -translate-y-1/2 text-white/60 text-sm"></i>
-            <input type="search" name="search" value="{{ search }}" placeholder="{{ _('Search name or employee ID…') }}"
+            <input type="search" name="search" value="{{ search }}" placeholder="{{ _('Name or ID') }}"
                    class="w-full pl-9 pr-4 py-2.5 bg-white/20 border border-white/30 rounded-xl text-white placeholder-white/50 text-sm focus:ring-2 focus:ring-white/50">
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -44,7 +44,7 @@
            this row used to repeat the same two numbers, in green and rust as
            though being unassigned were an error, and looked pressable
            without being so. #}
-        <div class="grid grid-cols-3 gap-2">
+        <div class="tiles gap-2">
             {% for value, label in [('all', _('All')), ('assigned', _('Assigned')), ('unassigned', _('Unassigned'))] %}
             <button type="submit" name="show" value="{{ value }}"
                     {# The unselected chips ran 3.52:1 — a white veil on the
@@ -211,7 +211,7 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">{{ _('Notes') }} <span class="text-gray-500">{{ _('(optional)') }}</span></label>
-                <input type="text" name="notes" maxlength="200" placeholder="{{ _('e.g. Transferred for finishing work') }}"
+                <input type="text" name="notes" maxlength="200" placeholder="{{ _('e.g. finishing work') }}"
                        class="w-full p-3 border border-lightGray rounded-xl">
             </div>
             <p class="text-[11px] text-gray-500">{{ _('If the worker already has an active assignment, it is closed automatically as a transfer the day before the new start date.') }}</p>

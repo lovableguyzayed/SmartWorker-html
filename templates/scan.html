@@ -27,9 +27,10 @@
 .scan-sub { font-size: 0.875rem; opacity: 0.88; margin-top: 0.15rem; }
 
 .scan-stats {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    /* In one row while the words fit, and in two when they do not: "Present"
+       stood out of its box. */
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.4rem;
     margin-top: 1.1rem;
 }
@@ -37,12 +38,14 @@
     background: rgba(255, 255, 255, 0.14);
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 0.85rem;
+    flex: 1 0 auto;
+    min-width: 2.6rem;
     padding: 0.55rem 0.25rem 0.5rem;
     text-align: center;
     min-height: 3.4rem;
 }
 .scan-stat-num { font-size: 1.25rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.scan-stat-label { font-size: min(0.875rem, 4vw); opacity: 0.85; margin-top: 0.1rem; }
+.scan-stat-label { font-size: min(0.875rem, 4vw); opacity: 0.85; margin-top: 0.1rem; white-space: nowrap; }
 
 /* Camera viewport ------------------------------------------------------- */
 .cam-wrap {

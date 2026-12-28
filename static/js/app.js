@@ -455,10 +455,6 @@ const NativeShell = {
     // The one piece of the document that survives a screen change.
     NAV: 'nav.app-bottom-nav',
 
-    PRELOAD_SCREENS: ['/dashboard', '/workers', '/attendance', '/payroll',
-                      '/transactions', '/assignments', '/settings',
-                      '/notifications', '/closures', '/profile', '/scan', '/dues'],
-
     init() {
         // Remember assets already in the document so swaps never re-run them
         document.querySelectorAll('script[src]').forEach((s) =>
@@ -516,6 +512,7 @@ const NativeShell = {
 
     // After login, warm every main screen into the SW cache so switching
     // between them is instant — even on first visit and even offline later.
+    // Which ones is written on the bar: those this person may open.
     preloadMainScreens() {
         // The service worker empties its pages when somebody signs out, so
         // the next person to sign in needs the screens warmed again.
@@ -528,8 +525,8 @@ const NativeShell = {
         this.keepHome(tabs ? '/dashboard' : '/me');
         if (!tabs) return;
         const run = () => {
-            this.PRELOAD_SCREENS
-                .filter((p) => p !== location.pathname)
+            (tabs.dataset.ahead || '').split(' ')
+                .filter((p) => p && p !== location.pathname)
                 .forEach((path, i) => {
                     setTimeout(() => {
                         fetch(path, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } }).catch(() => {});
@@ -801,7 +798,8 @@ const NativeShell = {
         }
 
         const freshNav = document.querySelector(this.NAV);
-        if (keptNav && freshNav) {
+        // In another language the words on it are new: then the new bar stays.
+        if (keptNav && freshNav && keptNav.textContent.trim() === freshNav.textContent.trim()) {
             this.syncNav(freshNav, keptNav);
             freshNav.replaceWith(keptNav);
         }

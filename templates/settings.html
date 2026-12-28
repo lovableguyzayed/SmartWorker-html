@@ -93,7 +93,7 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Address') }}</label>
                     <textarea name="address" rows="2" class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">{{ company.address or '' if company else '' }}</textarea>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="pair">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Phone') }}</label>
                         <input type="tel" name="phone" maxlength="30" value="{{ company.phone or '' if company else '' }}"
@@ -110,7 +110,7 @@
                     <input type="text" name="website" maxlength="150" value="{{ company.website or '' if company else '' }}"
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="pair">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('GST No.') }} <span class="text-gray-500">{{ _('(optional)') }}</span></label>
                         <input type="text" name="gst_number" maxlength="50" value="{{ company.gst_number or '' if company else '' }}"
@@ -201,7 +201,7 @@
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <input type="text" name="address" id="site-address" placeholder="{{ _('Address (optional)') }}"
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="pair">
                     <input type="text" name="contact_person" maxlength="100" id="site-contact" placeholder="{{ _('Contact person') }}"
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                     <input type="tel" name="contact_phone" maxlength="30" id="site-phone" placeholder="{{ _('Contact phone') }}"
@@ -216,10 +216,10 @@
                  data-ms-item="{{ site.id }}" data-ms-label="{{ site.name }}">
                 <div class="flex items-center justify-between">
                     <div class="flex-1 min-w-0">
-                        <div class="font-semibold text-gray-800 truncate">{{ site.name }}
+                        <div class="font-semibold text-gray-800 break-words">{{ site.name }}
                             {% if site.status == 'archived' %}<span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full ml-1">{{ _('Archived') }}</span>{% endif %}
                         </div>
-                        {% if site.address %}<div class="text-xs text-gray-500 truncate">{{ site.address }}</div>{% endif %}
+                        {% if site.address %}<div class="text-xs text-gray-500 break-words">{{ site.address }}</div>{% endif %}
                         {% if site.contact_person %}<div class="text-xs text-gray-500">{{ site.contact_person }}{% if site.contact_phone %} • {{ site.contact_phone }}{% endif %}</div>{% endif %}
                     </div>
                     <div class="flex items-center space-x-1 ml-2">
@@ -282,7 +282,7 @@
                 </div>
                 <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 space-y-2">
                     <div class="text-xs font-semibold text-orange-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>{{ _('Delay Penalty (project-based workers)') }}</div>
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="space-y-2">
                         <select name="penalty_type" id="project-penalty-type" class="w-full p-2.5 border border-orange-200 rounded-xl text-sm">
                             <option value="none">{{ _('No penalty') }}</option>
                             <option value="fixed">{{ _('Fixed ₹ / delayed day') }}</option>
@@ -306,7 +306,7 @@
                  data-ms-item="{{ project.id }}" data-ms-label="{{ project.name }}">
                 <div class="flex items-center justify-between">
                     <div class="flex-1 min-w-0">
-                        <div class="font-semibold text-gray-800 truncate">{{ project.name }}
+                        <div class="font-semibold text-gray-800 break-words">{{ project.name }}
                             <span class="text-xs px-2 py-0.5 rounded-full ml-1
                                 {{ 'bg-green-100 text-green-700' if project.status == 'active' else ('bg-blue-100 text-blue-700' if project.status == 'completed' else 'bg-gray-200 text-gray-600') }}">
                                 {{ _(project.status|capitalize) }}</span>
@@ -367,7 +367,7 @@
                  data-ms-item="{{ task.id }}" data-ms-label="{{ task.name }}">
                 <div class="flex items-center justify-between">
                     <div class="flex-1 min-w-0">
-                        <div class="font-semibold text-gray-800 truncate">{{ task.name }}
+                        <div class="font-semibold text-gray-800 break-words">{{ task.name }}
                             {% if task.status == 'archived' %}<span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full ml-1">{{ _('Archived') }}</span>{% endif %}
                         </div>
                         <div class="text-xs text-gray-500">{% if task.project %}{{ task.project.name }}{% endif %}{% if task.category %} • {{ task.category }}{% endif %}</div>
@@ -509,7 +509,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Monthly salary basis') }}</label>
-                    <select name="salary_basis" id="sp-basis" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="salary_basis" id="sp-basis" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         <option value="fixed" {{ 'selected' if salary_policy.salary_basis == 'fixed' }}>{{ _('Fixed number of days') }}</option>
                         <option value="calendar" {{ 'selected' if salary_policy.salary_basis == 'calendar' }}>{{ _('Actual calendar days (28/29/30/31)') }}</option>
                     </select>
@@ -533,7 +533,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Round the rate or the month') }}</label>
-                    <select name="rounding_stage" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="rounding_stage" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         {% for key, label in salary_labels.rounding_stage.items() %}
                         <option value="{{ key }}" {{ 'selected' if salary_policy.rounding_stage == key }}>{{ _(label) }}</option>
                         {% endfor %}
@@ -543,7 +543,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Mid-month joining') }}</label>
-                    <select name="joining_mode" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="joining_mode" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         {% for key, label in salary_labels.joining_mode.items() %}
                         <option value="{{ key }}" {{ 'selected' if salary_policy.joining_mode == key }}>{{ _(label) }}</option>
                         {% endfor %}
@@ -553,7 +553,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Salary calculation method') }}</label>
-                    <select name="calculation_method" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="calculation_method" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         {% for key, label in salary_labels.calculation_method.items() %}
                         <option value="{{ key }}" {{ 'selected' if salary_policy.calculation_method == key }}>{{ _(label) }}</option>
                         {% endfor %}
@@ -562,7 +562,7 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Days nobody marked') }}</label>
-                    <select name="unmarked_days" class="w-full p-3 border border-lightGray rounded-xl">
+                    <select name="unmarked_days" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                         {% for key, label in salary_labels.unmarked_days.items() %}
                         <option value="{{ key }}" {{ 'selected' if salary_policy.unmarked_days == key }}>{{ _(label) }}</option>
                         {% endfor %}
@@ -605,7 +605,7 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Deduction rate per day') }}</label>
                         <input type="number" name="deduction_rate" min="0" step="0.01"
                                value="{{ salary_policy.deduction_rate|plain }}"
-                               placeholder="{{ _('Leave blank to use the daily salary') }}" class="w-full p-3 border border-lightGray rounded-xl">
+                               placeholder="{{ _('Empty: daily salary') }}" class="w-full p-3 border border-lightGray rounded-xl">
                         <p class="text-xs text-gray-500 mt-1">{{ _('Blank = deduct at the rounded daily salary.') }}</p>
                     </div>
                 </div>
@@ -629,7 +629,7 @@
                   class="border border-gray-100 rounded-2xl p-3 mb-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="id" value="{{ d.id }}">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-3 items-end">
                     <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1">{{ _('Name on the payslip') }}</label>
                         <input type="text" name="name" value="{{ d.name }}" maxlength="40" required
@@ -645,14 +645,14 @@
                         <input type="number" name="employer_percent" value="{{ d.employer_percent }}" step="0.01" min="0" max="100"
                                class="w-full p-3 border border-lightGray rounded-xl">
                     </div>
-                    <div>
+                    <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1">{{ _('Wage figure (₹)') }}</label>
                         <input type="number" name="ceiling" value="{{ (d.ceiling if d.ceiling is not none else '') or '' }}" step="1" min="0"
                                class="w-full p-3 border border-lightGray rounded-xl">
                     </div>
-                    <div>
+                    <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1">{{ _('What that figure means') }}</label>
-                        <select name="ceiling_mode" class="w-full p-3 border border-lightGray rounded-xl">
+                        <select name="ceiling_mode" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                             <option value="none" {{ 'selected' if d.ceiling_mode == 'none' }}>{{ _('No limit') }}</option>
                             <option value="eligibility" {{ 'selected' if d.ceiling_mode == 'eligibility' }}>{{ _('Above it, nothing is deducted (ESI)') }}</option>
                             <option value="cap" {{ 'selected' if d.ceiling_mode == 'cap' }}>{{ _('Take the % of this much only (PF)') }}</option>
@@ -674,7 +674,7 @@
             <form method="POST" action="{{ url_for('settings_statutory_save') }}"
                   class="border border-dashed border-gray-200 rounded-2xl p-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-3 items-end">
                     <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1">{{ _('Add a deduction') }}</label>
                         <input type="text" name="name" placeholder="ESI" maxlength="40"
@@ -690,14 +690,14 @@
                         <input type="number" name="employer_percent" step="0.01" min="0" max="100" placeholder="3.25"
                                class="w-full p-3 border border-lightGray rounded-xl">
                     </div>
-                    <div>
+                    <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1">{{ _('Wage figure (₹)') }}</label>
                         <input type="number" name="ceiling" step="1" min="0" placeholder="21000"
                                class="w-full p-3 border border-lightGray rounded-xl">
                     </div>
-                    <div>
+                    <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1">{{ _('What that figure means') }}</label>
-                        <select name="ceiling_mode" class="w-full p-3 border border-lightGray rounded-xl">
+                        <select name="ceiling_mode" class="long-choice w-full p-3 border border-lightGray rounded-xl">
                             <option value="none">{{ _('No limit') }}</option>
                             <option value="eligibility">{{ _('Above it, nothing is deducted (ESI)') }}</option>
                             <option value="cap">{{ _('Take the % of this much only (PF)') }}</option>
@@ -756,7 +756,7 @@
                     <div class="col-span-2">
                         <label class="block text-xs font-medium text-gray-700 mb-1" for="min-wage-category">{{ _('Which workers') }}</label>
                         <input type="text" name="category" id="min-wage-category" maxlength="60" list="min-wage-positions"
-                               placeholder="{{ _('Leave blank for every worker') }}"
+                               placeholder="{{ _('Empty: every worker') }}"
                                class="w-full p-3 border border-lightGray rounded-xl">
                         <datalist id="min-wage-positions">
                             {% for position in known_positions %}
@@ -821,8 +821,11 @@
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
                 <input type="tel" name="mobile" maxlength="20" id="att-user-mobile" placeholder="{{ _('Mobile number (login ID)') }}" required
                        class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
-                <input type="password" name="password" id="att-user-password" placeholder="{{ _('Password (leave blank to keep current)') }}"
-                       class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
+                <div>
+                    <input type="password" name="password" id="att-user-password" placeholder="{{ _('Password') }}"
+                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
+                    <p id="att-user-password-note" class="hidden text-xs text-gray-500 mt-1">{{ _('Leave it empty to keep the old one.') }}</p>
+                </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-600 mb-1">{{ _('Assigned Sites') }}</label>
                     <div class="max-h-28 overflow-y-auto border border-lightGray rounded-xl p-2 space-y-1" id="att-user-sites">
@@ -856,7 +859,7 @@
                  data-ms-item="{{ auser.id }}" data-ms-label="{{ auser.full_name }}">
                 <div class="flex items-center justify-between">
                     <div class="flex-1 min-w-0">
-                        <div class="font-semibold text-gray-800 truncate">{{ auser.full_name }}
+                        <div class="font-semibold text-gray-800 break-words">{{ auser.full_name }}
                             <span class="text-xs px-2 py-0.5 rounded-full ml-1 {{ 'bg-green-100 text-green-700' if (auser.status or 'active') == 'active' else 'bg-red-100 text-red-700' }}">
                                 {{ _((auser.status or 'active')|capitalize) }}</span>
                         </div>
@@ -990,6 +993,7 @@ function editAttendanceUser(id, name, mobile, siteIds, projectIds) {
     document.getElementById('att-user-name').value = name;
     document.getElementById('att-user-mobile').value = mobile;
     document.getElementById('att-user-password').value = '';
+    document.getElementById('att-user-password-note').classList.remove('hidden');
     document.querySelectorAll('#att-user-sites input[type="checkbox"]').forEach(cb => {
         cb.checked = siteIds.includes(parseInt(cb.value, 10));
     });

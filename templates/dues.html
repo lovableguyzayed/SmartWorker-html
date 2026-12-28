@@ -99,8 +99,8 @@
     <div id="dues-list" class="space-y-4">
     {% for row in summary.owed %}
     <article data-find-text="{{ row.full_name }} {{ row.worker_id }}" class="bg-white rounded-2xl shadow border border-gray-100 p-4">
-        <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
+        <div class="name-line items-start">
+            <div>
                 <a href="{{ url_for('worker_account', worker_id=row.worker.id) }}"
                    class="font-semibold text-gray-800 block">{{ row.full_name }}</a>
                 <div class="text-xs text-gray-500">

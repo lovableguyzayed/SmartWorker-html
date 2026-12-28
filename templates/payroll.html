@@ -39,7 +39,7 @@
 
 <main class="p-4 pb-8 space-y-6">
     <!-- Summary Tiles -->
-    <section class="grid grid-cols-2 gap-4">
+    <section class="tiles tiles-2 gap-4">
         <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white p-4 rounded-2xl shadow-lg">
             <div class="text-2xl font-bold">{{ totals.total_gross|money0 }}</div>
             <div class="text-sm opacity-90">{{ _('Gross Payroll') }}</div>
@@ -386,7 +386,7 @@
                     </form>
                 </div>
                 {% else %}
-                <span class="text-xs text-gray-500 italic">{{ _('Generate to enable') }}</span>
+                <span class="whole-words text-xs text-gray-500 italic">{{ _('Generate to enable') }}</span>
                 {% endif %}
             </div>
             {% if row.rest > 0.5 %}

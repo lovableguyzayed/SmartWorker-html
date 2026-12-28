@@ -2,7 +2,7 @@
  *
  *   broken  a word with its beginning on one line and its end on the next
  *   out     words that stand out of the button, tile or pill they are in
- *   over    words that lie on other words, or under a coloured dot
+ *   over    words that lie on other words, touch them, or lie under a coloured dot
  *   cut     what a list box or an empty box says does not fit in it
  *   half    a line of which only the upper half can be seen
  *   aside   a column of a table that is off the side of the screen
@@ -24,6 +24,7 @@
     const hidden = (e) => folded(e) || e.closest('.sr-only, .slip-watermark, [data-paper]') || up(e, (n, s) => s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) < 0.05);
     const floats = (e) => up(e, (n, s) => s.position === 'fixed' || s.position === 'sticky');
     const boxOf = (e) => up(e, (n, s) => (s.display === 'inline' ? null : (s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth) > 0) && n));
+    const box = (e) => up(e, (n, s) => s.display !== 'inline' && n);
     const slides = (e) => up(e, (n, s) => s.overflowX === 'auto' || s.overflowX === 'scroll');
     const lidOf = (e) => up(e, (n, s) => s.overflowY === 'hidden' && n);
     const where = (e) => { const c = e.closest('[id]'); return (c ? '#' + c.id + ' ' : '') + e.tagName.toLowerCase() + '.' + String(e.className.baseVal ?? e.className).split(' ').slice(0, 3).join('.'); };
@@ -38,7 +39,8 @@
         if (!t.trim() || ['SCRIPT', 'STYLE', 'OPTION', 'NOSCRIPT', 'TITLE', 'TEMPLATE'].includes(e.tagName) || hidden(e)) continue;
         const range = document.createRange();
         range.selectNodeContents(n);
-        const lid = lidOf(e), floor = lid ? lid.getBoundingClientRect().bottom : Infinity, every = wide(range);
+        // What is cut off is cut off at the inside of the border.
+        const lid = lidOf(e), floor = lid ? lid.getBoundingClientRect().bottom - parseFloat(getComputedStyle(lid).borderBottomWidth) : Infinity, every = wide(range);
         const rects = every.filter((q) => q.top < floor - 6);
         if (!rects.length) continue;
 
@@ -51,10 +53,10 @@
             const at = wide(one).filter((q) => q.top < floor - 6);
             if (at.length && lines(at) > 1) found.broken.push(w[0] + ' in "' + short(t) + '" ' + where(e));
         }
-        const box = boxOf(e);
-        if (box && !slides(e)) {
-            const b = box.getBoundingClientRect(), by = Math.max(Math.max(...rects.map((q) => q.right)) - b.right, b.left - Math.min(...rects.map((q) => q.left)));
-            if (by > 0.3) found.out.push(short(t) + ' by ' + by.toFixed(1) + 'px, ' + where(box));
+        const held = boxOf(e);
+        if (held && !slides(e)) {
+            const b = held.getBoundingClientRect(), by = Math.max(Math.max(...rects.map((q) => q.right)) - b.right, b.left - Math.min(...rects.map((q) => q.left)));
+            if (by > 0.3) found.out.push(short(t) + ' by ' + by.toFixed(1) + 'px, ' + where(held));
         }
         if (lid && every.some((q) => q.top < floor - 3 && q.bottom > floor + 5)) found.half.push(short(t) + ' ' + where(lid));
         if (!floats(e) && !slides(e)) for (const q of rects) seen.push({ n, e, t: short(t), q, tall: 6 });
@@ -72,23 +74,51 @@
             if (a.n === b.n || (a.tall === 2 && b.tall === 2) || (a.tall === 2 && b.e.contains(a.e)) || (b.tall === 2 && a.e.contains(b.e))) continue;
             const x = Math.min(a.q.right, b.q.right) - Math.max(a.q.left, b.q.left), y = Math.min(a.q.bottom, b.q.bottom) - Math.max(a.q.top, b.q.top);
             if (x > 1.5 && y > Math.min(a.tall, b.tall)) found.over.push('"' + a.t + '" and "' + b.t + '" ' + where(a.e));
+            // Two boxes with nothing between their words read as one word.
+            else if (x > -2 && y > 6 && a.tall !== 2 && b.tall !== 2 && box(a.e) !== box(b.e) && !box(a.e).contains(box(b.e)) && !box(b.e).contains(box(a.e))) found.over.push('"' + a.t + '" touches "' + b.t + '" ' + where(a.e));
         }
     }
-    const pen = document.createElement('canvas').getContext('2d');
+    // Every choice of a list box, not only the one that is made now. The arrow
+    // the phone draws takes room of its own: a box that holds only "M" shows how much.
+    const probe = document.createElement('div'), bare = document.createElement('select');
+    bare.add(new Option('M'));
+    for (const e of [probe, bare]) { e.style.cssText = 'position:absolute;visibility:hidden;width:max-content;min-width:0;min-height:0;padding:0;border:0'; document.body.append(e); }
+    probe.textContent = 'M';
+    for (const like of [probe, bare]) like.style.font = '16px sans-serif';
+    const arrow = bare.getBoundingClientRect().width - probe.getBoundingClientRect().width;
     for (const e of document.querySelectorAll('select')) {
-        if (!e.clientWidth || hidden(e) || !e.selectedOptions[0]) continue;
-        const s = getComputedStyle(e), t = e.selectedOptions[0].text.trim();
-        pen.font = s.font;
-        // The arrow the phone draws takes its own room.
-        const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (s.appearance === 'none' ? 0 : 18);
-        if (pen.measureText(t).width > room + 1 && !known.has(t.split(' ')[0])) found.cut.push(t + ', ' + room.toFixed(0) + ' of ' + pen.measureText(t).width.toFixed(0) + 'px, ' + (e.name || e.id));
+        if (!e.clientWidth || hidden(e)) continue;
+        const s = getComputedStyle(e);
+        const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - (s.appearance === 'none' ? 0 : arrow);
+        const tall = e.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom);
+        for (const o of e.options) {
+            const t = o.text.trim();
+            if (!t || t.split(/[\s(]+/).some((w) => known.has(w.replace(/[,.()]/g, '')))) continue;
+            probe.style.font = s.font; probe.style.letterSpacing = s.letterSpacing; probe.style.whiteSpace = s.whiteSpace; probe.style.width = room + 'px'; probe.textContent = t;
+            if (probe.scrollWidth > room + 1.5 || (s.whiteSpace === 'normal' && probe.offsetHeight > tall + 1)) found.cut.push(t + ', room for ' + room.toFixed(0) + 'px' + (o.selected ? '' : ' if it is chosen') + ', ' + (e.name || e.id));
+        }
     }
-    for (const e of document.querySelectorAll('input[placeholder]')) {
-        if (!e.clientWidth || e.value || hidden(e) || ['date', 'time', 'number'].includes(e.type)) continue;
-        e.value = e.placeholder;
+    probe.remove(); bare.remove();
+    // A date or an hour: its box, made as wide as it asks to be, against its box here.
+    for (const e of document.querySelectorAll('input[type=date], input[type=time], input[type=month]')) {
+        if (!e.clientWidth || hidden(e) || getComputedStyle(e).opacity === '0') continue;
+        const free = e.cloneNode();
+        free.removeAttribute('id'); free.removeAttribute('name');
+        for (const [k, v] of [['position', 'absolute'], ['visibility', 'hidden'], ['width', 'max-content'], ['min-width', '0']]) free.style.setProperty(k, v, 'important');
+        e.after(free);
+        const asks = free.offsetWidth;
+        free.remove();
+        if (asks > e.offsetWidth + 1) found.cut.push('a ' + e.type + ' by ' + (asks - e.offsetWidth) + 'px, ' + (e.name || e.id));
+    }
+    // What an empty box asks for, and a number or a code that stands in one.
+    for (const e of document.querySelectorAll('input')) {
+        if (!e.clientWidth || hidden(e) || ['date', 'time', 'month', 'checkbox', 'radio', 'file', 'submit', 'button', 'range'].includes(e.type)) continue;
+        const kept = e.value, type = e.type, says = kept || e.placeholder;
+        if (!says || (kept && /\s/.test(kept))) continue;
+        if (!kept) { if (type === 'number') e.type = 'text'; e.value = says; }
         const not = e.scrollWidth > e.clientWidth + 1;
-        e.value = '';
-        if (not) found.cut.push(e.placeholder + ', ' + (e.name || e.id));
+        if (!kept) { e.value = ''; e.type = type; }
+        if (not) found.cut.push(says + ', ' + (e.name || e.id));
     }
     for (const e of document.querySelectorAll('table')) {
         if (hidden(e) || !e.rows.length) continue;

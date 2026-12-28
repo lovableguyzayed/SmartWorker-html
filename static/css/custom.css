@@ -549,9 +549,11 @@ input:checked + .toggle-slider:before {
        only 24px tall, which is a thin line to hit on a list of fifty.
        Padding, not flex: .name-wrap needs display:-webkit-box for its
        two-line clamp, and changing display would drop the clamp. */
+    /* A border, not padding: the clamp shows whatever is inside the padding,
+       so half of a third line stood under the dots. */
     a.name-wrap, a > .name-wrap {
         min-height: 44px;
-        padding-block: 0.625rem;
+        border-block: 0.625rem solid transparent;
     }
 }
 
@@ -565,6 +567,35 @@ input:checked + .toggle-slider:before {
     border-radius: 0.75rem;
 }
 #mobile-app textarea { min-height: 4.5rem; }
+/* What was chosen from a list is shown whole. A long choice takes a second line
+   in the same box: "Round the month's total, not the daily rate" used to end at
+   "not the". The arrow has room of its own beside the padding. */
+#mobile-app select:not([multiple]) { white-space: normal; padding-block: 0.125rem; padding-right: 0.125rem; }
+
+/* Two boxes side by side while each can hold what is written in it, and one
+   under the other on a phone where they cannot. The boxes stand on one line
+   also when one of the two names above them takes two. */
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem; }
+
+/* A list whose choices are whole sentences: room for two lines of the largest
+   letters too. */
+#mobile-app select.long-choice { min-height: 3.5rem; }
+
+/* A name and the word beside it. The word goes under the name when the name's
+   longest part has no room left. */
+.name-line { display: flex; justify-content: space-between; gap: 0.25rem 0.5rem; }
+@supports (flex-basis: min-content) {
+    .name-line { flex-wrap: wrap; }
+    .name-line > :first-child { flex: 1 1 min-content; min-width: 0; }
+    .name-line > :last-child { margin-left: auto; }
+}
+
+/* Tiles in a row while the longest word and the sum in each have room, and
+   fewer in a row when the phone's letters are bigger. */
+.tiles { display: flex; flex-wrap: wrap; }
+.tiles > * { flex: 1 1 0; min-width: min-content; }
+.tiles-2 > * { flex-basis: calc(50% - 1rem); }
+.whole-words { min-width: min-content !important; overflow-wrap: normal !important; }
 
 /* Primary action button: accent fill, 16px radius, 48px tall.
    Tall dashboard/ID-card tiles are navigation cards, not buttons, and
@@ -947,11 +978,7 @@ body.kb-open nav.app-bottom-nav { display: none; }
    one. Written out here rather than as Tailwind utilities because the build
    is purged and these need to hold.                                      */
 
-.worker-actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-}
+.worker-actions { display: flex; gap: 0.5rem; }
 
 .worker-action {
     flex-direction: column;
@@ -963,7 +990,9 @@ body.kb-open nav.app-bottom-nav { display: none; }
     font-weight: 600;
     line-height: 1.15;
     text-align: center;
-    overflow-wrap: anywhere;
+    /* A third each, unless a word asks for more: "Attendance" does. */
+    flex: 1 1 0;
+    min-width: min-content !important;
     transition: background-color 0.12s ease, color 0.12s ease;
 }
 
@@ -1077,7 +1106,15 @@ body.kb-open nav.app-bottom-nav { display: none; }
 /* Only plain text items: a child that is itself a row (a group of icon
    buttons, an avatar beside a name) or an icon button keeps its own size. */
 .flex.justify-between > :not(.flex):not(.icon-btn):not(button):not(a) { min-width: 0; }
-.flex.justify-between > :last-child:not(.flex):not(.icon-btn) { overflow-wrap: anywhere; }
+.flex.justify-between > :last-child:not(.flex):not(.icon-btn):not(button):not(a) { overflow-wrap: anywhere; }
+/* What the app itself says is never cut in two; the words beside it wrap
+   instead. Hindi words are short and always fitted: in English "Present" came
+   out as "Presen / t", and a sum left its minus on the line above.
+   tests/test_words_fit.py reads every screen for it, in both languages. */
+.flex.justify-between > .rounded-full:last-child:not(.icon-btn),
+.flex.justify-between > .glass-chip:last-child,
+.flex.justify-between > .amount:last-child { flex-shrink: 0; white-space: nowrap; }
+.flex.justify-between > span:first-child:not(.flex):not(.name-wrap) { flex-shrink: 99999; min-width: min-content; margin-right: 0.75rem; overflow-wrap: normal; }
 
 /* Attendance header (docs/audit/mockups, batch 2). Sizes in rem so the
    phone's font setting reaches them; nothing has a fixed height. */
@@ -1098,11 +1135,11 @@ body.kb-open nav.app-bottom-nav { display: none; }
 .att-day input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; }
 .att-day:focus-within { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; }
 .att-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.625rem; }
-.att-search { flex: 999 1 150px; min-width: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.75rem; min-height: 3rem; }
+.att-search { flex: 999 1 9rem; min-width: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.75rem; min-height: 3rem; }
 .att-search i { opacity: 0.75; }
 .att-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #fff; font-size: 0.9375rem; }
 .att-search input::placeholder { color: rgba(255, 255, 255, 0.7); }
-.att-filters select { flex: 1 1 100px; max-width: 100%; min-width: 0; min-height: 3rem; padding: 0 0.75rem; font-size: 0.9375rem; }
+.att-filters select { flex: 1 1 8.5rem; max-width: 100%; min-width: 0; min-height: 3rem; padding: 0 0.75rem; font-size: 0.9375rem; }
 .att-closure { margin-top: 0.625rem; display: flex; gap: 0.5rem; align-items: flex-start; border-radius: 0.75rem; padding: 0.5rem 0.75rem; font-size: 0.875rem; line-height: 1.4; }
 .att-closure.open { background: rgba(249, 115, 22, 0.22); border: 1px solid rgba(251, 146, 60, 0.35); color: #ffedd5; }
 .att-closure.locked { background: rgba(239, 68, 68, 0.22); border: 1px solid rgba(248, 113, 113, 0.35); color: #fee2e2; }
@@ -1112,7 +1149,7 @@ body.kb-open nav.app-bottom-nav { display: none; }
    phone, and a number must not break across lines - so the figure grows
    with the font setting only as far as its tile allows. On a 360px phone
    at normal text these come out at the size they always had. */
-.grid .text-2xl.font-bold { font-size: min(1.5rem, 6.4vw); }
+.grid .text-2xl.font-bold, .tiles .text-2xl.font-bold { font-size: min(1.5rem, 6.4vw); }
 .grid .text-lg.font-bold { font-size: min(1.125rem, 5vw); }
 
 /* Screen headers: back button and title on the left, icon buttons on the
@@ -1121,14 +1158,21 @@ body.kb-open nav.app-bottom-nav { display: none; }
    and wraps; the buttons keep their size. */
 header > .flex.justify-between > .flex:first-child { flex: 1 1 auto; min-width: 0; }
 header > .flex.justify-between > .flex:first-child > div { min-width: 0; }
-header > .flex.justify-between > .flex:first-child h1 { overflow-wrap: anywhere; }
 header > .flex.justify-between > .flex:last-child:not(:first-child) { flex-shrink: 0; }
+/* And when the longest word of the title has no room beside the buttons, they
+   go under it. "Workers" stood there as "Work / ers" on a narrow phone. */
+@supports (flex-basis: min-content) {
+    header > .flex.justify-between { flex-wrap: wrap; row-gap: 0.625rem; }
+    header > .flex.justify-between > .flex:first-child { flex-basis: min-content; }
+    header > .flex.justify-between > :last-child:not(:first-child) { margin-left: auto; }
+}
 
 /* The same for any two-sided row whose left side is itself a group (an
    icon or avatar beside some text): the left side wraps, the right keeps
    its size. */
 .flex.justify-between > .flex:first-child:not(:last-child) { min-width: 0; flex-shrink: 1; }
 .flex.justify-between > .flex:first-child:not(:last-child) > div { min-width: 0; overflow-wrap: anywhere; }
+header > .flex.justify-between > .flex:first-child:not(:last-child) > div { overflow-wrap: break-word; }
 
 /* Printable screens (payslip, worker report) are an A4 sheet inside a
    one-cell table, so the running header repeats on paper. A table grows to

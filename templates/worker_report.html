@@ -121,20 +121,31 @@
     .report-page:not(.pdf-capturing) .report-subtitle,
     .report-page:not(.pdf-capturing) .report-table { font-size: 0.875rem; }
 }
-/* On a phone, not on paper: one column, whole words, and a table of months
-   that is wider than the phone moves sideways inside its own box. */
+/* On a phone, not on paper: one column, whole words, and each row of a table
+   of many columns on two lines: what it is and what it comes to, and under
+   that the rest, each figure with its name. The last column, what he was to be
+   paid, used to stand off the side of the screen. */
 @media screen and (max-width: 599px) {
     .report-page:not(.pdf-capturing) { padding: 1rem; }
     .report-page:not(.pdf-capturing) .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
     .report-page:not(.pdf-capturing) .col-span-2 { grid-column: auto; }
     .report-page:not(.pdf-capturing) .report-head { flex-wrap: wrap; gap: 0.5rem 1rem; }
+    .report-page:not(.pdf-capturing) .report-head > .text-right { margin-left: auto; }
+    .report-page:not(.pdf-capturing) .report-who { gap: 0.75rem; overflow-wrap: normal; }
+    .report-page:not(.pdf-capturing) .report-who > .w-20 { width: 3.5rem; height: 3.5rem; }
+    .report-page:not(.pdf-capturing) .report-who .rounded-full { white-space: nowrap; }
     .report-page:not(.pdf-capturing) .flex.justify-between { gap: 0.75rem; }
     .report-page:not(.pdf-capturing) .flex.justify-between > :last-child { text-align: right; }
-    .report-page:not(.pdf-capturing) .report-wide { overflow-x: auto; }
-    .report-page:not(.pdf-capturing) .report-wide .report-table { table-layout: auto; }
-    .report-page:not(.pdf-capturing) .report-wide th,
-    .report-page:not(.pdf-capturing) .report-wide td { padding-left: 5px; padding-right: 5px; overflow-wrap: normal; word-wrap: normal; }
+    .report-page:not(.pdf-capturing) .report-wide thead,
+    .report-page:not(.pdf-capturing) .report-wide .r-none { display: none; }
+    .report-page:not(.pdf-capturing) .report-wide :is(table, tbody) { display: block; }
+    .report-page:not(.pdf-capturing) .report-wide tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.125rem 0.875rem; padding: 0.5rem 0; border-bottom: 1px solid #e2e8f0; }
+    .report-page:not(.pdf-capturing) .report-wide tr::after { content: ''; order: 2; flex-basis: 100%; }
+    .report-page:not(.pdf-capturing) .report-wide td { order: 3; padding: 0; border: 0; text-align: left; overflow-wrap: break-word; }
     .report-page:not(.pdf-capturing) .report-wide td.num { white-space: nowrap; }
+    .report-page:not(.pdf-capturing) .report-wide td.r-what { order: 0; flex: 1 1 0; font-weight: 600; }
+    .report-page:not(.pdf-capturing) .report-wide td.r-sum { order: 1; margin-left: auto; text-align: right; }
+    .report-page:not(.pdf-capturing) .report-wide td[data-l]::before { content: attr(data-l) ': '; font-weight: 400; color: #64748b; }
 }
 /* While the PDF is being rasterised. html2canvas draws the screen's
    styles, not @media print, so without this the report arrives in the PDF
@@ -232,7 +243,7 @@
     </div>
 
     <!-- Identity -->
-    <div class="flex items-center gap-4 mb-6">
+    <div class="report-who flex items-center gap-4 mb-6">
         {% if worker.profile_image %}
             <img src="{{ worker.profile_image }}" class="w-20 h-20 rounded-xl object-cover border-2 border-primary/20">
         {% else %}
@@ -322,12 +333,12 @@
             <tbody>
                 {% for a in worker.assignments %}
                 <tr>
-                    <td>{{ a.project.name if a.project else '' }}{% if a.project and a.site %} / {% endif %}{{ a.site.name if a.site else '' }}</td>
-                    <td>{{ a.task.name if a.task else '—' }}</td>
-                    <td>{{ a.start_date|ldate('%d %b %y') }}</td>
-                    <td>{{ a.end_date|ldate('%d %b %y') if a.end_date else _('Ongoing') }}</td>
-                    <td>{{ a.worked_days() }}</td>
-                    <td class="capitalize">{{ _(a.status|capitalize) }}</td>
+                    <td class="r-what">{{ a.project.name if a.project else '' }}{% if a.project and a.site %} / {% endif %}{{ a.site.name if a.site else '' }}</td>
+                    <td data-l="{{ _('Task') }}" class="{{ '' if a.task else 'r-none' }}">{{ a.task.name if a.task else '—' }}</td>
+                    <td data-l="{{ _('From') }}">{{ a.start_date|ldate('%d %b %y') }}</td>
+                    <td data-l="{{ _('To') }}">{{ a.end_date|ldate('%d %b %y') if a.end_date else _('Ongoing') }}</td>
+                    <td data-l="{{ _('Days') }}">{{ a.worked_days() }}</td>
+                    <td class="r-sum capitalize">{{ _(a.status|capitalize) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -347,10 +358,10 @@
                 {% for m in worker.modifications %}
                 {% set said = m|lmod %}
                 <tr>
-                    <td>{{ (m.effective_date or m.created_at.date())|ldate('%d %b %y') }}</td>
-                    <td>{{ said.kind }}</td>
-                    <td>{% if said.field %}{{ said.field }}{% if said.old or said.new %}: {{ said.old or '—' }} → {{ said.new or '—' }}{% endif %}{% else %}—{% endif %}</td>
-                    <td>{{ said.note or '—' }}</td>
+                    <td class="r-sum">{{ (m.effective_date or m.created_at.date())|ldate('%d %b %y') }}</td>
+                    <td class="r-what">{{ said.kind }}</td>
+                    <td class="{{ '' if said.field else 'r-none' }}">{% if said.field %}{{ said.field }}{% if said.old or said.new %}: {{ said.old or '—' }} → {{ said.new or '—' }}{% endif %}{% else %}—{% endif %}</td>
+                    <td class="{{ '' if said.note else 'r-none' }}">{{ said.note or '—' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -369,13 +380,13 @@
             <tbody>
                 {% for row in monthly_history %}
                 <tr>
-                    <td>{{ row.label|lmonth }}</td>
-                    <td class="num">{{ row.att.present_days }}</td>
-                    <td class="num">{{ row.att.late_days }}</td>
-                    <td class="num">{{ row.att.absent_days }}</td>
-                    <td class="num">{{ row.att.leave_days }}</td>
-                    <td class="num">{{ row.pay.overtime_minutes }}</td>
-                    <td class="num font-semibold">{{ row.pay.estimated_pay|money }}</td>
+                    <td class="r-what">{{ row.label|lmonth }}</td>
+                    <td data-l="{{ _('P') }}" class="num">{{ row.att.present_days }}</td>
+                    <td data-l="{{ _('L') }}" class="num">{{ row.att.late_days }}</td>
+                    <td data-l="{{ _('A') }}" class="num">{{ row.att.absent_days }}</td>
+                    <td data-l="{{ _('Lv') }}" class="num">{{ row.att.leave_days }}</td>
+                    <td data-l="{{ _('OT') }} ({{ _('min') }})" class="num">{{ row.pay.overtime_minutes }}</td>
+                    <td data-l="{{ _('Net Pay') }}" class="r-sum num font-semibold">{{ row.pay.estimated_pay|money }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -443,11 +454,11 @@
             <tbody>
                 {% for p in payroll_history %}
                 <tr>
-                    <td>{{ _(month_names[p.month - 1]) }} {{ p.year }}<br>{{ p.status|lterm }}</td>
-                    <td class="num">{{ p.present_days }}/{{ p.total_days }}</td>
-                    <td class="num">{{ p.gross_pay|money }}</td>
-                    <td class="num">{{ p.deductions|money }}</td>
-                    <td class="num font-semibold">{{ p.net_pay|money }}</td>
+                    <td class="r-what">{{ _(month_names[p.month - 1]) }} {{ p.year }}<br>{{ p.status|lterm }}</td>
+                    <td data-l="{{ _('Days') }}" class="num">{{ p.present_days }}/{{ p.total_days }}</td>
+                    <td data-l="{{ _('Gross') }}" class="num">{{ p.gross_pay|money }}</td>
+                    <td data-l="{{ _('Deductions') }}" class="num">{{ p.deductions|money }}</td>
+                    <td data-l="{{ _('Net') }}" class="r-sum num font-semibold">{{ p.net_pay|money }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -465,9 +476,9 @@
                 {% for t in all_transactions %}
                 <tr class="{{ 'line-through opacity-50' if t.status == 'cancelled' else '' }}">
                     <td>{{ t.date|ldate('%d %b %y') }}</td>
-                    <td>{{ _(type_labels.get(t.txn_type, t.txn_type)) }}</td>
-                    <td>{{ t|lsaid or '—' }}</td>
-                    <td class="num font-semibold {{ 'text-green-700' if t.is_earning else 'text-red-700' }}">
+                    <td class="r-what">{{ _(type_labels.get(t.txn_type, t.txn_type)) }}</td>
+                    <td class="{{ '' if t|lsaid else 'r-none' }}">{{ t|lsaid or '—' }}</td>
+                    <td class="r-sum num font-semibold {{ 'text-green-700' if t.is_earning else 'text-red-700' }}">
                         {{ '+' if t.is_earning else '−' }}{{ t.amount|money }}
                     </td>
                 </tr>

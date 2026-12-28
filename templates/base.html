@@ -411,8 +411,13 @@
         {% set payroll_active = request.endpoint in ['payroll', 'payroll_slip', 'payroll_preview', 'transactions'] %}
         {% set scan_active = request.endpoint == 'scan' %}
         {% set profile_active = request.endpoint in ['profile', 'settings', 'notifications'] %}
+        {# The screens app.js fetches ahead: only those this person may open. A
+           munshi's phone used to ask for the owner's as well, and was then shown
+           "Access Restricted" for screens nobody had pressed. #}
+        {% set ahead = ['dashboard', 'workers', 'attendance', 'payroll', 'transactions', 'assignments', 'settings', 'notifications', 'closures', 'profile', 'scan', 'dues']
+           if current_user.is_admin else ['dashboard', 'workers', 'attendance', 'profile', 'scan'] %}
         <!-- Bottom Navigation (main screens only) — permanently fixed, never scrolls -->
-        <nav class="app-bottom-nav fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-sm">
+        <nav class="app-bottom-nav fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-sm" data-ahead="{% for screen in ahead %}{{ url_for(screen) }} {% endfor %}">
             <div class="app-bottom-nav-frame">
                 <div class="app-nav-row">
                     <a href="{{ url_for('dashboard') }}" class="app-nav-item transition-colors {{ 'app-nav-item-active' if home_active else '' }}">
