@@ -252,7 +252,7 @@ with sync_playwright() as p:
 server.shutdown()
 
 print('\n== what the server says ==')
-for text in ('Please fill in the name, phone.', 'Attendance unlocked for this closure day.'):
+for text in ('Please fill in the name, phone.', 'Attendance unlocked for this closed day.'):
     check(text, english([i18n.translate_flash(text, 'hi')]), [])
 for note in ('Pro-rata minute-based daily wage applied for 3 day(s) after grace window.',
              'Half-day rate applied for 2 day(s) (half-shift + 20 min grace window).'):

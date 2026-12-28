@@ -213,7 +213,7 @@ for one in (g, h, i):
 check('their figures have not moved', [owed(x)['outstanding'] for x in (g, h, i)],
       [-18000.0, -18000.0, 0.0])
 check('the two with a payment beside the mark are listed', listed(), [g, h])
-check('payroll points to them', '2 month(s) may have one payment counted twice' in
+check('payroll points to them', '2 months may have one payment counted twice' in
       c.get('/payroll').get_data(as_text=True), True)
 c.post('/payroll/%d/twice' % record(g).id, data={'answer': 'same'})
 c.post('/payroll/%d/twice' % record(h).id, data={'answer': 'two'})

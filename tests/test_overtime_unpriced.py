@@ -179,12 +179,12 @@ try:
                                     'password': 'demo12345'})
         page = client.get('/payroll?month=10&year=2026').get_data(as_text=True)
     check('the banner is rendered',
-          'of overtime are recorded this month with no overtime rate'
+          'overtime hours are recorded this month with no overtime rate'
           in page, True)
     check('and the row carries the hours',
-          '52.0 overtime hour(s) unpaid: no rate' in page, True)
+          '52.0 overtime hours unpaid: no rate' in page, True)
     for sentence in (
-        '%(hours)s hour(s) of overtime are recorded this month with no '
+        '%(hours)s overtime hour(s) are recorded this month with no '
         'overtime rate set, for %(count)s worker(s).',
         'Nothing is being paid for those hours. Set an overtime rate on '
         'the worker, or switch overtime off if it is not paid here.',

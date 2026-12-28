@@ -122,10 +122,10 @@ for text in ('Promotion recorded for रामू: Designation: हेल्प�
              'रामू assigned to site खदान 1.', 'रामू assigned to project सड़क.', 'Transaction cancelled. Payroll updates automatically.',
              'Transaction restored.', 'Project restored successfully.', 'Department saved successfully.', 'Task deleted successfully.',
              'Site name is required.', '4 worker(s) marked as absent.', 'रामू is now disabled.', 'Please fill in the name, phone.',
-             'Shift closed successfully. Half-day rate will apply (includes 20 min grace window).', 'Shift closed. Overtime: 45 minutes (₹60.0).',
-             'Shift closed. Overtime: 45 minutes. Minute-based pro-rata daily wage will apply (after 20 min grace window).',
-             'Closed 2 shifts. Overtime banked: 90 minutes.', 'Checked out 1 shift.', 'Marked 3 मज़दूर on leave.', 'Marked 1 worker half day.',
-             'Payroll generated for 6 worker(s) — October 2026. 2 record(s) already had money paid against them and were left untouched.',
+             'Shift closed successfully. Half-day rate will apply (includes 20 min grace window).', 'Shift closed. Overtime: 45 minute(s) (₹60.0).',
+             'Shift closed. Overtime: 45 minute(s). Minute-based pro-rata daily wage will apply (after 20 min grace window).',
+             'Closed 2 shifts. Overtime banked: 90 minute(s).', 'Checked out 1 shift.', 'Marked 3 मज़दूर on leave.', 'Marked 1 worker half day.',
+             'Payroll generated for 6 worker(s) — October 2026. 2 record(s) already had money paid, so nothing was changed there.',
              'रामू: the start of the shift was written, 9:00 AM. If they came just now, press Late.',
              'रामू: the whole shift was written, 9:00 AM to 6:00 PM. Write the time they came in Adjust times.',
              'रामू: the end of the shift was written, 6:00 PM. If that is not right, use Adjust times.',
@@ -137,7 +137,7 @@ check('marked', i18n.translate_flash('3 worker(s) marked as present.', 'hi'), '3
 check('put on a site', i18n.translate_flash('रामू assigned to project सड़क and site खदान 1.', 'hi'), 'रामू को प्रोजेक्ट सड़क और साइट खदान 1 पर लगा दिया।')
 check('marked, one by one', i18n.translate_flash('Attendance marked successfully.', 'hi'), 'हाज़िरी लग गई।')
 check('late', i18n.translate_flash('Check-in captured — 154 min late.', 'hi'), 'आने का समय लिख दिया, 154 मिनट देर से।')
-check('gone home, with overtime', i18n.translate_flash('Shift closed. Overtime: 45 minutes (₹60.0).', 'hi'), '“घर गया” लिख दिया। ओवरटाइम: 45 मिनट (₹60.0)।')
+check('gone home, with overtime', i18n.translate_flash('Shift closed. Overtime: 45 minute(s) (₹60.0).', 'hi'), '“घर गया” लिख दिया। ओवरटाइम: 45 मिनट (₹60.0)।')
 check('payroll', i18n.translate_flash('Payroll generated for 6 worker(s) — October 2026.', 'hi'), 'अक्टूबर 2026: 6 मज़दूरों का वेतन बन गया।')
 check('in English they stay as they are', i18n.translate_flash('Project archived successfully.', 'en'), 'Project archived successfully.')
 

@@ -172,7 +172,7 @@ worker('Tareekh', days=10)
 form = dict(full_name='Zz Tareekh', phone='9811300999', position='Helper', department='Crushing', employee_type='Daily Wage', pay_type='daily',
             daily_rate='500', no_work_no_pay='on')
 said = owner.post('/edit_worker/%d' % ID['Tareekh'], data=dict(form, join_date='2026-12-06'), follow_redirects=True).get_data(as_text=True)
-check('it says how many days fell out', 'was marked present on 5 day(s) before 06 December 2026. Those days add no pay now.' in said)
+check('it says how many days fell out', 'was marked present on 5 days before 06 December 2026. No pay is added for that now.' in said)
 said = owner.post('/edit_worker/%d' % ID['Tareekh'], data=dict(form, join_date='2026-12-01'), follow_redirects=True).get_data(as_text=True)
 check('put back: they are in again, and nothing is said', ('Those days add no pay' in said, account('Tareekh')[0]), (False, 5000.0))
 

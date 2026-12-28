@@ -220,7 +220,7 @@ with sync_playwright() as p:
     tab.answer = False
     tab.locator('[data-act=bulkAction][data-act-args*=close]').tap()
     tab.wait_for_timeout(300)
-    check('"all gone home" asks first, with the number', tab.asked, ['1 are at work. Has everybody gone home? The time now will be written.'])
+    check('"all gone home" asks first, with the number', tab.asked, ['At work now: 1. Has everybody gone home? The time now will be written.'])
     tab.answer = True
 
     print('\n== a screen kept open is renewed, the small forms of a day do not stop it ==')

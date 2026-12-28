@@ -164,8 +164,8 @@ with sync_playwright() as p:
           pg.inner_text('[data-owed-total]')), ('₹150', '₹650'))
     for path in ('/payroll', '/worker/%d' % W[0]):
         go(path)
-        check('%s says what it does not have' % path.split('/')[1], pg.inner_text('#not-in-figures')[:9],
-              '3 entries' if path == '/payroll' else '2 entries')
+        check('%s says what it does not have' % path.split('/')[1], pg.inner_text('#not-in-figures').split('.')[0],
+              'Entries still on this phone: %d' % (3 if path == '/payroll' else 2))
 
     print('\n== attendance with no signal ==')
     go('/dashboard')

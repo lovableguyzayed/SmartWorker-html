@@ -80,7 +80,7 @@ def _reply(messages, success=True, **extra):
 
 
 def _denied():
-    return _reply([_msg('Please contact the Administrator to make changes.',
+    return _reply([_msg('Please ask the owner to make changes.',
                         'restricted')], success=False)
 
 
@@ -244,7 +244,7 @@ def _bulk_attendance(action):
         if action == 'close':
             text = f'Checked out {changed} {_plural(changed, "shift")}.'
             if overtime_total:
-                text += f' Overtime banked: {overtime_total} minutes.'
+                text += f' Overtime banked: {overtime_total} minute(s).'
         else:
             text = f'Marked {changed} {_plural(changed, "worker")} {labels.get(action, action)}.'
         messages.append(_msg(text))
@@ -254,7 +254,7 @@ def _bulk_attendance(action):
     if not messages:
         messages.append(_msg('No records needed updating.', 'info'))
     if skipped_locked:
-        messages.append(_msg(f'{skipped_locked} skipped — locked by a closure day.', 'warning'))
+        messages.append(_msg(f'{skipped_locked} skipped — that day is closed.', 'warning'))
 
     note = R._payroll_lock_note(on_date)
     if note and changed:
@@ -594,14 +594,14 @@ def _bulk_closures(action):
         return _denied()
     rows = ClosureDay.query.filter(ClosureDay.id.in_(_ids())).all() if _ids() else []
     if not rows:
-        return _reply([_msg('No closure days selected.', 'info')], success=False)
+        return _reply([_msg('No closed days selected.', 'info')], success=False)
     n = len(rows)
 
     if action == 'delete':
         for c in rows:
             db.session.delete(c)
         db.session.commit()
-        return _reply([_msg(f'Deleted {n} closure {_plural(n, "day")}.')])
+        return _reply([_msg(f'Deleted {n} closed {_plural(n, "day")}.')])
 
     if action in ('lock', 'unlock'):
         for c in rows:
@@ -610,9 +610,9 @@ def _bulk_closures(action):
         noun = _plural(n, 'day')
         if action == 'lock':
             return _reply([_msg(
-                f'Locked attendance on {n} closure {noun}.')])
+                f'Locked attendance on {n} closed {noun}.')])
         return _reply([_msg(
-            f'Unlocked attendance on {n} closure {noun}.')])
+            f'Unlocked attendance on {n} closed {noun}.')])
 
     return _reply([_msg('Unknown action.', 'error')], success=False)
 

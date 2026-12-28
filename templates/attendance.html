@@ -327,7 +327,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         </a>
         <h1>{{ _('Attendance') }}</h1>
         {% if current_user.is_admin %}
-        <a aria-label="{{ _('Closure days') }}" href="{{ url_for('closures') }}" class="icon-btn bg-white/10 backdrop-blur-sm">
+        <a aria-label="{{ _('Days we are closed') }}" href="{{ url_for('closures') }}" class="icon-btn bg-white/10 backdrop-blur-sm">
             <i class="fa-solid fa-calendar-times text-lg"></i>
         </a>
         {% endif %}
@@ -360,7 +360,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
             <div class="att-search">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" name="search" value="{{ search }}" placeholder="{{ _('Name or ID') }}"
-                       aria-label="{{ _('Search name or employee ID…') }}">
+                       aria-label="{{ _('Search name or worker ID…') }}">
             </div>
             {% if sites %}
             <select name="site" data-act="submit-form" aria-label="{{ _('All sites') }}">
@@ -491,7 +491,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
     <div class="ep-section-label" id="ep-date-label" data-with-names>{{ _('Mark attendance for %(day)s') % {'day': selected_date|ldate('%d %b')} }}</div>
     {% endif %}
     <div class="ep-now" data-with-names>
-        <div class="ep-left" id="ep-box-unmarked"><b id="ep-stat-unmarked" data-count="unmarked" data-base="{{ stats.unmarked }}">{{ stats.unmarked }}</b> <span>{{ _('To mark') }}</span></div>
+        <div class="ep-left" id="ep-box-unmarked"><b id="ep-stat-unmarked" data-count="unmarked" data-base="{{ stats.unmarked }}">{{ stats.unmarked }}</b> <span>{{ _('to mark') }}</span></div>
         {% if current_user.is_admin %}
         <button type="button" data-act="bulkAction" data-act-args='["present"]'>{{ _('The rest: present') }}</button>
         {% endif %}
@@ -557,7 +557,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
                 </span>
                 {% endif %}
                 {% if data.closure and data.closure.allow_attendance and data.attendance and data.attendance.status in ('present', 'late') and data.worker.closure_extra_pay_enabled %}
-                <span class="ep-chip" style="background:#ffedd5;color:#c2410c">{{ _('Closure bonus') }}</span>
+                <span class="ep-chip" style="background:#ffedd5;color:#c2410c">{{ _('Closed day bonus') }}</span>
                 {% endif %}
 
                 {% if data.last_night and not row_locked %}
@@ -645,10 +645,10 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
                 {% endfor %}
             </div>
             <div>
-                <div class="ep-field-label">{{ _('Scan or type employee ID') }}</div>
+                <div class="ep-field-label">{{ _('Scan or type worker ID') }}</div>
                 <form class="ep-quick" data-act="quickMark">
                     <input type="text" id="ep-quick-id" placeholder="CO001" autocomplete="off"
-                           autocapitalize="characters" inputmode="text" aria-label="{{ _('Employee ID') }}">
+                           autocapitalize="characters" inputmode="text" aria-label="{{ _('Worker ID') }}">
                     <button type="submit" id="ep-quick-btn">{{ _('Mark') }}</button>
                 </form>
             </div>
@@ -765,7 +765,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
             </div>
         </div>
         <div id="dv-closed" class="hidden p-4 pt-0 space-y-3">
-            <label class="block text-sm font-medium text-gray-700">{{ _('Closure Reason/Remark') }}
+            <label class="block text-sm font-medium text-gray-700">{{ _('Reason for closing') }}
                 <input id="dv-closed-reason" type="text" maxlength="200" required
                        class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base"></label>
             <label class="block text-sm font-medium text-gray-700">{{ _('Closed for') }}
@@ -1068,7 +1068,7 @@ async function markWorkerById(workerId, status, day, via) {
 var BULK_ASK = {
     present: {{ _('Mark the %n not marked yet as present? Whoever is marked already stays as they are.')|tojson }},
     absent: {{ _('Mark the %n not marked yet as absent? Whoever is marked already stays as they are.')|tojson }},
-    close: {{ _('%n are at work. Has everybody gone home? The time now will be written.')|tojson }}
+    close: {{ _('At work now: %n. Has everybody gone home? The time now will be written.')|tojson }}
 };
 async function bulkAction(action, btn) {
     var n = Number(document.getElementById(action === 'close' ? 'ep-stat-open' : 'ep-stat-unmarked').textContent) || 0;
@@ -1149,11 +1149,11 @@ var DV_TEXT = {
     remove: {{ _('Remove')|tojson }},
     loading: {{ _('Loading day…')|tojson }},
     again: {{ _('Try again')|tojson }},
-    remove_closure: {{ _('Remove this closure?')|tojson }},
-    allow_marking: {{ _('Allow attendance to be marked on this closure day?')|tojson }},
+    remove_closure: {{ _('Remove this closed day?')|tojson }},
+    allow_marking: {{ _('Allow attendance to be marked on this closed day?')|tojson }},
     not_found: {{ _('No matching worker.')|tojson }},
     not_loaded: {{ _('Could not load this day.')|tojson }},
-    add_closure: {{ _('Add closure')|tojson }},
+    add_closure: {{ _('Add closed day')|tojson }},
     close_detail: {{ _('Close day detail')|tojson }},
     // The same words the server paints into the resting panel, so closing
     // the detail puts the screen back exactly where it started.

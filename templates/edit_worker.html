@@ -65,7 +65,7 @@
                 <div class="text-xl font-bold mb-1">{{ worker.full_name }}</div>
                 <div class="text-sm opacity-90 mb-2">{{ worker.position }} • {{ worker.department|ldept }}</div>
                 <div class="flex items-center justify-between">
-                    <div class="text-sm opacity-90">{{ _('Employee ID') }}: {{ worker.worker_id }}</div>
+                    <div class="text-sm opacity-90">{{ _('Worker ID') }}: {{ worker.worker_id }}</div>
                     <div class="flex flex-col items-center">
                         <div class="bg-white/20 backdrop-blur-sm rounded-xl p-3 border border-white/30 mb-1">
                             <i class="fa-solid fa-qrcode text-white text-2xl"></i>
@@ -81,7 +81,7 @@
             <div class="flex-1">
                 <div class="text-base font-semibold mb-1">{{ _('Worker Photo') }}</div>
                 <div id="worker-photo-hint" class="text-xs opacity-90 leading-snug">
-                    {{ _('Tap the camera to add one. The employee ID and QR code are made when you save.') }}
+                    {{ _('Tap the camera to add one. The worker ID and QR code are made when you save.') }}
                 </div>
             </div>
             {% endif %}
@@ -115,7 +115,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Position/Role') }}</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Designation (the work they do)') }}</label>
                     <input type="text" name="position" maxlength="100" value="{{ (worker.position if worker else '') or '' }}" required
                            class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                 </div>
@@ -298,14 +298,14 @@
                     <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Work Details') }}</h2>
                     <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Employee Type') }}</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Worker Type') }}</label>
                     <select name="employee_type" id="employee-type" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                         <option value="">{{ _('Select Type') }}</option>
-                        <option value="Full Time" {{ 'selected' if not worker or worker.employee_type == 'Full Time' }}>{{ _('Full Time') }}</option>
-                        <option value="Part Time" {{ 'selected' if worker and worker.employee_type == 'Part Time' }}>{{ _('Part Time') }}</option>
+                        <option value="Full Time" {{ 'selected' if not worker or worker.employee_type == 'Full Time' }}>{{ _('Full time') }}</option>
+                        <option value="Part Time" {{ 'selected' if worker and worker.employee_type == 'Part Time' }}>{{ _('Part time') }}</option>
                         <option value="Contract" {{ 'selected' if worker and worker.employee_type == 'Contract' }}>{{ _('Contract') }}</option>
                         <option value="Temporary" {{ 'selected' if worker and worker.employee_type == 'Temporary' }}>{{ _('Temporary') }}</option>
-                        <option value="Daily Wage" {{ 'selected' if worker and worker.employee_type == 'Daily Wage' }}>{{ _('Daily Wage') }}</option>
+                        <option value="Daily Wage" {{ 'selected' if worker and worker.employee_type == 'Daily Wage' }}>{{ _('Daily wage') }}</option>
                     </select>
                 </div>
 
@@ -643,7 +643,7 @@
                             <div class="flex items-center justify-between mb-2">
                                 <div class="flex items-center space-x-2">
                                     <i class="fa-solid fa-calendar-xmark text-orange-700"></i>
-                                    <h3 class="text-md font-semibold text-gray-800">{{ _('Closure Day Payment') }}</h3>
+                                    <h3 class="text-md font-semibold text-gray-800">{{ _('Closed Day Payment') }}</h3>
                                 </div>
                                 <label class="relative inline-flex items-center cursor-pointer">
                                     <input type="checkbox" name="closure_extra_pay_enabled" id="closure-extra-pay-toggle"
@@ -652,10 +652,10 @@
                                     <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-orange-300/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
                                 </label>
                             </div>
-                            <p class="text-xs text-gray-500 mb-3">{{ _('Enable extra pay when a worker is present on a closure/holiday day') }}</p>
+                            <p class="text-xs text-gray-500 mb-3">{{ _('Enable extra pay when a worker is present on a closed day') }}</p>
                             <div id="closure-extra-fields" class="space-y-3 hidden">
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Closure Day Calculation Basis') }}</label>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Closed Day Calculation Basis') }}</label>
                                     <div class="space-y-2">
                                         <label class="flex items-start space-x-3 p-3 bg-white rounded-xl border border-orange-200 cursor-pointer">
                                             <input type="radio" name="closure_calculation_method" value="daily_percent"
@@ -696,7 +696,7 @@
                                 </div>
                                 <div class="bg-white rounded-xl p-3 border border-orange-100">
                                     <div class="text-xs font-medium text-orange-700 mb-1">
-                                        <i class="fa-solid fa-circle-info mr-1"></i>{{ _('Half-Day on Closure Day') }}</div>
+                                        <i class="fa-solid fa-circle-info mr-1"></i>{{ _('Half Day on a Closed Day') }}</div>
                                     <div class="text-xs text-gray-500">
                                         {{ _('With the Fixed % method the bonus applies to the half-day base amount. With the Hours or Minutes methods only the time actually logged is used.') }}
                                     </div>

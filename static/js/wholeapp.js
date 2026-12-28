@@ -134,7 +134,7 @@
         var text = say('partHere', 'Coming: {n} of {all} screens').replace('{n}', Object.keys(kept.pages || {}).length)
             .replace('{all}', kept.all || '…');
         if (kept.whole) {
-            text = say('allHere', '{n} screens and {p} photos. Newest: {t}').replace('{n}', kept.all).replace('{p}', kept.photos || 0)
+            text = say('allHere', 'Screens: {n}, photos: {p}. Newest: {t}').replace('{n}', kept.all).replace('{p}', kept.photos || 0)
                 .replace('{t}', new Date(kept.at).toLocaleString(document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN',
                     { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }));
         }

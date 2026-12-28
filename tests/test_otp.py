@@ -146,7 +146,7 @@ try:
             status, body = post(client, '/login/verify-otp',
                                 mobile=MOBILE, otp=wrong)
             check('guess %d is refused and counted' % i,
-                  (status, 'tries left' in (body.get('message') or '')),
+                  (status, bool(re.search(r'\b(1 try|[2-9] tries) left', body.get('message') or ''))),
                   (400, True))
         status, body = post(client, '/login/verify-otp',
                             mobile=MOBILE, otp=wrong)

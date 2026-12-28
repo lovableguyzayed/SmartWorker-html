@@ -150,8 +150,8 @@ def of(items, kind):
 mine = plan(OWNER)
 print('\n== the owner, on the 25th at ten ==')
 check('attendance today: who is left, twice', of(mine, 'attendance')[:2], [
-    ('25 11:00', 'Attendance not marked: 1 workers', 'Press to mark it now.', '/attendance'),
-    ('25 18:00', 'Attendance not marked: 1 workers', 'The day is nearly over. Mark it before it is forgotten.', '/attendance')])
+    ('25 11:00', 'Attendance not marked: 1 worker', 'Press to mark it now.', '/attendance'),
+    ('25 18:00', 'Attendance not marked: 1 worker', 'The day is nearly over. Mark it before it is forgotten.', '/attendance')])
 check('not on the closed day', [x[0] for x in of(mine, 'attendance') if x[0].startswith('27')], [])
 check('gone home not pressed, by name', of(mine, 'still_here')[0],
       ('25 20:00', '"Gone home" is not pressed: 1', 'Zz Ram. Overtime is added only then.', '/attendance'))

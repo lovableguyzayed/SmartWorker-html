@@ -454,7 +454,7 @@
             note.dataset.act = 'showEntries';
             main.prepend(note);
         }
-        note.textContent = syncText('notCounted', '{n} entries are still on this phone. They are not in these figures.')
+        note.textContent = syncText('notCounted', 'Entries still on this phone: {n}. They are not in these figures.')
             .replace('{n}', n);
     }
 

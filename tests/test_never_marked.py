@@ -156,7 +156,7 @@ try:
                                     'password': 'demo12345'})
         page = client.get('/payroll?month=10&year=2026').get_data(as_text=True)
         found = re.search(
-            r'(\d+) worker\(s\) are being paid with no attendance marked',
+            r'(\d+) worker(?: is|s are) being paid with no attendance marked',
             page)
         check('the banner is there', found is not None, True)
         counted = int(found.group(1)) if found else -1

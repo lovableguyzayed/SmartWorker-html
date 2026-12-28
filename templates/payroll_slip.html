@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Payroll Slip') }} — {{ worker.full_name }} {{ _(month_name) }} {{ year }}{% endblock %}
+{% block title %}{{ _('Payslip') }} — {{ worker.full_name }} {{ _(month_name) }} {{ year }}{% endblock %}
 
 {% block head %}
 <script src="{{ url_for('static', filename='vendor/jspdf.umd.min.js') }}"></script>
@@ -235,7 +235,7 @@
                 <i class="fa-solid fa-arrow-left text-lg"></i>
             </a>
             <div>
-                <h1 class="text-xl font-semibold">{{ _('Payroll Slip') }}</h1>
+                <h1 class="text-xl font-semibold">{{ _('Payslip') }}</h1>
                 <div class="text-sm opacity-90">{{ worker.full_name }} · {{ _(month_name) }} {{ year }}</div>
             </div>
         </div>
@@ -483,7 +483,7 @@
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">
                             <i class="fa-solid fa-calendar-xmark text-orange-500 mr-1"></i>
-                            {{ _('Closure Day Bonus') }} ({{ pay_summary.closure_day_breakdown | length }} {{ _('day') }})
+                            {{ _('Closed Day Bonus') }} ({{ _('%(n)s day(s)') % {'n': pay_summary.closure_day_breakdown|length} }})
                         </span>
                         <span class="amount text-sm font-medium text-orange-700">+&#8377;{{ "%.2f"|format(pay_summary.closure_extra_pay) }}</span>
                     </div>
@@ -505,7 +505,7 @@
 
                     {% if pay_summary.leave_deductions > 0 %}
                     <div class="pay-row">
-                        <span class="text-sm text-gray-600">{{ _('Leave Deduction') }}{% if pay_summary.extra_leave_days %} ({{ pay_summary.extra_leave_days|plain }} {{ _('day(s) beyond balance') }}){% endif %}</span>
+                        <span class="text-sm text-gray-600">{{ _('Leave Deduction') }}{% if pay_summary.extra_leave_days %} ({{ _('%(n)s day(s) beyond balance') % {'n': pay_summary.extra_leave_days|plain} }}){% endif %}</span>
                         <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.leave_deductions|money2 }}</span>
                     </div>
                     {% endif %}
@@ -571,7 +571,7 @@
                         <div><div class="text-sm font-bold {{ 'text-red-700' if lb.balance_after < 0 else 'text-blue-700' }}">{{ lb.balance_after|plain }}</div><div class="text-[0.6rem] text-gray-500">{{ _('Remaining') }}</div></div>
                     </div>
                     {% if not lb.carry_forward %}
-                    <p class="text-[0.6rem] text-gray-600 mt-1.5">{{ _('Carry-forward is off, so only this month\'s quota of %(quota)s day(s) is paid. The %(accrued)s day(s) accrued since joining are a record, not days that can be taken.') % {'quota': lb.monthly_quota|plain, 'accrued': lb.balance_before|plain} }}</p>
+                    <p class="text-[0.6rem] text-gray-600 mt-1.5">{{ _('Carry-forward is off, so only this month\'s quota of %(quota)s day(s) is paid. The total since joining, %(accrued)s day(s), is only a record and cannot be taken.') % {'quota': lb.monthly_quota|plain, 'accrued': lb.balance_before|plain} }}</p>
                     {% endif %}
                 </div>
                 {% endif %}
@@ -669,7 +669,7 @@
                     <div class="flex items-center justify-between px-3 py-2 bg-orange-100/60 border-b border-orange-100">
                         <div class="flex items-center space-x-2">
                             <i class="fa-solid fa-calendar-xmark text-orange-700 text-sm"></i>
-                            <span class="text-xs font-semibold text-orange-800 uppercase tracking-wider">{{ _('Closure Day Bonus Breakdown') }}</span>
+                            <span class="text-xs font-semibold text-orange-800 uppercase tracking-wider">{{ _('Closed Day Bonus Breakdown') }}</span>
                         </div>
                         <span class="amount text-xs font-bold text-orange-700">+&#8377;{{ "%.2f"|format(pay_summary.closure_extra_pay) }}</span>
                     </div>
@@ -712,8 +712,8 @@
                         </div>
                         {%- endmacro %}
 
-                        {{ srow(_('Employee'), worker.full_name) }}
-                        {{ srow(_('Employee ID'), worker.worker_id) }}
+                        {{ srow(_('Worker'), worker.full_name) }}
+                        {{ srow(_('Worker ID'), worker.worker_id) }}
                         {{ srow(_('Joining date'), worker.join_date|ldate('%d %b %Y') if worker.join_date else '—') }}
                         {{ srow(_('Monthly fixed salary'), sb.monthly_salary|money2) }}
                         {{ srow(_('Calculation basis'), (_(salary_basis_label) ~ ' (' ~ sb.basis_days ~ ' ' ~ _('days') ~ ')')) }}
@@ -818,7 +818,7 @@
                 </div>
                 <div class="text-center">
                     <div class="border-t border-gray-300 pt-2 mt-6"></div>
-                    <div class="text-xs text-gray-500">{{ _('Employee Signature') }}</div>
+                    <div class="text-xs text-gray-500">{{ _('Worker Signature') }}</div>
                 </div>
             </div>
 

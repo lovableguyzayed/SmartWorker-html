@@ -145,7 +145,7 @@ figures = dict(re.findall(r'<dt[^>]*>([^<]+)</dt>\s*<dd[^>]*>([^<]+)</dd>', page
 check('in numbers', figures, {'Workers': '1', 'Attendance entries, all': '5',
                               'Payments and advances': '1', 'Payroll months': '1',
                               'Other logins (staff and workers)': '3'})
-check('and the money still owed', '₹2,400' in page and 'still owed to 1 workers' in page, True)
+check('and the money still owed', '₹2,400' in page and 'still owed to 1 worker.' in page, True)
 check('and offers the backup first', page.index('/settings/backup') < page.index('del-password'), True)
 check('the profile has the way in', '/account/delete' in owner.get('/profile').get_data(as_text=True), True)
 

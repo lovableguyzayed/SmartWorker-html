@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}{{ _('Custom Closure Days') }} - SmartWorker{% endblock %}
+{% block title %}{{ _('Days we are closed') }} - SmartWorker{% endblock %}
 
 {% block content %}
 <header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 rounded-b-3xl shadow-xl">
@@ -10,8 +10,8 @@
                 <i class="fa-solid fa-arrow-left text-lg"></i>
             </a>
             <div>
-                <h1 class="text-xl font-semibold">{{ _('Closure Days') }}</h1>
-                <div class="text-sm opacity-90">{{ _('Holidays & Scheduled Closures') }}</div>
+                <h1 class="text-xl font-semibold">{{ _('Closed Days') }}</h1>
+                <div class="text-sm opacity-90">{{ _('Holidays & Other Closed Days') }}</div>
             </div>
         </div>
     </div>
@@ -19,7 +19,7 @@
 
 <main class="p-4 pb-8 space-y-6">
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6">
-        <h2 class="text-lg font-semibold text-primary mb-4">{{ _('Add Closure Date') }}</h2>
+        <h2 class="text-lg font-semibold text-primary mb-4">{{ _('Add Closed Day') }}</h2>
 
         <form method="POST" class="space-y-4">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -34,7 +34,7 @@
             </div>
 
             <div>
-                <label class="text-sm font-medium text-gray-700 mb-2 block">{{ _('Closure Reason/Remark') }}</label>
+                <label class="text-sm font-medium text-gray-700 mb-2 block">{{ _('Reason for closing') }}</label>
                 <input type="text" name="reason" maxlength="200" required placeholder="{{ _('e.g. Diwali, repair work') }}"
                        class="w-full p-3 border border-lightGray rounded-2xl focus:border-accent focus:outline-none">
             </div>
@@ -45,7 +45,7 @@
                     <option value="holiday">{{ _('Holiday') }}</option>
                     <option value="national">{{ _('National') }}</option>
                     <option value="company">{{ _('Company') }}</option>
-                    <option value="emergency">{{ _('Emergency Closure') }}</option>
+                    <option value="emergency">{{ _('Emergency closing') }}</option>
                     <option value="maintenance">{{ _('Maintenance') }}</option>
                     <option value="other">{{ _('Other') }}</option>
                 </select>
@@ -105,19 +105,19 @@
 
             <button type="submit" class="w-full bg-accent text-white py-3 rounded-2xl font-semibold hover:bg-blue-600 transition-colors flex items-center justify-center space-x-2">
                 <i class="fa-solid fa-plus"></i>
-                <span>{{ _('Add Closure Date') }}</span>
+                <span>{{ _('Add Closed Day') }}</span>
             </button>
         </form>
     </section>
 
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6">
-        <div class="flex items-center justify-between mb-4">
-            <h2 class="text-lg font-semibold text-primary">{{ _('Scheduled Closures') }}</h2>
-            <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full">{{ closures|length }} {{ _('upcoming') }}</span>
+        <div class="flex items-center justify-between gap-3 mb-4">
+            <h2 class="text-lg font-semibold text-primary">{{ _('Planned Closed Days') }}</h2>
+            <span class="text-xs bg-gray-100 text-gray-600 px-2 py-1 rounded-full whitespace-nowrap">{{ closures|length }} {{ _('upcoming') }}</span>
         </div>
 
         {% if closures %}
-        <div class="space-y-3" data-ms-scope="closures" data-ms-noun="{{ noun('closure day') }}" data-ms-plural="{{ noun('closure days') }}">
+        <div class="space-y-3" data-ms-scope="closures" data-ms-noun="{{ noun('closed day') }}" data-ms-plural="{{ noun('closed days') }}">
             {% for closure in closures %}
             <div class="flex items-center justify-between p-4 rounded-2xl border {{ 'bg-red-50 border-red-100' if not closure.allow_attendance else 'bg-green-50 border-green-100' }}"
                  data-ms-item="{{ closure.id }}" data-ms-label="{{ closure.reason }}">
@@ -151,7 +151,7 @@
                         {% endif %}
                     </div>
                 </div>
-                <form method="POST" action="{{ url_for('delete_closure', closure_id=closure.id) }}" data-confirm="{{ _('Delete this closure date?') }}">
+                <form method="POST" action="{{ url_for('delete_closure', closure_id=closure.id) }}" data-confirm="{{ _('Delete this closed day?') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button aria-label="{{ _('Delete') }}" type="submit" class="text-red-700 hover:text-red-700 p-2">
                         <i class="fa-solid fa-trash text-sm"></i>
@@ -160,7 +160,7 @@
             </div>
             {% endfor %}
         </div>
-        <p class="ms-hint">{{ _('Press and hold a closure day to select several at once.') }}</p>
+        <p class="ms-hint">{{ _('Press and hold a closed day to select several at once.') }}</p>
 
         {% with sel_scope = 'closures',
                 sel_endpoint = url_for('bulk_action', scope='closures'),
@@ -175,7 +175,7 @@
         {% endwith %}
         {% else %}
         <div class="text-center text-gray-500 py-6">
-            {{ _('No closure days configured yet.') }}
+            {{ _('No closed days added yet.') }}
         </div>
         {% endif %}
     </section>

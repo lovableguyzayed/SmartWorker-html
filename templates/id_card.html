@@ -55,7 +55,7 @@
                 <i class="fa-solid fa-arrow-left text-lg"></i>
             </a>
             <div>
-                <h1 class="text-xl font-semibold">{{ _('Employee ID Card') }}</h1>
+                <h1 class="text-xl font-semibold">{{ _('Worker ID Card') }}</h1>
                 <div class="text-sm opacity-90">{{ _('Digital Identity') }}</div>
             </div>
         </div>
@@ -99,7 +99,7 @@
                     <img src="{{ company.logo }}" alt="logo" class="w-10 h-10 mx-auto mb-1 rounded-lg object-contain bg-white/10 p-0.5">
                     {% endif %}
                     <div class="text-xl font-bold text-white mb-1">{{ company.name if company else 'SmartWorker' }}</div>
-                    <div class="idc-pill text-sm text-white/90 bg-white/10 px-3 py-1 rounded-full">{{ _('Employee ID Card') }}</div>
+                    <div class="idc-pill text-sm text-white/90 bg-white/10 px-3 py-1 rounded-full">{{ _('Worker ID Card') }}</div>
                 </div>
                 
                 <!-- Employee Info -->
@@ -186,7 +186,7 @@
         <div class="space-y-3">
             <div class="flex justify-between items-center">
                 <span class="text-gray-600">{{ _('Card Type') }}</span>
-                <span class="font-medium text-gray-800">{{ _('Digital Employee ID') }}</span>
+                <span class="font-medium text-gray-800">{{ _('Digital Worker ID') }}</span>
             </div>
             <div class="flex justify-between items-center">
                 <span class="text-gray-600">{{ _('QR Code Status') }}</span>
@@ -247,8 +247,8 @@
     </div>
 </div>
 
-{% set card_share_text = _('Employee ID Card') ~ ' — ' ~ worker.full_name ~ ' (' ~ worker.worker_id ~ ')' %}
-{% set card_pdf_meta = {'title': _('Employee ID Card') ~ ' — ' ~ worker.full_name ~ ' (' ~ worker.worker_id ~ ')', 'subject': _('Employee ID Card'), 'author': company.name if company else 'SmartWorker', 'creator': 'SmartWorker'} %}
+{% set card_share_text = _('Worker ID Card') ~ ' — ' ~ worker.full_name ~ ' (' ~ worker.worker_id ~ ')' %}
+{% set card_pdf_meta = {'title': _('Worker ID Card') ~ ' — ' ~ worker.full_name ~ ' (' ~ worker.worker_id ~ ')', 'subject': _('Worker ID Card'), 'author': company.name if company else 'SmartWorker', 'creator': 'SmartWorker'} %}
 <script nonce="{{ csp_nonce }}">
 function showDownloadModal() {
     document.getElementById('download-options-modal').classList.remove('hidden');

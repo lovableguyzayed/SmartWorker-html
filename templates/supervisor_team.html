@@ -40,7 +40,7 @@
     {% if not team %}
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-6 text-center">
         <p class="text-sm text-gray-500">
-            {{ _('No workers have been assigned to you yet. Ask the Administrator.') }}
+            {{ _('No workers have been assigned to you yet. Ask the owner.') }}
         </p>
     </section>
     {% endif %}
@@ -162,7 +162,7 @@
     {% include '_language.html' %}
 
     <p class="text-xs text-gray-500 text-center leading-relaxed">
-        {{ _('You can mark present and late. Absences, leave and any correction are the Administrator\'s to make.') }}
+        {{ _('You can mark present and late. Absences, leave and any correction are for the owner to make.') }}
     </p>
 </main>
 {% endblock %}

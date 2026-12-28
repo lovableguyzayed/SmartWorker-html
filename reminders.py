@@ -187,7 +187,7 @@ def attendance(p):
             continue
         left = R.still_to_mark(day)
         if left:
-            title = p.say('Attendance not marked: %(n)s workers', n=left)
+            title = p.say('Attendance not marked: %(n)s worker(s)', n=left)
             p.add(day, time(11, 0), title, p.say('Press to mark it now.'), url, 'am',
                   until=datetime.combine(day, time(17, 59)))
             p.add(day, time(18, 0), title, p.say('The day is nearly over. Mark it before it is forgotten.'),
@@ -236,7 +236,7 @@ def week_account(p):
         if day == p.today and not (days or given):
             continue
         p.add(day, time(19, 0), p.say('This week: %(sum)s given', sum=money.money0(given)),
-              p.say('%(n)s days of attendance in all.', n=days), '/transactions',
+              p.say('%(n)s day(s) of attendance in all.', n=days), '/transactions',
               needs_fresh=day != p.today)
 
 
@@ -259,7 +259,7 @@ def last_month_pay(p):
         if due:
             p.add(day, time(10, 0), p.say('%(month)s wages: %(sum)s to pay',
                                           month=i18n.month_name(month, p.lang), sum=money.money0(total)),
-                  p.say('%(n)s workers are waiting.', n=len(due)),
+                  p.say('%(n)s worker(s) are waiting.', n=len(due)),
                   '/payroll?month=%d&year=%d' % (month, year))
 
 
@@ -292,7 +292,7 @@ def all_dues(p):
         if day.weekday() == 0 and due:
             oldest = min(r['since'] for r in due if r['since']) if any(r['since'] for r in due) else None
             p.add(day, time(9, 30), p.say('Wages still owed: %(sum)s', sum=money.money0(sum(r['owed'] for r in due))),
-                  p.say('%(n)s workers are waiting.', n=len(due)) + (
+                  p.say('%(n)s worker(s) are waiting.', n=len(due)) + (
                       ' ' + p.say('Oldest: %(month)s.', month=i18n.month_name(oldest.month, p.lang)) if oldest else ''),
                   '/dues')
 
@@ -410,7 +410,7 @@ def backup(p):
     for day in p.days:
         age = (day - since.date()).days if since else R.BACKUP_DAYS
         if age >= R.BACKUP_DAYS:
-            p.add(day, time(10, 0), p.say('No backup for %(n)s days', n=age) if last
+            p.add(day, time(10, 0), p.say('No backup for %(n)s day(s)', n=age) if last
                   else p.say('No backup has been taken yet'),
                   p.say('If the server is lost, it is the only copy. Press and download it.'), '/notifications')
 
@@ -538,10 +538,10 @@ def api_reminders():
     if 'on_phone' in off:
         on_phone = None
     else:
-        on_phone = {'title': p.say('%n entries are still on this phone'),
+        on_phone = {'title': p.say('Entries still on this phone: %n'),
                     'body': p.say('They go by themselves when the internet is back. Do not remove the app.'),
                     'back': p.say('The internet is back'),
-                    'open': p.say('Open the app and %n entries will be sent.')}
+                    'open': p.say('Open the app to send what is waiting: %n')}
     response = jsonify({
         'success': True, 'user': str(current_user.id), 'made': _ms(p.now), 'items': items,
         'on_phone': on_phone,

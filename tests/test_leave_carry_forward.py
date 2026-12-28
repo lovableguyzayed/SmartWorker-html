@@ -206,8 +206,8 @@ try:
         "quota is paid. The total above is a record of what went unused, "
         "not days that can be taken now.",
         "Carry-forward is off, so only this month's quota of %(quota)s "
-        "day(s) is paid. The %(accrued)s day(s) accrued since joining are "
-        "a record, not days that can be taken.",
+        "day(s) is paid. The total since joining, %(accrued)s day(s), is "
+        "only a record and cannot be taken.",
         "Carry-forward is off, so only each month's own quota of %(quota)s "
         "day(s) is paid.",
     ):

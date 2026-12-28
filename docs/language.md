@@ -40,6 +40,43 @@ values, for stray quotes that would break an inline `<script>`, and for a
 **repeated key** — a duplicate is legal Python, the later entry silently wins,
 and that is how a payroll badge quietly changes wording.
 
+## English: one name for one thing
+
+| Say | Not |
+|---|---|
+| Worker | Employee |
+| Payslip | Payroll slip |
+| Owner | Administrator, Admin |
+| Designation | Position, Role (of a worker) |
+| Closed day | Closure |
+| they, their, them | he, his, him |
+
+In the code and the database the old names stay (`closure_days`,
+`worker.position`, `role == 'admin'`): only what somebody reads is meant.
+`tests/test_english_words.py` reads every sentence and every screen for them.
+
+**A count.** What is counted is written with `(s)`, once, for every number:
+
+```jinja
+{{ _('%(n)s worker(s) are waiting.') % {'n': n} }}     {# 1 worker is waiting. / 3 workers are waiting. #}
+{{ _('Saved figures are behind for %n worker(s).')|replace('%n', n) }}
+```
+
+`i18n.counted()` says it properly when the figure is put in, and after that
+nobody sees an `(s)`. The verb directly after the noun is changed as well (are,
+were, have); any other verb would stay as it is, so word the sentence without
+one. The same `(s)` in a `flash()`, a JSON message or a reminder is looked after
+too. In a sentence that the phone fills in itself (`%n`, `{n}` in JavaScript)
+there is no such help: write it so that it is right for every number, "Entries
+still on this phone: {n}".
+
+**A sentence that is kept in the database** (a salary note) is not reworded in
+the code: the old rows would be left behind. How it is said today is in
+`_NOTE_PATTERNS_SOURCE['en']`, for old rows and new.
+
+To reword anything else, change the English in the code **and** the key in
+`i18n.py`, and leave the Hindi beside it as it is.
+
 ## Where the language is stored
 
 In the Flask session, not on the user record. A shared site phone can be set

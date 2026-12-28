@@ -33,7 +33,7 @@
     <section data-backup-due class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
         <h2 class="text-base font-semibold text-gray-800">{{ _('Take a backup') }}</h2>
         <p class="text-sm text-gray-600 mt-1">
-            {%- if backup_due.days %}{{ _('The last backup is %(n)s days old.') % {'n': backup_due.days} }}
+            {%- if backup_due.days %}{{ _('The last backup is %(n)s day(s) old.') % {'n': backup_due.days} }}
             {%- else %}{{ _('The app has no record of a backup.') }}{% endif %}
             {{ _('It is the only copy if the server is lost.') }}</p>
         <button type="button" data-export-url="{{ url_for('settings_backup') }}" data-export-saved="{{ url_for('settings_backup_saved') }}"

@@ -209,7 +209,7 @@ check('again: they have it', 'They have these already.' in put(['Ek']))
 
 print('Put back')
 page = owner.post('/settings/shift/undo', follow_redirects=True).get_data(as_text=True)
-check('as it was, to the rupee', [owed('Ek'), owed('Do'), 'Put back on 2 worker(s).' in page], [was['Ek'], was['Do'], True])
+check('as it was, to the rupee', [owed('Ek'), owed('Do'), 'Put back on 2 workers.' in page], [was['Ek'], was['Do'], True])
 check('once', 'Put it back as it was' in owner.get('/settings/shift').get_data(as_text=True), False)
 put(['Ek'], sure=True, start='date', day_='2026-11-01')
 check('from November', owed('Ek'), 3600.0)

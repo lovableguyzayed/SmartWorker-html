@@ -252,7 +252,7 @@
             </a>
             <a href="{{ url_for('closures') }}" class="flex flex-wrap items-center justify-center text-center px-1 py-4 bg-orange-700 text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-calendar-xmark mr-2"></i>
-                {{ _('Closures') }}
+                {{ _('Closed Days') }}
             </a>
             {# What the company owes, which had no screen at all: the running
                account was reachable only one worker at a time, so the total
@@ -342,7 +342,7 @@
     <!-- Upcoming Closures -->
     {% if upcoming_closures %}
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
-        <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Upcoming Closures') }}</h2>
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Upcoming Closed Days') }}</h2>
         <div class="space-y-3">
             {% for closure in upcoming_closures %}
             <div class="flex items-center justify-between p-3 bg-red-50 rounded-xl border border-red-200">

@@ -141,7 +141,7 @@ clear()
 at(18, 30)
 said = mark(munshi, 'present')
 check('after the shift: the whole of it', day(), 'present 09:00-18:00 0')
-check('  the munshi is told whom to tell', '9:00 AM to 6:00 PM. If that is not right, tell the Administrator' in said, True)
+check('  the munshi is told whom to tell', '9:00 AM to 6:00 PM. If that is not right, tell the owner' in said, True)
 owner.post('/api/attendance/bulk', data={'date': TODAY.isoformat(), 'action': 'close'})
 check('  "Close shifts" adds nothing', [day(), pay()], ['present 09:00-18:00 0', (800.0, 0.0)])
 

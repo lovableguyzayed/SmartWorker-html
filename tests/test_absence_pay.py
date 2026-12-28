@@ -185,9 +185,9 @@ check('nobody is asked again', (PAYROLL in words(html), PAYROLL in words(owner.g
                                 reminded()), (False, False, False))
 form = owner.get('/add_worker').get_data(as_text=True)
 check('the worker form says what happens', 'Absent days: 2 free in a month, then the day is cut.' in form)
-check('the slip says why', 'Deduction: 8.5 day(s)' in owner.get('/payroll/slip/%d?month=12&year=2026' % TEN,
+check('the slip says why', 'Deduction: 8.5 days' in owner.get('/payroll/slip/%d?month=12&year=2026' % TEN,
                                                                 follow_redirects=True).get_data(as_text=True)
-      or 'Deduction: 8.5 day(s)' in owner.get('/worker/%d/report' % TEN).get_data(as_text=True))
+      or 'Deduction: 8.5 days' in owner.get('/worker/%d/report' % TEN).get_data(as_text=True))
 settings = owner.get('/settings?tab=salary').get_data(as_text=True)
 check('Settings says it once, and not in two places', ('Cut after 2 free days a month' in settings,
                                                        'type="checkbox" name="absence_deduction_enabled"' in settings), (True, False))

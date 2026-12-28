@@ -192,7 +192,7 @@ with app.app_context():
     db.session.commit()
 page = client.get('/payroll?month=%d&year=%d' % (TODAY.month, TODAY.year)).get_data(as_text=True)
 rows = {n: page[page.index('name-wrap">Zz ' + n):][:2500] for n in ('Poora', 'Aadha', 'Kabhi')}
-said = {n: (re.findall(r'(\d+) unmarked day\(s\) being paid', r.split('name-wrap">Zz ', 2)[1]) or [None])[0]
+said = {n: (re.findall(r'(\d+) unmarked days? being paid', r.split('name-wrap">Zz ', 2)[1]) or [None])[0]
         for n, r in rows.items()}
 check('marked every day: nothing to say', said['Poora'], None)
 if TODAY.day > 1:

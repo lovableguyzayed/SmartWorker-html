@@ -118,7 +118,7 @@ owner, munshi = signed_in(OWNER), signed_in(MUNSHI)
 print('== he worked, was paid in full, and left ==')
 RAM = worker('Ram', days=4, paid=2000)
 check('he is not deleted, and it says what is on record',
-      '4 days of attendance, 0 months of wages and 1 money entries' in delete(RAM), True)
+      'On record: 4 days of attendance, 0 months of wages, 1 money entry.' in delete(RAM), True)
 check('nothing of his is gone', left_of(RAM), (True, 4, 1, 0))
 page = said(owner.get('/worker/%d' % RAM))
 check('his screen has no delete button, and says why',
@@ -155,7 +155,7 @@ KHALI = worker('Khali', month=0)
 delete(KHALI)
 check('also after "generate payroll" wrote him an empty month', left_of(KHALI), (False, 0, 0, 0))
 MAHINA = worker('Mahina', month=9000)
-check('but not with a month that was paid', ('1 months of wages' in delete(MAHINA),
+check('but not with a month that was paid', ('1 month of wages' in delete(MAHINA),
                                              left_of(MAHINA)), (True, (True, 0, 0, 1)))
 
 print('\n== what hung on him ==')

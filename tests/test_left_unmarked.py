@@ -181,8 +181,8 @@ try:
 
     print('\n--- in Hindi too ---')
     for sentence in (
-        '%(count)s worker(s) who have left are being paid for %(days)s '
-        'day(s) nobody marked.',
+        '%(count)s worker(s) have left, but %(days)s unmarked day(s) are '
+        'still being paid.',
         '%(days)s unmarked day(s) being paid',
         'Nobody will mark them absent now, so those days pay themselves. '
         'Mark the days they did not work, or pay a part amount when you '
@@ -197,9 +197,9 @@ try:
                                     'password': 'demo12345'})
         page = client.get('/payroll?month=10&year=2026').get_data(as_text=True)
     check('the banner is rendered',
-          'who have left are being paid for' in page, True)
+          ' have left, but ' in page or ' has left, but ' in page, True)
     check('and the row carries the count',
-          '20 unmarked day(s) being paid' in page, True)
+          '20 unmarked days being paid' in page, True)
 finally:
     scrub()
     with app.app_context():

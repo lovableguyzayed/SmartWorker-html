@@ -1,7 +1,7 @@
 {
   "name": "SmartWorker",
   "short_name": "SmartWorker",
-  "description": "Professional Attendance & Employee Management",
+  "description": "Professional Attendance & Worker Management",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#001F3F",

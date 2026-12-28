@@ -61,13 +61,13 @@
         <{{ tag }} class="cal-cell{{ ' other' if not in_month }}{{ ' closed' if closed }}{{ ' ' ~ status if status }}{{ ' cal-selected' if is_selected }}{{ ' cal-today' if is_today and not is_selected }}"
              {% if linked %}
              href="{{ url_for('attendance', date=cur.isoformat(), search=cal_link_search) }}"
-             aria-label="{{ cur|ldate('%d %B %Y') }}, {{ state }}{% if clo %}, {{ _('Closure Day') }}: {{ clo.reason }}{% endif %} — {{ _('open this date') }}"
+             aria-label="{{ cur|ldate('%d %B %Y') }}, {{ state }}{% if clo %}, {{ _('Closed Day') }}: {{ clo.reason }}{% endif %} — {{ _('open this date') }}"
              {% elif cal_interactive and in_month %}
              role="gridcell"
              tabindex="{{ '0' if is_selected else '-1' }}"
              data-date="{{ cur.isoformat() }}"
              aria-selected="{{ 'true' if is_selected else 'false' }}"
-             aria-label="{{ cur|ldate('%d %B %Y') }}, {{ state }}{% if clo %}, {{ _('Closure Day') }}: {{ clo.reason }}{% endif %}"
+             aria-label="{{ cur|ldate('%d %B %Y') }}, {{ state }}{% if clo %}, {{ _('Closed Day') }}: {{ clo.reason }}{% endif %}"
              {% elif cal_interactive %}
              role="gridcell" aria-hidden="true"
              {% endif %}>

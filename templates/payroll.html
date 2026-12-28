@@ -142,7 +142,7 @@
        the employer's to say. #}
     <section class="bg-amber-50 border border-amber-200 rounded-3xl p-4">
         <p class="text-sm text-amber-900 font-semibold">
-            <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ _('%(hours)s hour(s) of overtime are recorded this month with no overtime rate set, for %(count)s worker(s).') % {'hours': totals.overtime_unpriced_hours, 'count': totals.overtime_unpriced_count} }}
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ _('%(hours)s overtime hour(s) are recorded this month with no overtime rate set, for %(count)s worker(s).') % {'hours': totals.overtime_unpriced_hours, 'count': totals.overtime_unpriced_count} }}
         </p>
         <p class="text-xs text-amber-800 mt-1">{{ _('Nothing is being paid for those hours. Set an overtime rate on the worker, or switch overtime off if it is not paid here.') }}</p>
     </section>
@@ -157,7 +157,7 @@
        it is. #}
     <section class="bg-amber-50 border border-amber-200 rounded-3xl p-4">
         <p class="text-sm text-amber-900 font-semibold">
-            <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ _('%(count)s worker(s) who have left are being paid for %(days)s day(s) nobody marked.') % {'count': totals.left_unmarked_count, 'days': totals.left_unmarked_days} }}
+            <i class="fa-solid fa-triangle-exclamation mr-2"></i>{{ _('%(count)s worker(s) have left, but %(days)s unmarked day(s) are still being paid.') % {'count': totals.left_unmarked_count, 'days': totals.left_unmarked_days} }}
         </p>
         <p class="text-xs text-amber-800 mt-1">{{ _('Nobody will mark them absent now, so those days pay themselves. Mark the days they did not work, or pay a part amount when you hand the money over.') }}</p>
     </section>

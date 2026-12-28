@@ -1017,7 +1017,7 @@ def _say(text):
     return i18n.translate_flash(text, session.get('lang', i18n.DEFAULT_LANGUAGE))
 
 def _too_many(seconds):
-    return _say('Too many attempts. Please try again in %d minutes.'
+    return _say('Too many attempts. Please try again in %d minute(s).'
                 % authguard.minutes(seconds))
 
 def _issue_otp(purpose, mobile):
@@ -1040,7 +1040,7 @@ def _otp_send_gate(purpose, mobile):
         wait = int(float(sent_at) + authguard.OTP_RESEND_SECONDS - now_ist().timestamp())
         if wait > 0:
             return jsonify({'success': False, 'retry_after': wait,
-                            'message': _say('Please wait %d seconds before asking for a new OTP.' % wait)}), 429
+                            'message': _say('Please wait %d second(s) before asking for a new OTP.' % wait)}), 429
     for bucket, key in (('otp_send_mobile', mobile), ('otp_send_ip', authguard.client_ip())):
         wait = authguard.blocked_for(bucket, key)
         if wait:
@@ -1078,7 +1078,7 @@ def _otp_check(purpose, mobile, code):
             return jsonify({'success': False, 'retry_after': wait, 'message': _too_many(wait)}), 429
         # Say what to do and how many goes are left, not just "invalid".
         return jsonify({'success': False, 'tries_left': left,
-                        'message': _say('That code is not right. Check the SMS and try again - %d tries left.' % left)}), 400
+                        'message': _say('That code is not right. Check the SMS and try again - %d try(s) left.' % left)}), 400
     authguard.mark_used(nonce)
     authguard.clear('otp_fail_mobile', mobile)
     return None
@@ -1389,7 +1389,7 @@ def admin_required(view):
     @login_required
     def wrapped(*args, **kwargs):
         if not current_user.is_admin:
-            flash('Please contact the Administrator to make changes.', 'restricted')
+            flash('Please ask the owner to make changes.', 'restricted')
             return redirect(url_for('attendance'))
         return view(*args, **kwargs)
     return wrapped
@@ -1667,7 +1667,7 @@ def login():
         wait = max(authguard.blocked_for('pw_fail_id', id_key),
                    authguard.blocked_for('pw_fail_ip', ip))
         if wait:
-            flash('Too many attempts. Please try again in %d minutes.'
+            flash('Too many attempts. Please try again in %d minute(s).'
                   % authguard.minutes(wait), 'error')
             return render_template('login.html'), 429
 
@@ -1697,7 +1697,7 @@ def login():
                 return render_template('login.html')
 
         if (user.status or 'active') != 'active':
-            flash('This account has been disabled. Please contact the Administrator.', 'error')
+            flash('This account has been disabled. Please ask the owner.', 'error')
             return render_template('login.html')
         authguard.clear('pw_fail_id', id_key)
         sign_in(user)
@@ -1796,7 +1796,7 @@ def login_verify_otp():
     if (user.status or 'active') != 'active':
         return jsonify({
             'success': False,
-            'message': _say('This account has been disabled. Please contact the Administrator.')
+            'message': _say('This account has been disabled. Please ask the owner.')
         }), 403
 
     sign_in(user)
@@ -1961,7 +1961,7 @@ def recover_with_code():
     wait = max(authguard.blocked_for('rc_fail_id', id_key),
                authguard.blocked_for('rc_fail_ip', ip))
     if wait:
-        return again('Too many attempts. Please try again in %d minutes.'
+        return again('Too many attempts. Please try again in %d minute(s).'
                      % authguard.minutes(wait)), 429
     # Said before the code is looked at, so that a slip in the new password
     # does not cost the one use of the code.
@@ -2408,7 +2408,7 @@ def worker_account(worker_id):
     # statement would otherwise be refused their own page. Widening the
     # shared helper would also have widened the attendance screens.
     if not may_see_pay(worker):
-        flash('Please contact the Administrator to make changes.', 'restricted')
+        flash('Please ask the owner to make changes.', 'restricted')
         return redirect(url_for('workers'))
     statement = worker_ledger(worker)
     return render_template('worker_account.html', worker=worker,
@@ -2725,7 +2725,7 @@ def dues_export_xlsx():
                                                if row['has_payment_details']
                                                else 'Missing')))
     totals = {
-        'full_name': 'TOTAL — %d worker(s)' % summary['worker_count'],
+        'full_name': i18n.counted('TOTAL — %d worker(s)' % summary['worker_count']),
         'opening': summary['total_opening'],
         'earned': summary['total_earned'],
         'drawn': summary['total_drawn'],
@@ -2750,7 +2750,8 @@ def dues_export_xlsx():
             title='Took more than they earned — as at %s' % today_ist().strftime('%d %b %Y'),
             subtitle='What is to come back, or to be worked off',
             company=_company_name(),
-            totals={'full_name': 'TOTAL — %d worker(s)' % len(summary['took_more']), 'more': summary['total_took_more']})
+            totals={'full_name': i18n.counted('TOTAL — %d worker(s)' % len(summary['took_more'])),
+                    'more': summary['total_took_more']})
     return _xlsx_response(
         wb, 'wages_owed_%s.xlsx' % today_ist().strftime('%Y_%m_%d'))
 
@@ -2761,7 +2762,7 @@ def worker_profile(worker_id):
     worker = tenant_get_or_404(Worker, worker_id)
 
     if not worker_visible_to_user(worker, current_user):
-        flash('Please contact the Administrator to make changes.', 'restricted')
+        flash('Please ask the owner to make changes.', 'restricted')
         return redirect(url_for('attendance'))
 
     # Get recent attendance
@@ -3862,7 +3863,7 @@ def add_worker():
         worker.employee_type = clean_text(request.form.get('employee_type'), 'employee_type')
         missing = [label for label, value in (
             ('name', worker.full_name), ('phone', worker.phone),
-            ('position', worker.position), ('department', worker.department)) if not value]
+            ('designation', worker.position), ('department', worker.department)) if not value]
         if missing:
             flash('Please fill in the ' + ', '.join(missing) + '.', 'error')
             return redirect(request.url)
@@ -4233,7 +4234,7 @@ def edit_worker(worker_id):
         worker.employee_type = clean_text(request.form.get('employee_type'), 'employee_type')
         missing = [label for label, value in (
             ('name', worker.full_name), ('phone', worker.phone),
-            ('position', worker.position), ('department', worker.department)) if not value]
+            ('designation', worker.position), ('department', worker.department)) if not value]
         if missing:
             flash('Please fill in the ' + ', '.join(missing) + '.', 'error')
             return redirect(request.url)
@@ -4296,7 +4297,7 @@ def edit_worker(worker_id):
                 AttendanceRecord.date >= began, AttendanceRecord.date < worker.pay_start).count()
             if lost:
                 flash(f'{worker.full_name} was marked present on {lost} day(s) before '
-                      f'{worker.join_date.strftime("%d %B %Y")}. Those days add no pay now. '
+                      f'{worker.join_date.strftime("%d %B %Y")}. No pay is added for that now. '
                       f'If that is not right, put the old joining date back.', 'warning')
         # A worker with no rate is accepted on purpose (the rate may not be
         # agreed yet) but they would earn nothing, so say so rather than
@@ -4535,11 +4536,11 @@ def closures():
     if request.method == 'POST':
         closure_date = parse_date_or(request.form.get('date'))
         if not closure_date:
-            flash('Enter a valid closure date.', 'error')
+            flash('Enter a valid date for the closed day.', 'error')
             return redirect(url_for('closures'))
         reason = request.form.get('reason', '').strip()
         if not reason:
-            flash('A closure needs a reason.', 'error')
+            flash('A closed day needs a reason.', 'error')
             return redirect(url_for('closures'))
         closure_type = request.form.get('type', 'holiday').strip().lower()
         if closure_type not in CLOSURE_TYPES:
@@ -4571,7 +4572,7 @@ def closures():
             existing.type = closure_type
             existing.allow_attendance = allow_attendance
             existing.half_day = half_day
-            flash('Closure day updated successfully', 'success')
+            flash('Closed day updated successfully', 'success')
         else:
             closure = ClosureDay()
             closure.date = closure_date
@@ -4583,7 +4584,7 @@ def closures():
             closure.allow_attendance = allow_attendance
             closure.half_day = half_day
             db.session.add(closure)
-            flash('Closure day added successfully', 'success')
+            flash('Closed day added successfully', 'success')
 
         db.session.commit()
         return redirect(url_for('closures'))
@@ -4681,12 +4682,12 @@ def deactivate_worker(worker_id):
     else:
         back = parse_date_or(request.form.get('day')) if 'day' in request.form else today_ist()
         if worker.salary_still_runs:
-            flash('Write his last day first, or his salary will be paid for the time he was away.',
+            flash('Write their last day first, or their salary will be paid for the time they were away.',
                   'error')
             return here
         # The same day is a button pressed by mistake.
         if not back or back > today_ist() or (worker.left_on and back < worker.left_on):
-            flash('Enter the day he came back. It must not be before his last day, nor in the future.',
+            flash('Enter the day they came back. It must not be before their last day, nor in the future.',
                   'error')
             return here
         take_back(worker, back)
@@ -4878,9 +4879,9 @@ def delete_worker(worker_id):
         return redirect(url_for('worker_profile', worker_id=worker.id))
     history = worker_history(worker)
     if any(history.values()):
-        flash('%s cannot be deleted: %d days of attendance, %d months of wages and '
-              '%d money entries are on record. If he has left, press "Deactivate '
-              'Worker". Every record stays.'
+        flash('%s cannot be deleted. On record: %d day(s) of attendance, %d month(s) of '
+              'wages, %d money entry(s). If they have left, press "Deactivate Worker". '
+              'Every record stays.'
               % (name, history['attendance'], history['payroll'],
                  history['transactions']), 'error')
         return redirect(url_for('worker_profile', worker_id=worker.id))
@@ -4895,7 +4896,7 @@ def delete_closure(closure_id):
     closure = tenant_get_or_404(ClosureDay, closure_id)
     db.session.delete(closure)
     db.session.commit()
-    flash('Closure day deleted successfully', 'success')
+    flash('Closed day deleted successfully', 'success')
     return redirect(url_for('closures'))
 
 @app.route('/worker_attendance/<int:worker_id>')
@@ -5098,7 +5099,7 @@ def delete_account():
         key = 'delete-%d' % current_user.id
         wait = authguard.blocked_for('pw_fail_id', key)
         if wait:
-            flash('Too many attempts. Please try again in %d minutes.'
+            flash('Too many attempts. Please try again in %d minute(s).'
                   % authguard.minutes(wait), 'error')
         elif (request.form.get('number') or '').strip() != _delete_number():
             flash('The number did not match. Nothing was deleted.', 'error')
@@ -5276,7 +5277,7 @@ def _said_of(worker, record):
     else:
         said = f'{worker.full_name}: the start of the shift was written, {came}.'
     if not current_user.is_admin:
-        return said + ' If that is not right, tell the Administrator.'
+        return said + ' If that is not right, tell the owner.'
     if record.status == 'late':
         return said + ' Write the time they came in Adjust times.'
     if left:
@@ -5375,7 +5376,7 @@ def _go_home(worker, record, via):
     if wrote == 'end':
         said = f'{worker.full_name}: the end of the shift was written, {_fmt_clock(record.check_out_time)}.'
         return said + (' If that is not right, use Adjust times.' if current_user.is_admin else
-                       ' If that is not right, tell the Administrator.'), 'success'
+                       ' If that is not right, tell the owner.'), 'success'
 
     message = 'Shift closed successfully.'
     if record.overtime_minutes > 0:
@@ -5384,9 +5385,9 @@ def _go_home(worker, record, via):
             units = (float(record.overtime_minutes) if worker.overtime_type == 'minute'
                      else record.overtime_minutes / 60.0)
             overtime_pay = units * float(worker.overtime_rate)
-        message = (f'Shift closed. Overtime: {record.overtime_minutes} minutes '
+        message = (f'Shift closed. Overtime: {record.overtime_minutes} minute(s) '
                    f'(₹{round(overtime_pay, 2)}).' if may_see_pay(worker) else
-                   f'Shift closed. Overtime: {record.overtime_minutes} minutes.')
+                   f'Shift closed. Overtime: {record.overtime_minutes} minute(s).')
 
     _, pay_mode = calculate_daily_wage_for_record(worker, record)
     if pay_mode == 'half_day':
@@ -5485,7 +5486,7 @@ def mark_attendance():
     # Authorized attendance users only record check-ins/check-outs; absent and
     # leave classifications are administrator decisions.
     if not current_user.is_admin and request.form.get('status') not in ('present', 'late', GONE_HOME):
-        flash('Please contact the Administrator to mark absences or leaves.', 'restricted')
+        flash('Please ask the owner to mark absences or leaves.', 'restricted')
         return redirect(redirect_target)
 
     company_lock = next(
@@ -5494,14 +5495,14 @@ def mark_attendance():
     )
     if company_lock:
         flash(
-            f"Attendance is locked on this closure day ({company_lock.reason}).",
+            f"Attendance is locked on this closed day ({company_lock.reason}).",
             'error'
         )
         return redirect(redirect_target)
 
     if 'bulk_action' in request.form:
         if not current_user.is_admin:
-            flash('Please contact the Administrator to make changes.', 'restricted')
+            flash('Please ask the owner to make changes.', 'restricted')
             return redirect(url_for('attendance', date=attendance_date.isoformat()))
         # Bulk attendance marking
         one_at_a_time()
@@ -5550,7 +5551,7 @@ def mark_attendance():
         else:
             flash(f'{done} worker(s) marked as {status}.', 'success')
             if left:
-                flash(f'{left} worker(s) were marked already and stay as they were.', 'info')
+                flash(f'{left} worker(s) were marked already. Nothing was changed for them.', 'info')
         if written:
             flash(REGISTER_NOTE, 'info')
     else:
@@ -5564,7 +5565,7 @@ def mark_attendance():
         worker = tenant_get_or_404(Worker, worker_id)
 
         if not worker_visible_to_user(worker, current_user, on_date=attendance_date):
-            flash('Please contact the Administrator to make changes.', 'restricted')
+            flash('Please ask the owner to make changes.', 'restricted')
             return redirect(url_for('attendance', date=attendance_date.isoformat()))
 
         # He had not joined yet on that date, so there is no day to mark.
@@ -5578,7 +5579,7 @@ def mark_attendance():
         worker_closure = closure_for_worker_on_date(worker, attendance_date, closures_today)
         if worker_closure and not worker_closure.allow_attendance:
             flash(
-                f"Attendance is locked for {worker.full_name} on this closure day ({worker_closure.reason}).",
+                f"Attendance is locked for {worker.full_name} on this closed day ({worker_closure.reason}).",
                 'error'
             )
             return redirect(redirect_target)
@@ -5617,7 +5618,7 @@ def mark_attendance():
                 flash(f'{worker.full_name} is already marked. Nothing was changed.', 'info')
                 return redirect(redirect_target)
             if not current_user.is_admin:
-                flash('Please contact the Administrator to make changes.', 'restricted')
+                flash('Please ask the owner to make changes.', 'restricted')
                 return redirect(redirect_target)
             existing.status = status
             existing.marked_by = current_user.id
@@ -5638,7 +5639,7 @@ def mark_attendance():
             feedback_message = 'Attendance status updated successfully.'
         elif existing and not current_user.is_admin:
             # What the office wrote is the office's to change.
-            flash('Please contact the Administrator to make changes.', 'restricted')
+            flash('Please ask the owner to make changes.', 'restricted')
             return redirect(redirect_target)
         elif existing:
             existing.status = status
@@ -6238,8 +6239,7 @@ def payroll_save():
     db.session.commit()
     message = f'Payroll generated for {saved} worker(s) — {MONTH_NAMES[month - 1]} {year}.'
     if frozen:
-        message += (f' {frozen} record(s) already had money paid against them '
-                    f'and were left untouched.')
+        message += f' {frozen} record(s) already had money paid, so nothing was changed there.'
     flash(message, 'success')
     return redirect(url_for('payroll', month=month, year=year))
 
@@ -6438,7 +6438,7 @@ def payroll_toggle_paid(record_id):
     if done is None:
         db.session.commit()
         flash('%s has already drawn %s for %s, so there is nothing to '
-              'hand over. What is left stands against him in his account '
+              'hand over. What is left stands against them in their account '
               'and comes off next month.'
               % (name, money.money(abs(record.net_pay)), month), 'warning')
         return here
@@ -6819,7 +6819,7 @@ def supervisor_mark():
         flash('That worker is not on your list.', 'error')
         return redirect(back)
     if status not in ('present', 'late', GONE_HOME):
-        flash('Please contact the Administrator to mark absences or leaves.',
+        flash('Please ask the owner to mark absences or leaves.',
               'restricted')
         return redirect(back)
     if on_date > today_ist():
@@ -6831,7 +6831,7 @@ def supervisor_mark():
     closure = next((c for c in ClosureDay.query.filter_by(date=on_date).all()
                     if c.scope in (None, '', 'company') and not c.allow_attendance), None)
     if closure:
-        flash(f'Attendance is locked on this closure day ({closure.reason}).', 'error')
+        flash(f'Attendance is locked on this closed day ({closure.reason}).', 'error')
         return redirect(back)
 
     record = AttendanceRecord.query.filter_by(
@@ -6849,7 +6849,7 @@ def supervisor_mark():
         if _at_work(record) and status in (record.status, 'present'):
             flash(f'{worker.full_name} is already marked. Nothing was changed.', 'info')
         else:
-            flash('Please contact the Administrator to make changes.', 'restricted')
+            flash('Please ask the owner to make changes.', 'restricted')
         return redirect(back)
     assignment = next((a for a in worker.assignments
                        if assignment_active_on(a, on_date)), None)
@@ -6878,7 +6878,7 @@ def supervisor_transaction():
     either way, which is the real check.
     """
     if not current_user.can_record_transactions:
-        flash('Please contact the Administrator to make changes.', 'restricted')
+        flash('Please ask the owner to make changes.', 'restricted')
         return redirect(url_for('supervisor_team'))
 
     worker_id = parse_int(request.form.get('worker_id'), 0)
@@ -6945,7 +6945,7 @@ def worker_home():
     if not worker:
         sign_out()
         flash('This login is not linked to a worker record. '
-              'Please contact the Administrator.', 'error')
+              'Please ask the owner.', 'error')
         return redirect(url_for('login'))
 
     today = today_ist()
@@ -6996,11 +6996,11 @@ def payroll_export():
     # they have no derived daily rate, no basis and no joining-date
     # proration, so a figure there would be meaningless rather than zero.
     writer.writerow([
-        'Worker ID', 'Full Name', 'Department', 'Position',
+        'Worker ID', 'Full Name', 'Department', 'Designation',
         'Pay Type', 'Month', 'Year',
         'Total Marked Days', 'Paid Days',
         'Gross Pay (INR)', 'Deductions (INR)', 'Net Payable (INR)',
-        'Overtime Minutes', 'Closure Bonus (INR)', 'Status',
+        'Overtime Minutes', 'Closed Day Bonus (INR)', 'Status',
         'Joining Date', 'Monthly Salary (INR)', 'Salary Basis', 'Basis Days',
         'Daily Salary Exact (INR)', 'Daily Salary Rounded (INR)',
         'Total Calendar Days', 'Eligible Days',
@@ -7081,7 +7081,7 @@ PAYROLL_COLUMNS = [
     ('Worker ID', 'worker_id', None, 12),
     ('Full Name', 'full_name', None, 26),
     ('Department', 'department', None, 16),
-    ('Position', 'position', None, 18),
+    ('Designation', 'position', None, 18),
     ('Pay Type', 'pay_type', None, 12),
     ('Marked Days', 'marked_days', 'int', 11),
     ('Paid Days', 'paid_days', 'int', 10),
@@ -7089,7 +7089,7 @@ PAYROLL_COLUMNS = [
     ('Deductions', 'deductions', 'money', 13),
     ('Net Payable', 'net_pay', 'money', 15),
     ('Overtime (min)', 'overtime_minutes', 'int', 13),
-    ('Closure Bonus', 'closure_bonus', 'money', 13),
+    ('Closed Day Bonus', 'closure_bonus', 'money', 16),
     ('Status', 'status', None, 11),
     ('Joining Date', 'join_date', 'date', 13),
     ('Monthly Salary', 'monthly_salary', 'money', 14),
@@ -7154,7 +7154,7 @@ def _payroll_export_rows(month, year):
             'salary_deduction': b['deduction_amount'] if b else None,
         })
     summary = {
-        'full_name': 'TOTAL — %d workers' % len(out),
+        'full_name': i18n.counted('TOTAL — %d worker(s)' % len(out)),
         'gross_pay': float(totals['total_gross'] or 0),
         'deductions': float(totals['total_deductions'] or 0),
         'net_pay': float(totals['total_net'] or 0),
@@ -7184,8 +7184,8 @@ def payroll_export_xlsx():
     excel.write_sheet(
         ws, PAYROLL_COLUMNS, rows,
         title='Payroll — %s %d' % (month_name, year),
-        subtitle='Generated %s · %d workers'
-                 % (now_ist().strftime('%d %b %Y, %I:%M %p'), len(rows)),
+        subtitle=i18n.counted('Generated %s · %d worker(s)'
+                              % (now_ist().strftime('%d %b %Y, %I:%M %p'), len(rows))),
         company=_company_name(), totals=totals)
     return _xlsx_response(
         wb, 'payroll_%s_%d.xlsx' % (month_name.lower(), year))
@@ -7195,10 +7195,10 @@ WORKER_COLUMNS = [
     ('Worker ID', 'worker_id', None, 12),
     ('Full Name', 'full_name', None, 26),
     ('Department', 'department', None, 16),
-    ('Position', 'position', None, 18),
+    ('Designation', 'position', None, 18),
     ('Phone', 'phone', None, 14),
     ('Email', 'email', None, 24),
-    ('Employee Type', 'employee_type', None, 14),
+    ('Worker Type', 'employee_type', None, 14),
     ('Join Date', 'join_date', 'date', 13),
     ('Status', 'status', None, 10),
     ('Pay Type', 'pay_type', None, 11),
@@ -7297,13 +7297,13 @@ def export_data_xlsx():
     excel.write_sheet(
         wb.create_sheet('Workers'), WORKER_COLUMNS, worker_rows,
         title='Workers and pay rules',
-        subtitle='Generated %s · %d workers' % (stamp, len(worker_rows)),
+        subtitle=i18n.counted('Generated %s · %d worker(s)' % (stamp, len(worker_rows))),
         company=company)
     excel.write_sheet(
         wb.create_sheet('Attendance'), ATTENDANCE_COLUMNS, attendance_rows,
         title='Attendance records',
-        subtitle='Generated %s · %d records, newest first'
-                 % (stamp, len(attendance_rows)),
+        subtitle=i18n.counted('Generated %s · %d record(s), newest first'
+                              % (stamp, len(attendance_rows))),
         company=company)
     return _xlsx_response(
         wb, 'smartworker_%s.xlsx' % today_ist().isoformat())
@@ -7318,8 +7318,8 @@ def export_data():
     
     # Write header
     writer.writerow([
-        'Worker ID', 'Full Name', 'Department', 'Position', 'Phone', 'Email',
-        'Employee Type', 'Join Date', 'Pay Type', 'Daily Rate', 'Monthly Salary',
+        'Worker ID', 'Full Name', 'Department', 'Designation', 'Phone', 'Email',
+        'Worker Type', 'Join Date', 'Pay Type', 'Daily Rate', 'Monthly Salary',
         'Hourly Rate', 'Project Rate', 'No Work No Pay', 'Half Day Rate', 'Half Day Grace Minutes',
         'Overtime Enabled', 'Overtime Rate', 'Overtime Type',
         'Late Policy Enabled', 'Late Deduction Rate', 'Late Deduction Type',
@@ -8091,7 +8091,7 @@ def transactions_acknowledge(txn_id):
     """
     txn = tenant_get_or_404(WorkerTransaction, txn_id)
     if not may_acknowledge(current_user, txn):
-        flash('Please contact the Administrator to make changes.', 'restricted')
+        flash('Please ask the owner to make changes.', 'restricted')
         return redirect(safe_redirect_target(
             request.form.get('redirect_to'), url_for('dashboard')))
 
@@ -8638,7 +8638,7 @@ def service_worker():
     return response
 
 # ============================================================
-# QR Scanner & Manual Employee ID attendance
+# QR Scanner & Manual Worker ID attendance
 # ============================================================
 
 def _fmt_clock(value):
@@ -8771,12 +8771,12 @@ def scan():
 @app.route('/api/worker_lookup')
 @login_required
 def api_worker_lookup():
-    """Resolve a QR payload or manually typed employee ID to a worker."""
+    """Resolve a QR payload or manually typed worker ID to a worker."""
     code = (request.args.get('code') or '').strip()
     if code.upper().startswith('SMARTWORKER:'):
         code = code.split(':', 1)[1].strip()
     if not code:
-        return jsonify({'success': False, 'message': 'Enter or scan an employee ID.'}), 400
+        return jsonify({'success': False, 'message': 'Enter or scan a worker ID.'}), 400
 
     worker = Worker.query.filter(func.upper(Worker.worker_id) == code.upper()).first()
     # The day he is being marked for: the list can be open on another one.
@@ -8789,7 +8789,7 @@ def api_worker_lookup():
                 or not worker_visible_to_user(worker, current_user, on_date=today)):
             return jsonify({
                 'success': False,
-                'message': 'No matching worker on your site. Check the ID or contact the Administrator.',
+                'message': 'No matching worker on your site. Check the ID or ask the owner.',
             }), 404
     else:
         if not worker:
@@ -8894,7 +8894,7 @@ def _date_editability(on_date):
         ClosureDay.scope.in_(('company', '', None))
     ).filter(ClosureDay.allow_attendance.is_(False)).first()
     if company_lock:
-        return False, 'closure_locked', f'Attendance is locked on this closure day ({company_lock.reason}).'
+        return False, 'closure_locked', f'Attendance is locked on this closed day ({company_lock.reason}).'
     return True, 'ok', ''
 
 
@@ -9178,7 +9178,7 @@ def api_attendance_times():
     if not worker_visible_to_user(worker, current_user, on_date=on_date):
         return jsonify({'success': False,
                         'messages': [{'category': 'restricted',
-                                      'text': 'Please contact the Administrator to make changes.'}],
+                                      'text': 'Please ask the owner to make changes.'}],
                         'day': _day_payload(on_date)}), 200
     if worker.join_date and worker.join_date > on_date:
         return jsonify({'success': False,
@@ -9190,7 +9190,7 @@ def api_attendance_times():
     if worker_closure and not worker_closure.allow_attendance:
         return jsonify({'success': False,
                         'messages': [{'category': 'error',
-                                      'text': f'Attendance is locked for {worker.full_name} on this closure day.'}],
+                                      'text': f'Attendance is locked for {worker.full_name} on this closed day.'}],
                         'day': _day_payload(on_date)}), 200
 
     def _combine(raw):
@@ -9344,30 +9344,30 @@ def api_attendance_closure():
         closure = tenant_get(ClosureDay, parse_int(request.form.get('closure_id')))
         if not closure or closure.date != on_date:
             return jsonify({'success': False,
-                            'messages': [{'category': 'error', 'text': 'Closure not found for this date.'}],
+                            'messages': [{'category': 'error', 'text': 'No closed day was found for this date.'}],
                             'day': _day_payload(on_date)}), 200
         closure.allow_attendance = True
         db.session.commit()
         return jsonify({'success': True,
                         'messages': [{'category': 'success',
-                                      'text': 'Attendance unlocked for this closure day.'}],
+                                      'text': 'Attendance unlocked for this closed day.'}],
                         'day': _day_payload(on_date)})
     if action == 'remove':
         closure = tenant_get(ClosureDay, parse_int(request.form.get('closure_id')))
         if not closure or closure.date != on_date:
             return jsonify({'success': False,
-                            'messages': [{'category': 'error', 'text': 'Closure not found for this date.'}],
+                            'messages': [{'category': 'error', 'text': 'No closed day was found for this date.'}],
                             'day': _day_payload(on_date)}), 200
         db.session.delete(closure)
         db.session.commit()
         return jsonify({'success': True,
-                        'messages': [{'category': 'success', 'text': 'Closure removed.'}],
+                        'messages': [{'category': 'success', 'text': 'Closed day removed.'}],
                         'day': _day_payload(on_date)})
 
     reason = request.form.get('reason', '').strip()
     if not reason:
         return jsonify({'success': False,
-                        'messages': [{'category': 'error', 'text': 'A closure needs a reason.'}],
+                        'messages': [{'category': 'error', 'text': 'A closed day needs a reason.'}],
                         'day': _day_payload(on_date)}), 200
     closure_type = request.form.get('type', 'holiday').strip().lower()
     if closure_type not in CLOSURE_TYPES:
@@ -9384,7 +9384,7 @@ def api_attendance_closure():
     closure.allow_attendance = half_day or request.form.get('allow_attendance') == 'true'
     db.session.commit()
     return jsonify({'success': True,
-                    'messages': [{'category': 'success', 'text': f'Closure added for {on_date.strftime("%d %b %Y")}.'}],
+                    'messages': [{'category': 'success', 'text': f'Closed day added for {on_date.strftime("%d %b %Y")}.'}],
                     'day': _day_payload(on_date)})
 
 
@@ -9445,7 +9445,7 @@ def api_attendance_bulk():
         if closed:
             text_msg = f'Closed {closed} shift{"s" if closed != 1 else ""}.'
             if overtime_total:
-                text_msg += f' Overtime banked: {overtime_total} minutes.'
+                text_msg += f' Overtime banked: {overtime_total} minute(s).'
             messages.append({'category': 'success', 'text': text_msg})
         messages += shifts_closed_later(ends, unknown)
         if not messages:
@@ -9532,7 +9532,7 @@ def api_worker_transaction():
         # and deliberately no hint about whether the worker exists.
         return jsonify({'success': False, 'messages': [
             {'category': 'restricted',
-             'text': 'Please contact the Administrator to make changes.'}]}), 403
+             'text': 'Please ask the owner to make changes.'}]}), 403
 
     txn_type = request.form.get('txn_type', '')
     if txn_type not in TRANSACTION_TYPE_LABELS:
@@ -9625,7 +9625,7 @@ def api_transaction_ack(txn_id):
     txn = tenant_get(WorkerTransaction, txn_id)
     if not txn or not may_acknowledge(current_user, txn):
         return jsonify({'success': False,
-                        'message': 'Please contact the Administrator to '
+                        'message': 'Please ask the owner to '
                                    'make changes.'}), 403
     if txn.status == 'cancelled':
         return jsonify({'success': False,
@@ -10662,12 +10662,15 @@ def _lterm(value):
 
     Lower-cased before the lookup because the same keyword has been
     entered with and without a capital over the years, and an unknown one
-    falls through unchanged rather than disappearing.
+    falls through unchanged rather than disappearing. It stands by itself on
+    the screen, so in English it begins with a capital: "Full time". In the
+    middle of a sentence, |lower after this.
     """
     text = (value or '').strip()
     if not text:
         return text
-    return i18n.translate(text.replace('_', ' ').lower(), _current_lang())
+    said = i18n.translate(text.replace('_', ' ').lower(), _current_lang())
+    return said[0].upper() + said[1:]
 
 
 @app.template_filter('lmod')
@@ -10695,8 +10698,10 @@ def _lmod(change):
     note = change.description or ''
     if note.endswith((' changed', ' marked')) or note.startswith('Attendance '):
         note = ''                                  # the line above says the same
+    # What a field is called on the screens, where it was written down otherwise.
+    named = {'Worker Category': 'Worker Type'}.get(field, field)
     return {'kind': i18n.translate(MOD_KINDS.get(change.mod_type, change.mod_type.replace('_', ' ').capitalize()), lang),
-            'field': i18n.translate(field, lang), 'old': said(change.old_value), 'new': said(change.new_value),
+            'field': i18n.translate(named, lang), 'old': said(change.old_value), 'new': said(change.new_value),
             'note': i18n.translate(note, lang)}
 
 
@@ -10727,7 +10732,7 @@ def _lpolicy(value):
 
 @app.after_request
 def _translate_json_messages(response):
-    """Translate the notices a screen paints from JSON.
+    """Translate the notices a screen paints from JSON. English too: "1 worker".
 
     The attendance day view and the scanner build their own markup in
     JavaScript, so a message in a JSON body lands on the screen verbatim and
@@ -10740,8 +10745,6 @@ def _translate_json_messages(response):
     the template hands those to the script already translated. See
     docs/language.md.
     """
-    if _current_lang() == i18n.DEFAULT_LANGUAGE:
-        return response
     if not response.is_json or response.direct_passthrough:
         return response
     try:
@@ -10819,7 +10822,7 @@ def _tell_the_phone(response):
     refused = [m for m in messages if m['category'] in ('error', 'restricted')]
     if g.get('turned_away') and not refused:
         refused = [{'category': 'restricted',
-                    'text': 'Please contact the Administrator to make changes.'}]
+                    'text': 'Please ask the owner to make changes.'}]
         messages += refused
     # A new worker is in even if his IFSC was not: that is said, and he is not
     # sent again.
@@ -11441,7 +11444,7 @@ def _load_backup(found):
     loaded = done['loaded']
     app.logger.info('Backup loaded into account %s: %s, %d rows left out',
                     me.account_id, loaded, done['left'])
-    flash('Backup loaded: %d workers, %d attendance entries, %d payments.'
+    flash('Backup loaded: %d worker(s), %d attendance entry(s), %d payment(s).'
           % (loaded.get('workers', 0), loaded.get('attendance', 0),
              loaded.get('transactions', 0)), 'success')
     if done['logins']:
@@ -11451,7 +11454,7 @@ def _load_backup(found):
         flash('These logins were not made, because the number or name is already in use: %s.'
               % ', '.join(done['not_made']), 'info')
     if done['left']:
-        flash('%d entries were left out, because their worker is not in the backup.'
+        flash('%d entry(s) were left out, because their worker is not in the backup.'
               % done['left'], 'info')
     return redirect(url_for('dashboard'))
 

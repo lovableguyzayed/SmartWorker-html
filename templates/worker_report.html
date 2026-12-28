@@ -237,7 +237,7 @@
             </div>
         </div>
         <div class="text-right">
-            <div class="text-[0.6rem] uppercase tracking-widest text-gray-500 font-bold">{{ _('Employee Report') }}</div>
+            <div class="text-[0.6rem] uppercase tracking-widest text-gray-500 font-bold">{{ _('Worker Report') }}</div>
             <div class="text-[0.65rem] text-gray-500">{{ today|ldate('%d %B %Y') }}</div>
         </div>
     </div>
@@ -308,7 +308,7 @@
             <div class="report-section-title">{{ _('Leave Balance') }}</div>
             {% if leave_balance %}
             <div class="text-xs space-y-1">
-                <div class="flex justify-between"><span class="text-gray-500">{{ _('Monthly Quota') }}</span><span class="font-medium">{{ leave_balance.monthly_quota|plain }} {{ _('day(s)') }}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">{{ _('Monthly Quota') }}</span><span class="font-medium">{{ _('%(n)s day(s)') % {'n': leave_balance.monthly_quota|plain} }}</span></div>
                 <div class="flex justify-between"><span class="text-gray-500">{{ _('Accrued (since joining)') }}</span><span class="font-medium">{{ leave_balance.accrued_total|plain }}</span></div>
                 <div class="flex justify-between"><span class="text-gray-500">{{ _('Manual Adjustments') }}</span><span class="font-medium">{{ leave_balance.manual_adjustment|plain }}</span></div>
                 <div class="flex justify-between"><span class="text-gray-500">{{ _('Used This Month') }}</span><span class="font-medium">{{ leave_balance.used_this_month|plain }}</span></div>

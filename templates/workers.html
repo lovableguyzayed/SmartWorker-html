@@ -131,7 +131,7 @@
                                 <span class="text-sm font-medium text-green-700">{{ worker.hourly_rate|money }}/{{ _('hour') }}</span>
                             {% elif worker.pay_type == 'project' %}
                                 <span class="text-sm font-medium text-green-700">
-                                    {{ (worker.project_rate|money ~ '/' ~ _('project rate')) if worker.project_rate else _('Project Based') }}
+                                    {{ _('%(sum)s/project') % {'sum': worker.project_rate|money} if worker.project_rate else _('Project Based') }}
                                 </span>
                             {% endif %}
                             {% endif %}
@@ -209,9 +209,9 @@
             sel_actions = [
                 {'id': 'activate',   'label': 'Activate',   'icon': 'fa-play',   'style': 'good'},
                 {'id': 'deactivate', 'label': 'Deactivate', 'icon': 'fa-pause',  'style': 'warn',
-                 'confirm': _('Deactivate %n worker(s)? They will stop appearing in attendance. Every record stays.')},
+                 'confirm': _('Deactivate %n %s? They will stop appearing in attendance. Every record stays.')},
                 {'id': 'delete',     'label': 'Delete',     'icon': 'fa-trash',  'style': 'danger',
-                 'confirm': _('Delete %n worker(s)? Only names added by mistake are deleted. Anyone with attendance or money on record stays.')},
+                 'confirm': _('Delete %n %s? Only names added by mistake are deleted. Anyone with attendance or money on record stays.')},
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}

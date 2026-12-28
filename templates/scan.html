@@ -230,6 +230,8 @@
 .scan-toast-error   { background: #dc2626; }
 .scan-toast-info    { background: #2563eb; }
 .scan-toast-warning { background: #d97706; }
+/* The ID typed here is in capitals, the "e.g." before it is not. */
+#manual-id::placeholder { text-transform: none; }
 </style>
 {% endblock %}
 
@@ -285,7 +287,7 @@
 
     <!-- Manual entry fallback (kept: the only way in when a camera is blocked) -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
-        <h2 class="text-sm font-semibold text-gray-800 mb-3"><i class="fa-solid fa-keyboard mr-2 text-accent"></i>{{ _('Enter Employee ID') }}</h2>
+        <h2 class="text-sm font-semibold text-gray-800 mb-3"><i class="fa-solid fa-keyboard mr-2 text-accent"></i>{{ _('Enter Worker ID') }}</h2>
         <form data-act="lookupManual" class="flex gap-2">
             {# min-w-0, or the input keeps its ~20-character intrinsic
                width and pushes the search button off a 320px screen. #}
@@ -432,7 +434,7 @@ var SCAN_TEXT = {
     checked_out: {{ _('out %s')|tojson }},
     shift_open: {{ _('shift open')|tojson }},
     not_marked: {{ _('Not marked today yet')|tojson }},
-    closure: {{ _('Closure day: %s — attendance is locked.')|tojson }},
+    closure: {{ _('Closed day: %s — attendance is locked.')|tojson }},
     check_in: {{ _('Check in')|tojson }},
     last_night: {{ _('At work since yesterday, %s')|tojson }},
     check_out: {{ _('Check out')|tojson }},
@@ -523,7 +525,7 @@ async function startScanner() {
     } catch (e) {
         setIdle({{ _('Scanner unavailable')|tojson }});
         setStatus({{ _("Couldn't load the scanner. Check your connection, "
-                       "or enter the Employee ID below.")|tojson }});
+                       "or enter the worker ID below.")|tojson }});
         return;
     }
     try {

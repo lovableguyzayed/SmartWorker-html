@@ -296,7 +296,7 @@ modify('PuranaNaya', 750, date(2026, 12, 1))
 check('raised again: both old months still at 700', [month('PuranaNaya', n) for n in (10, 11, 12)],
       [7000.0, 7000.0, 11250.0])
 bell = owner.get('/notifications').get_data(as_text=True)
-check('behind the bell, three of them', 'Rate changed earlier: 3 worker(s)' in bell)
+check('behind the bell, three of them', 'Rate changed earlier: 3 workers' in bell)
 check('not on Home', 'Rate changed earlier' in owner.get('/dashboard').get_data(as_text=True), False)
 page = owner.get('/payroll/old-rates').get_data(as_text=True)
 card = re.search(r'data-old-rate="%d".*?</section>' % ID['Purana'], page, re.S).group(0)
