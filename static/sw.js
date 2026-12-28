@@ -30,14 +30,15 @@ function signInScreen() {
   return caches.match('/login', { ignoreVary: true });
 }
 
-// The first screen of whoever is signed in. If it is here, somebody is: pages
-// go when they sign out.
+// The first screen of whoever is signed in, and those they work on. If one is
+// here, somebody is signed in: pages go when they sign out.
 const HOMES = ['/dashboard', '/me'];
+const WORKPLACES = ['/attendance', '/scan', '/me/team'];
 
-async function homeOnPhone() {
+async function onPhone(screens) {
   const cache = await caches.open(CACHE_NAME);
-  for (const home of HOMES) {
-    if (await cache.match(home, { ignoreVary: true })) return home;
+  for (const screen of screens) {
+    if (await cache.match(screen, { ignoreVary: true })) return screen;
   }
   return null;
 }
@@ -45,7 +46,7 @@ async function homeOnPhone() {
 // Asked for a screen this phone does not have, with no signal. It used to be
 // the sign-in screen, which told somebody signed in that they were not.
 async function nothingKept() {
-  if (!(await homeOnPhone())) return signInScreen();
+  if (!(await onPhone([...HOMES, ...WORKPLACES]))) return signInScreen();
   return new Response(`<!doctype html><html lang="hi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>SmartWorker</title>
 <style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;
@@ -387,11 +388,15 @@ self.addEventListener('fetch', (event) => {
   // be read off yesterday's copy. Nor a worker's form: it is sent back whole,
   // so a wage changed on another phone would be changed back by saving it.
   // The address the app is opened at. Whoever is signed in goes straight to
-  // their first screen, off the phone; the server is asked behind it.
+  // their first screen, off the phone; the server is asked behind it. With no
+  // signal and that one not here, to one they can work on.
   if (isPageRequest && url.pathname === '/') {
-    event.respondWith(homeOnPhone().then((home) => (home
+    event.respondWith(onPhone(HOMES).then((home) => (home
       ? Response.redirect(home, 302)
-      : fetch(request).then((res) => cachePage(request, res, epoch)).catch(nothingKept))));
+      : fetch(request).then((res) => cachePage(request, res, epoch)).catch(async () => {
+        const other = await onPhone(WORKPLACES);
+        return other ? Response.redirect(other, 302) : nothingKept();
+      }))));
     return;
   }
 

@@ -505,15 +505,28 @@ const NativeShell = {
         document.addEventListener('page:load', () => this.preloadMainScreens());
     },
 
+    /* The first screen after signing in is the answer to the sign-in form, and
+     * such an answer is not kept (sw.js). When the signal went, somebody who had
+     * signed in that morning was asked to do it again, which nobody can without
+     * one: on his first day a munshi could mark nobody. */
+    async keepHome(home) {
+        if (window.caches && await caches.match(home, { ignoreVary: true }).catch(() => null)) return;
+        fetch(home, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } }).catch(() => {});
+    },
+
     // After login, warm every main screen into the SW cache so switching
     // between them is instant — even on first visit and even offline later.
     preloadMainScreens() {
         // The service worker empties its pages when somebody signs out, so
         // the next person to sign in needs the screens warmed again.
         if (location.pathname === '/login') sessionStorage.removeItem('sw-preloaded');
-        if (!document.querySelector('nav.app-bottom-nav')) return;
+        const tabs = document.querySelector('nav.app-bottom-nav');
+        // A worker has no tabs, and one screen that is his.
+        if (!tabs && location.pathname !== '/me') return;
         if (sessionStorage.getItem('sw-preloaded')) return;
         sessionStorage.setItem('sw-preloaded', '1');
+        this.keepHome(tabs ? '/dashboard' : '/me');
+        if (!tabs) return;
         const run = () => {
             this.PRELOAD_SCREENS
                 .filter((p) => p !== location.pathname)
