@@ -52,7 +52,7 @@ with app.test_client() as admin:
                                'password': 'demo12345'}, follow_redirects=True)
     page = admin.post('/worker/%d/login' % IDS['boss'],
                       follow_redirects=True).get_data(as_text=True)
-    PASSWORD = re.search(r'password (\d{6})', page).group(1)
+    PASSWORD = re.search(r'Password: (\d{6})', page).group(1)
 
     # Grant attendance only, and deliberately try to put the supervisor on
     # their own team.
@@ -286,7 +286,7 @@ with app.test_client() as admin:
                                'password': 'demo12345'}, follow_redirects=True)
     page = admin.post('/worker/%d/login' % IDS['a'],
                       follow_redirects=True).get_data(as_text=True)
-    PLAIN_PW = re.search(r'password (\d{6})', page).group(1)
+    PLAIN_PW = re.search(r'Password: (\d{6})', page).group(1)
 with app.app_context():
     PLAIN_PHONE = db.session.get(m.Worker, IDS['a']).phone
 

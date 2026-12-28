@@ -12,6 +12,7 @@ import secrets
 import tempfile
 import time
 import calendar as _cal
+from collections import Counter
 from datetime import datetime, date, timedelta
 from decimal import Decimal
 from functools import wraps
@@ -4261,27 +4262,33 @@ def attendance():
             if worker.id in eve and not _at_work(attendance):
                 nights[worker.id] = last_night(worker, eve)
 
-    # Whoever is on site right now goes to the top of the list.
+    # Whom nobody has marked comes first (the owner, step 47): it is what the
+    # screen is opened for, and with those at work on top the men still to
+    # come were further down each time it was opened again. Then whoever is
+    # at work, checked in and not out, whose shift has still to be closed.
+    # Then the rest. Whoever is still on last night's shift leads his group.
     #
-    # An open shift — checked in, not yet checked out — is this app's own
-    # word for "currently working", and it is the one group on the roster
-    # that is time-critical: those are the people whose shift has to be
-    # closed before overtime can be banked, and on a two-shift crusher
-    # they are a handful of names inside a roll of hundreds. Sorted here
-    # rather than in the template because the list is paged, and a worker
-    # on site who sorts onto page 3 by name is exactly as lost as before.
-    #
+    # Sorted here rather than in the template because the list is paged.
     # sort() is stable, so inside each group the roster's own ordering
     # (roster_query) is untouched.
-    def _on_shift(row):
-        rec = row[1]
-        return bool(rec and rec.check_in_time and not rec.check_out_time)
+    def _group(row):
+        record = row[1]
+        if record is None:
+            return 'left'
+        return 'at_work' if record.check_in_time and not record.check_out_time else 'marked'
 
-    visible_rows.sort(key=lambda row: 0 if _on_shift(row) else 1 if nights.get(row[0].id) else 2)
-    open_count = sum(1 for row in visible_rows if _on_shift(row))
+    order = {'left': 0, 'at_work': 1, 'marked': 2}
+    visible_rows.sort(key=lambda row: (order[_group(row)], not nights.get(row[0].id)))
+    groups = Counter(_group(row) for row in visible_rows)
 
+    # Where this page begins, and not its number: whoever has been marked on it
+    # since it came is at the end of the list by now, so the next one begins
+    # that much earlier (#ep-next in the template). By number it would have
+    # stepped over as many who still have to be marked.
     total_rows = len(visible_rows)
-    start = (page - 1) * ATTENDANCE_PER_PAGE
+    start = parse_int(request.args.get('start'), (page - 1) * ATTENDANCE_PER_PAGE)
+    if not 0 <= start < total_rows:
+        start = 0
     page_rows = visible_rows[start:start + ATTENDANCE_PER_PAGE]
 
     for worker, attendance, assignment in page_rows:
@@ -4304,10 +4311,9 @@ def attendance():
             'attendance': attendance,
             'assignment': assignment,
             'closure': closure_for_worker_on_date(worker, selected_date, closures_today),
-            # Drives the "Currently working" group header; the same test the
-            # sort above used, so the heading can never land on the wrong row.
-            'on_shift': bool(attendance and attendance.check_in_time
-                             and not attendance.check_out_time),
+            # The same as the sort above used, so a heading can never land on
+            # the wrong row.
+            'group': _group((worker, attendance)),
             'wage': wage,
             'pay_mode': pay_mode,
             'overtime_pay': overtime_pay,
@@ -4360,13 +4366,12 @@ def attendance():
     day_marks = {}
     return render_template('attendance.html',
                          attendance_data=attendance_data,
-                         page=page,
-                         has_prev=page > 1,
-                         has_next=start + ATTENDANCE_PER_PAGE < total_rows,
+                         prev_start=max(0, start - ATTENDANCE_PER_PAGE) if start else None,
+                         next_start=start + ATTENDANCE_PER_PAGE if start + ATTENDANCE_PER_PAGE < total_rows else None,
                          shown_from=start + 1 if attendance_data else 0,
                          shown_to=start + len(attendance_data),
                          total_rows=total_rows,
-                         open_count=open_count,
+                         groups=groups,
                          selected_date=selected_date,
                          today=today_ist(),
                          stats=_scan_stats(selected_date, day_marks),
@@ -6541,10 +6546,10 @@ def worker_create_login(worker_id):
     login.set_password(password)
     db.session.commit()
 
-    # Shown once, in a flash, and never stored in readable form.
-    flash(f'Login ready for {worker.full_name}. '
-          f'Username {worker.phone}, password {password}. '
-          f'Write it down — it cannot be shown again.', 'success')
+    # Shown once, and never stored in readable form. It stays until it is
+    # closed (base.html, 'keep'): it was gone after five seconds.
+    flash(f'Login ready for {worker.full_name}.\nUsername: {worker.phone}\nPassword: {password}\n'
+          f'Write it down — it cannot be shown again.', 'keep')
     return redirect(url_for('worker_profile', worker_id=worker_id))
 
 
@@ -8451,6 +8456,7 @@ def phone_pages():
     main = [url_for(name) for name in (
         'dashboard', 'attendance', 'workers', 'scan', 'payroll', 'dues', 'transactions', 'assignments', 'settings',
         'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'reminders_page')]
+    main += [url_for('attendance', start=n) for n in range(ATTENDANCE_PER_PAGE, len(here), ATTENDANCE_PER_PAGE)]
     main += [url_for('payroll', page=n, month=today.month, year=today.year)
              for n in range(2, (len(here) - 1) // PAYROLL_PER_PAGE + 2)]
     main += [url_for('workers', page=n, search='', department='') for n in range(2, (len(here) - 1) // WORKERS_PER_PAGE + 2)]

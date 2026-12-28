@@ -13,13 +13,11 @@ Four things are measured here, and each one was a complaint:
     counters are under them, and the calendar is at the foot under
     "Look back over the month", where you go deliberately (design S5).
 
-  * whoever is on site is at the top of the roster, under a count, with
-    the rest of the roll under its own count below them. An open shift —
+  * whoever is on site is together, under a count: after the ones nobody
+    has marked yet (step 47) and before the rest. An open shift —
     checked in, not checked out — is this app's word for currently
     working, and on a two-shift crusher that is a handful of names inside
-    a roll of hundreds. The list is paged, so this is sorted server-side:
-    a man on site who sorts onto page 3 by name is exactly as lost as
-    before.
+    a roll of hundreds. The list is paged, so this is sorted server-side.
 
   * a day the company was shut says so. A closure that locks attendance
     used to delete the whole marking section from the page and put
@@ -243,12 +241,14 @@ try:
             ).startswith('Pick a date'), True)
 
         # ----------------------------------------------------------------
-        print('\n--- whoever is on site is at the top, under a count ---')
+        print('\n--- whoever is on site is together, under a count ---')
         groups = pg.evaluate(
             "() => [...document.querySelectorAll('.ep-group')].map(e => e.innerText.trim())")
-        check('two groups, in this order',
-              [g.split('·')[0].strip().upper() for g in groups],
-              ['CURRENTLY WORKING', 'ON THE ROLL'])
+        check('they are the first heading; above it only whom nobody has marked',
+              (groups[0].split('·')[0].strip().upper(), pg.evaluate(
+                  """() => { const out = []; for (const el of document.querySelector('[data-ms-scope]').children) {
+                      if (el.classList.contains('ep-group')) break; out.push(!!el.querySelector('.ep-pill-on')); } return out.includes(true); }""")),
+              ('CURRENTLY WORKING', False))
         counts = [int(g.rsplit('·', 1)[1]) for g in groups]
         # The names under each heading, read by walking the card in order:
         # whoever happens to have an open shift in the demo data counts
@@ -272,9 +272,9 @@ try:
         check('both people on site are in that group',
               sorted(n for n in working if n in ON_SITE), sorted(ON_SITE))
         check('and none of them is in the group below',
-              [n for n in grouped.get('ON THE ROLL', []) if n in ON_SITE], [])
-        check('the two counts add up to the whole roll',
-              counts[0] + counts[1], pg.evaluate(
+              [n for n in grouped.get('ALREADY MARKED', []) if n in ON_SITE], [])
+        check('the counts and those to mark add up to the whole roll',
+              sum(counts) + int(pg.inner_text('#ep-stat-unmarked')), pg.evaluate(
                   "() => document.querySelectorAll('.ep-row').length"))
 
         # ----------------------------------------------------------------

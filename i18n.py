@@ -191,10 +191,11 @@ TRANSLATIONS = {
         'Somebody did work — allow marking on this day':
             'किसी ने काम किया था — इस दिन हाज़िरी लगाने दें',
         'Currently working': 'अभी काम पर',
-        'On the roll': 'रजिस्टर में',
         'Look back over the month': 'पूरे महीने का हिसाब देखें',
         'More': 'और',
         'More to do': 'और काम',
+        'Already marked': 'लग चुकी',
+        'Written down, close': 'लिख लिया, बंद करें',
         'Marked by': 'किसने लगाई',
         'Pick a date above to see that day in full.':
             'ऊपर कोई तारीख़ चुनें, उस दिन का पूरा ब्यौरा यहाँ दिखेगा।',
@@ -3189,10 +3190,8 @@ _FLASH_PATTERNS_SOURCE = {
         (r'^Please wait (\d+) seconds before asking for a new OTP\.$',
          r'नया OTP मँगाने से पहले \1 सेकंड रुकें।'),
         (r'^Closure added for (.+?)\.$', r'\1 के लिए छुट्टी जोड़ी गई।'),
-        (r'^Login ready for (.+?)\. Username (\S+), password (\S+)\. '
-         r'Write it down — it cannot be shown again\.$',
-         r'\1 का लॉगिन तैयार। यूज़रनेम \2, पासवर्ड \3। '
-         r'लिख लें — यह दोबारा नहीं दिखाया जाएगा।'),
+        (r'^Login ready for (.+?)\.\s+Username: (\S+)\s+Password: (\S+)\s+Write it down — it cannot be shown again\.$',
+         r'\1 का लॉगिन तैयार है।\nयूज़रनेम: \2\nपासवर्ड: \3\nअभी लिख लें, यह दोबारा नहीं दिखेगा।'),
         (r'^Attendance adjusted for (.+?)\.$', r'\1 की हाज़िरी बदल दी गई।'),
         (r'^Attendance is locked for (.+?) on this closure day \((.+?)\)\.$',
          r'इस छुट्टी के दिन (\2) \1 की हाज़िरी बंद है।'),

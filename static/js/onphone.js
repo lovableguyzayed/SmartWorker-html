@@ -82,6 +82,7 @@
         document.querySelectorAll('.ep-row').forEach(function (row) {
             row.querySelectorAll('.ep-pill-on').forEach(function (p) { p.classList.remove('ep-pill-on'); });
             row.querySelectorAll('.ep-extra, .ep-adjust').forEach(function (el) { el.style.display = 'none'; });
+            row.dataset.left = '';
             var meta = row.querySelector('[data-role="meta"]');
             if (meta) meta.textContent = meta.textContent.split(' · ')[0].trim() + ' · ' + blank;
         });
@@ -140,6 +141,8 @@
         var on = document.activeElement;
         if (on && /^(INPUT|SELECT|TEXTAREA)$/.test(on.tagName)) return true;
         if (window.MultiSelect && window.MultiSelect.scope) return true;
+        // A list is being marked, and the newer one has them in another order.
+        if (Date.now() - (window.markedAt || 0) < 60 * 1000) return true;
         // A day is open on Attendance.
         if (document.querySelector('#day-panel-body > :not(.dv-muted)')) return true;
         if (document.querySelector('[id$="-modal"]:not(.hidden)')) return true;
@@ -195,6 +198,8 @@
         } catch (e) { /* the next opening will have it */ }
     };
     setInterval(showFresher, 3000);
+    // That was the screen before this one.
+    document.addEventListener('page:load', function () { window.markedAt = 0; });
 
     /* Nobody is signed in any more. Not out of somebody's hands: what is being
      * typed is let finish, and an entry on its way gets its answer first, or

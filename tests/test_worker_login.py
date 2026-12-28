@@ -49,7 +49,7 @@ with app.test_client() as admin:
                                'password': 'demo12345'}, follow_redirects=True)
     page = admin.post('/worker/%d/login' % MINE_ID,
                       follow_redirects=True).get_data(as_text=True)
-    hit = re.search(r'password (\d{6})', page)
+    hit = re.search(r'Password: (\d{6})', page)
     check('the admin screen hands over a password once', bool(hit), True)
     PASSWORD = hit.group(1) if hit else None
 

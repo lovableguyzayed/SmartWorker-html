@@ -262,7 +262,7 @@ try:
         print('\n--- the worker confirms receiving the money ---')
         page = c.post('/worker/%d/login' % WORKER_ID,
                       follow_redirects=True).get_data(as_text=True)
-        hit = re.search(r'password (\d{6})', page)
+        hit = re.search(r'Password: (\d{6})', page)
         check('the admin hands out a login', bool(hit), True)
         PASSWORD = hit.group(1) if hit else None
 

@@ -125,8 +125,9 @@ took = time.time() - begin
 check('sixty workers, ninety days each: under a second', took < 1.0)
 print('       %.2f s, %d screens' % (took, len(said['pages'])))
 there = {p[0] for p in said['pages']}
-links = {html.unescape(x) for page in ('/workers', '/payroll') for x in re.findall(
-    r'href="(/(?:worker/\d+|worker_attendance/\d+|payroll/slip/\d+|workers)(?:\?[^"#]*)?)"', c.get(page).get_data(as_text=True))}
+links = {html.unescape(x) for page in ('/workers', '/payroll', '/attendance') for x in re.findall(
+    r'href="(/(?:worker/\d+|worker_attendance/\d+|payroll/slip/\d+|workers|attendance(?=\?start))(?:\?[^"#]*)?)"', c.get(page).get_data(as_text=True))}
+check('the lists go on, on a second page', [x for x in links if 'start=' in x], ['/attendance?start=50'])
 check('every address the lists lead to is among them, letter for letter',
       sorted(x for x in links if x not in there and 'left=' not in x), [])
 check('and all of them open', sorted({c.get(p).status_code for p in list(there)[:40]}), [200])
@@ -155,6 +156,7 @@ check('the worker may fetch from the one bucket', PHOTOS in policy)
 check('  and a page still from nowhere else', 'supabase' in c.get('/dashboard').headers['Content-Security-Policy'], False)
 
 print('On the phone')
+R.ATTENDANCE_PER_PAGE = 3
 server = make_server('127.0.0.1', 0, app, threaded=True)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 URL = 'http://localhost:%d' % server.server_port
@@ -234,6 +236,10 @@ with sync_playwright() as p:
         slow.append(time.time() - begin)
         check('%s, never opened, opens' % re.sub(r'\d+', 'N', address), word in page.inner_text('body'))
     print('       slowest %.2f s' % max(slow))
+    page.goto(URL + '/attendance')
+    page.locator('#ep-next').click()
+    page.wait_for_url('**/attendance?start=3')
+    check('Attendance goes on to its second page', page.locator('.ep-name').all_inner_texts(), ['Zz Mazdoor 03'])
     page.goto(URL + '/worker/%d' % W[3])
     page.wait_for_timeout(500)
     check('with the photo', page.evaluate("""() => [...document.images].filter((i) => i.src.includes('supabase'))

@@ -338,7 +338,7 @@
         {% if messages %}
             <div id="flash-messages" class="fixed top-4 left-4 right-4 z-50 space-y-2 flex flex-col items-end" style="pointer-events:none">
                 {% for category, message in messages %}
-                    {% if category != 'restricted' %}
+                    {% if category not in ('restricted', 'keep') %}
                     {% if category == 'error' %}
                         {% set bg = 'bg-red-700' %}{% set icon = 'fa-circle-xmark' %}
                     {% elif category == 'warning' %}
@@ -447,6 +447,23 @@
             </div>
         </nav>
     {% endif %}
+
+    {# Something to be written down, a new password: it stays until it is closed. #}
+    {% with to_write_down = get_flashed_messages(category_filter=['keep']) %}
+    {% if to_write_down %}
+    <div id="write-down-modal" role="alertdialog" aria-modal="true" aria-labelledby="write-down-text"
+         class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] flex items-center justify-center p-6">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-sm text-center shadow-2xl">
+            <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i class="fa-solid fa-key text-2xl text-green-700"></i>
+            </div>
+            <p id="write-down-text" class="text-gray-800 font-medium mb-6" style="font-size: 1.125rem; line-height: 1.9; white-space: pre-line; user-select: text; -webkit-user-select: text">{{ to_write_down[0]|lflash }}</p>
+            <button data-act="remove-target" data-act-target="write-down-modal"
+                    class="tap-target w-full bg-accent text-white py-3 rounded-xl font-medium">{{ _('Written down, close') }}</button>
+        </div>
+    </div>
+    {% endif %}
+    {% endwith %}
 
     <!-- Restricted access popup (authorized attendance users) -->
     {% with restricted_messages = get_flashed_messages(category_filter=['restricted']) %}

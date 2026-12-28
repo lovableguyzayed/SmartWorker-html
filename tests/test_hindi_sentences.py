@@ -128,7 +128,8 @@ for text in ('Promotion recorded for रामू: Designation: हेल्प�
              'Payroll generated for 6 worker(s) — October 2026. 2 record(s) already had money paid against them and were left untouched.',
              'रामू: the start of the shift was written, 9:00 AM. If they came just now, press Late.',
              'रामू: the whole shift was written, 9:00 AM to 6:00 PM. Write the time they came in Adjust times.',
-             'रामू: the end of the shift was written, 6:00 PM. If that is not right, use Adjust times.'):
+             'रामू: the end of the shift was written, 6:00 PM. If that is not right, use Adjust times.',
+             'Login ready for रामू.\nUsername: 9811100000\nPassword: 123456\nWrite it down — it cannot be shown again.'):
     check(text, english(text), [])
 
 print('\n== the words are the right ones ==')

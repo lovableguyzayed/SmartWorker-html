@@ -433,28 +433,27 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
     {% if attendance_data %}
     <div class="bg-white rounded-3xl shadow-lg border border-gray-100 px-3"
          data-ms-scope="attendance" data-ms-noun="{{ noun('worker') }}" data-ms-plural="{{ noun('workers') }}">
-        {# Two groups, and the heading is emitted wherever the list turns
-           over from one to the other. routes.attendance sorts open shifts
-           to the front with a stable sort, so loop.changed() fires at most
+        {# Whom nobody has marked, under "9 to mark" and with no heading of
+           their own; then whoever is at work, then the rest. routes.attendance
+           sorts them so, with a stable sort, so loop.changed() fires at most
            once per group and the names inside each keep the roster's own
            order. The counts are over every worker on this date, not just
            this page — the same rule the pager line and the bulk buttons
-           already follow. One group alone needs no heading. #}
-        {% set two_groups = 0 < open_count < total_rows %}
+           already follow. #}
         {% for data in attendance_data %}
-        {% if two_groups and loop.changed(data.on_shift) %}
+        {% if loop.changed(data.group) and data.group != 'left' and not shut %}
         <div class="ep-group">
-            {% if data.on_shift %}
+            {% if data.group == 'at_work' %}
             <i class="fa-solid fa-person-digging"></i>
-            {{ _('Currently working') }} · {{ open_count }}
+            {{ _('Currently working') }} · {{ groups.at_work }}
             {% else %}
-            <i class="fa-solid fa-users"></i>
-            {{ _('On the roll') }} · {{ total_rows - open_count }}
+            <i class="fa-solid fa-circle-check"></i>
+            {{ _('Already marked') }} · {{ groups.marked }}
             {% endif %}
         </div>
         {% endif %}
         {% set row_locked = data.closure and not data.closure.allow_attendance %}
-        <div class="ep-row" data-worker="{{ data.worker.id }}"
+        <div class="ep-row" data-worker="{{ data.worker.id }}"{% if not data.attendance %} data-left{% endif %}
              {% if not row_locked %}data-ms-item="{{ data.worker.id }}"
              data-ms-label="{{ data.worker.full_name }}"{% endif %}>
             <div class="ep-row-main">
@@ -465,7 +464,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
                             data-act="openAdjustModal" data-act-args='[{{ data.attendance.id }}, {{ data.worker.full_name|tojson }}, {{ data.attendance.status|tojson }}, "{{ data.attendance.check_in_time.strftime('%H:%M') if data.attendance.check_in_time else '' }}", "{{ data.attendance.check_out_time.strftime('%H:%M') if data.attendance.check_out_time else '' }}", {{ (data.attendance.leave_type or '')|tojson }}]'>{{ _('Adjust times') }}</button>
                     {% endif %}
                     {% if not row_locked %}
-                    <button type="button" class="ep-gone {{ '' if data.on_shift and data.attendance.status in ('present', 'late') else 'hidden' }}"
+                    <button type="button" class="ep-gone {{ '' if data.group == 'at_work' and data.attendance.status in ('present', 'late') else 'hidden' }}"
                             data-gone="{{ data.worker.id }}" data-date="{{ selected_date.isoformat() }}"
                             data-act="goneHome" data-act-args='[{{ data.worker.id }}, {{ data.worker.full_name|tojson }}]'><i class="fa-solid fa-right-from-bracket mr-1"></i>{{ _('Gone home') }}</button>
                     {% endif %}
@@ -529,10 +528,12 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 
     {# Pager. The counters above and the bulk buttons both cover every worker
        on this date, not just the ones on this page. #}
-    {% if has_prev or has_next %}
+    {% if prev_start is not none or next_start is not none %}
+    {# Today without its date: the page kept on the phone is good tomorrow too (onphone.js). #}
+    {% set day = selected_date.isoformat() if selected_date != today else None %}
     <nav class="flex items-center justify-between gap-3 mt-3" aria-label="{{ _('Attendance list pages') }}">
-        {% if has_prev %}
-        <a href="{{ url_for('attendance', page=page-1, date=selected_date.isoformat(), site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
+        {% if prev_start is not none %}
+        <a href="{{ url_for('attendance', start=prev_start or None, date=day, site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             <i class="fa-solid fa-chevron-left mr-2"></i>{{ _('Previous') }}
         </a>
@@ -540,8 +541,8 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 
         <span class="text-xs text-gray-500 shrink-0">{{ _('%(shown)s of %(all)s') % {'shown': shown_from ~ '–' ~ shown_to, 'all': total_rows} }}</span>
 
-        {% if has_next %}
-        <a href="{{ url_for('attendance', page=page+1, date=selected_date.isoformat(), site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
+        {% if next_start is not none %}
+        <a id="ep-next" data-start="{{ next_start }}" href="{{ url_for('attendance', start=next_start, date=day, site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             {{ _('Next') }}<i class="fa-solid fa-chevron-right ml-2"></i>
         </a>
@@ -861,7 +862,27 @@ function epApplyRow(row) {
     });
     var gone = el.querySelector('.ep-gone');
     if (gone) gone.classList.toggle('hidden', !row.open);
+    window.markedAt = Date.now();
 }
+
+// Whoever was marked on this page has moved to the end of the list, and the
+// next page begins that much earlier. While somebody is left to be marked,
+// that is: after "all of them" the order has nothing to step over. Nor with no
+// signal: the page kept on the phone is from before they moved.
+(function () {
+    var next = document.getElementById('ep-next');
+    if (!next) return;
+    function begins() {
+        var marks = JSON.parse(document.getElementById('day-marks').dataset.marks), moved = 0;
+        if (navigator.onLine && Object.keys(marks).some(function (id) { return !marks[id]; })) {
+            document.querySelectorAll('.ep-row[data-left]').forEach(function (el) { if (marks[el.dataset.worker]) moved += 1; });
+        }
+        next.href = next.href.replace(/([?&]start=)\d+/, '$1' + Math.max(0, next.dataset.start - moved));
+    }
+    // The finger that comes down asks for the page already (app.js).
+    next.addEventListener('touchstart', begins, { passive: true });
+    next.addEventListener('click', begins);
+})();
 
 function epApplyRows(rows) {
     (rows || []).forEach(epApplyRow);
@@ -871,9 +892,13 @@ function epApplyRows(rows) {
 // follow what the panel just did. Each of these responses already carries
 // the whole day — the server has always sent it — and only the date the
 // panel is writing to is refreshed, so selecting a past day in the calendar
-// and marking today cannot repaint the wrong one.
+// and marking today cannot repaint the wrong one. And only a day that is
+// open: the first mark opened today's by itself, far down, and a screen with
+// a day open on it is left alone (onphone.js), so that what others marked
+// never came for as long as it stayed there.
 function dvFollow(data) {
-    if (data && data.day && data.day.date === DV_SELECTED) dvRender(data.day);
+    if (data && data.day && data.day.date === DV_SELECTED
+        && document.querySelector('#day-panel-body > :not(.dv-muted)')) dvRender(data.day);
 }
 
 function epSetBusy(el, busy) {
@@ -888,6 +913,7 @@ async function markWorker(workerId, status, btn) {
     pills.forEach(function (p) { p.disabled = true; });
     // On a weak line the answer takes seconds: the one that was pressed stays lit.
     btn.classList.add('ep-pressed');
+    window.markedAt = Date.now();       // no other order under the thumb now (onphone.js, busy)
     try {
         var body = new FormData();
         body.append('csrf_token', EP_CSRF);
