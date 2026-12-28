@@ -937,7 +937,7 @@ Google Play के नियम से, जो ऐप में खाता ब
 - `routes.py`, `templates/attendance.html`, `templates/base.html`, `static/js/onphone.js`, `i18n.py`। नया टेस्ट: `test_new_password_stays`; बढ़ाए: `test_names_first`, `test_whole_app`, `test_hindi_sentences`। बदली उम्मीद: `test_attendance_tab` (काम वाले बाक़ी नामों के बाद)
 - 146 टेस्ट पास: 143 पहली बार में, तीन (`test_payment_flow`, `test_supervisor`, `test_worker_login`) पासवर्ड को पुरानी लिखावट में ढूँढते थे। हर नई जाँच को पुराने कोड पर या उसका हिस्सा हटाकर भी चलाया: हर बार फ़ेल हुई, यानी ग़लती पकड़ती है
 - Android emulator पर 68 में से 68 जाँच। Postgres पर भी हाज़िरी की स्क्रीन और लगाने के सब तरीक़े चलाकर देखे
-- **अभी live नहीं।** मालिक की हाँ का इंतज़ार
+- **28 दिसंबर को live**, मालिक की हाँ के बाद। असली फ़ोन पर जाँच मालिक करेंगे
 
 ## आगे का नियम
 
