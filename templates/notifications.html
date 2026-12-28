@@ -24,6 +24,11 @@
 </header>
 
 <main class="p-4 pb-8">
+    {% if database_closing %}
+    <section data-database-closing class="bg-white rounded-2xl shadow border-2 border-red-200 p-4 mb-3">
+        {% with closing = database_closing, backup_here = true %}{% include '_database_closing.html' %}{% endwith %}
+    </section>
+    {% endif %}
     {% if backup_due %}
     <section data-backup-due class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
         <h2 class="text-base font-semibold text-gray-800">{{ _('Take a backup') }}</h2>
@@ -129,7 +134,7 @@
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}
-    {% elif not (backup_due or needs_recovery_code or absence_not_asked or rates_changed or shift_not_written) %}
+    {% elif not (database_closing or backup_due or needs_recovery_code or absence_not_asked or rates_changed or shift_not_written) %}
     <div class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-bell-slash text-3xl text-gray-500"></i>

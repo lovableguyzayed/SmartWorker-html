@@ -248,7 +248,8 @@ check('signed out: says so and nothing more', (nobody.status_code, nobody.get_js
       (401, {'success': False, 'signed_out': True}))
 check('no password, number or token in it', re.findall(r'pass12345|malik12345|98111|pbkdf|scrypt|csrf', got.get_data(as_text=True)), [])
 page = c.get('/reminders').get_data(as_text=True)
-check('a switch for each', set(re.findall('data-remind-kind="([a-z_]+)"', page)) , {k.key for k in reminders.KINDS} - {'money_for_me'})
+# A free database at Render has a day on which it is shut; this one has none (test_database_home).
+check('a switch for each', set(re.findall('data-remind-kind="([a-z_]+)"', page)) , {k.key for k in reminders.KINDS} - {'money_for_me', 'database'})
 w = client('ram')
 check('a worker opens his own, with his own switch', (w.get('/reminders').status_code,
       re.findall('data-remind-kind="([a-z_]+)"', w.get('/reminders').get_data(as_text=True))), (200, ['money_for_me']))

@@ -1,0 +1,12 @@
+{# Behind the bell and in Settings (routes.database_closing). #}
+<h2 class="text-base font-semibold text-gray-800">{{ _('If the database is a free one, it is shut on %(shut)s') % {'shut': closing.shut|ldate('%d %b %Y')} }}</h2>
+<p class="text-sm font-medium text-red-700 mt-1">{{ _('On %(erased)s everything in it is erased: workers, attendance, money.') % {'erased': closing.erased|ldate('%d %b %Y')} }}</p>
+<p class="text-sm text-gray-600 mt-1">{{ _('First download a backup. Then sign in at dashboard.render.com, open the PostgreSQL database there and choose a paid plan. The records stay where they are.') }}</p>
+{% if backup_here %}
+<button type="button" data-export-url="{{ url_for('settings_backup') }}" data-export-saved="{{ url_for('settings_backup_saved') }}"
+        class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Download a backup') }}</button>
+{% endif %}
+<form method="POST" action="{{ url_for('database_paid') }}" data-confirm="{{ _('Have you taken the paid plan at Render? After this the app will not remind you.') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="tap-target w-full flex items-center justify-center border border-lightGray text-gray-700 p-3 rounded-xl text-sm font-medium mt-2">{{ _('The paid plan is taken') }}</button>
+</form>

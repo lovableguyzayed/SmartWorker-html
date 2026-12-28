@@ -42,6 +42,7 @@ import money
 import excel
 import ledger
 import backup
+import database_home
 import restore
 import account_delete
 from models import (
@@ -2118,9 +2119,77 @@ def backup_due():
     return {'days': days if account.last_backup_at else None}
 
 
+#: Worked out once: the address does not change while the app runs.
+DATABASE = database_home.home(app.config['SQLALCHEMY_DATABASE_URI'])
+
+#: The business that runs the server, and when to look again.
+_SERVER_OF = {'account': None, 'until': 0.0}
+
+
+def runs_the_server():
+    """Whether it is this owner's: the business with the most attendance
+    written. Somebody who only has an account here can do nothing about the
+    database, and is not frightened with it."""
+    if not current_user.is_admin:
+        return False
+    if time.time() > _SERVER_OF['until']:
+        # Not through the models: those see one business only (tenancy.py).
+        whose = AttendanceRecord.__table__.c.account_id
+        _SERVER_OF.update(until=time.time() + 3600, account=db.session.execute(
+            db.select(whose).group_by(whose).order_by(func.count().desc(), whose).limit(1)).scalar())
+    return _SERVER_OF['account'] in (None, current_user.account_id)
+
+
+def database_since():
+    """When it was made. Its name says so at Render; elsewhere it is at least
+    as old as the first business in it."""
+    return DATABASE.made or db.session.query(func.min(Account.created_at)).scalar()
+
+
+def _database_mark():
+    return '%s · %s' % (DATABASE.company, database_since().strftime('%d %b %Y'))
+
+
+def database_paid_for():
+    """The owner has said so, of this very database."""
+    return Notification.query.filter_by(category='database', body=_database_mark()).first() is not None
+
+
+def database_closing():
+    """(shut, erased) if a free one would be shut some day soon, for whoever
+    runs the server, until he says that it is paid for. Or None."""
+    if DATABASE.company != 'Render' or not runs_the_server() or not database_since():
+        return None
+    days = database_home.closing(database_since(), today_ist())
+    return days if days and not database_paid_for() else None
+
+
+def about_the_database():
+    """For Settings, to whoever runs the server. Never its address: that has
+    the password in it."""
+    if not runs_the_server() or not database_since():
+        return None
+    closing = database_closing()
+    return {'company': DATABASE.company, 'since': database_since(), 'closing': closing,
+            'outlived': not closing and not database_paid_for()}
+
+
+@app.route('/settings/database_paid', methods=['POST'])
+@admin_required
+def database_paid():
+    """A paid plan was taken at Render, which cannot be seen from here."""
+    if database_closing():
+        db.session.add(Notification(category='database', title='A paid plan was taken for the database',
+                                    body=_database_mark(), is_read=True))
+        db.session.commit()
+        flash('Written down. The app will not remind you of the database again.', 'success')
+    return redirect(url_for('notifications'))
+
+
 def bell_notices():
     """What the owner should do some day, kept behind the bell and off Home."""
-    return {'backup_due': backup_due(),
+    return {'database_closing': database_closing(),
+            'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
                                     and not current_user.recovery_hash),
             'absence_not_asked': absence_not_asked(),
@@ -7322,6 +7391,7 @@ def settings():
     return render_template('settings.html',
                            shift=company_shift(),
                            last_backup=last_backup(),
+                           database=about_the_database(),
                            photo_storage=photo_storage,
                            company=company,
                            sites=sites,

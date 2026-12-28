@@ -458,6 +458,36 @@ TRANSLATIONS = {
         'Press to finish it.': 'दबाकर पूरा करें।',
         'No backup for %(n)s days': '%(n)s दिन से बैकअप नहीं लिया',
         'No backup has been taken yet': 'अभी तक कोई बैकअप नहीं लिया',
+        'Database about to close': 'डेटाबेस बंद होने वाला है',
+        'In %(n)s days the database closes': '%(n)s दिन में डेटाबेस बंद होगा',
+        'Tomorrow the database closes': 'कल डेटाबेस बंद होगा',
+        'Today the database closes': 'आज डेटाबेस बंद हो रहा है',
+        'The database has closed': 'डेटाबेस बंद हो गया है',
+        'Take a backup, and a paid plan at Render. Otherwise every record is erased on %(day)s.':
+            'बैकअप लें, और Render पर पैसे वाला प्लान लें। नहीं तो %(day)s को सारा हिसाब मिट जाएगा।',
+        'Take a paid plan at Render before %(day)s. After that every record is erased.':
+            '%(day)s से पहले Render पर पैसे वाला प्लान लें। उसके बाद सारा हिसाब मिट जाएगा।',
+        'If the database is a free one, it is shut on %(shut)s': 'डेटाबेस मुफ़्त वाला है तो %(shut)s को बंद हो जाएगा',
+        'On %(erased)s everything in it is erased: workers, attendance, money.':
+            '%(erased)s को उसमें रखा सब कुछ मिट जाएगा: मज़दूर, हाज़िरी, पैसा।',
+        'First download a backup. Then sign in at dashboard.render.com, open the PostgreSQL database there and choose a paid plan. The records stay where they are.':
+            'पहले बैकअप डाउनलोड करें। फिर dashboard.render.com पर लॉगिन करें, वहाँ PostgreSQL वाला डेटाबेस खोलें और पैसे वाला प्लान चुनें। हिसाब वहीं का वहीं रहता है।',
+        'Have you taken the paid plan at Render? After this the app will not remind you.':
+            'क्या आपने Render पर पैसे वाला प्लान ले लिया है? इसके बाद ऐप याद नहीं दिलाएगी।',
+        'The paid plan is taken': 'पैसे वाला प्लान ले लिया',
+        'Written down. The app will not remind you of the database again.': 'लिख लिया। अब ऐप डेटाबेस की याद नहीं दिलाएगी।',
+        'A paid plan was taken for the database': 'डेटाबेस का पैसे वाला प्लान लिया गया',
+        'Where your records are kept': 'आपका हिसाब कहाँ रखा है',
+        'With Render, since %(day)s.': 'Render कंपनी के सर्वर पर, %(day)s से।',
+        'With %(company)s, at least since %(day)s.': '%(company)s कंपनी के सर्वर पर, कम से कम %(day)s से।',
+        'In a file on this server, at least since %(day)s.': 'इसी सर्वर की एक फ़ाइल में, कम से कम %(day)s से।',
+        'On another server, at least since %(day)s.': 'एक दूसरे सर्वर पर, कम से कम %(day)s से।',
+        'A free one is shut after thirty days. This one still works, so it is paid for.':
+            'मुफ़्त वाला 30 दिन में बंद हो जाता है। यह उसके बाद भी चल रहा है, यानी पैसे वाला है।',
+        'You said that it is paid for.': 'आपने बताया है कि यह पैसे वाला है।',
+        'Nothing is erased here after thirty days. But a free one keeps no backup by itself, so take one every week.':
+            'यहाँ 30 दिन बाद कुछ नहीं मिटता। पर मुफ़्त वाला अपने आप बैकअप नहीं रखता, इसलिए हर हफ़्ते बैकअप लेते रहें।',
+        'If it is lost, so are the records. Take a backup every week.': 'यह ख़राब हुआ तो हिसाब भी जाएगा। हर हफ़्ते बैकअप लेते रहें।',
         'If the server is lost, it is the only copy. Press and download it.': 'सर्वर ख़राब हुआ तो यही कॉपी काम आएगी। दबाकर डाउनलोड करें।',
         'Money given before joining counts now': 'भर्ती से पहले दिया पैसा अब हिसाब में है',
         'It was in no account until now. See Wages Owed.': 'पहले यह किसी हिसाब में नहीं था। “बाक़ी मज़दूरी” देखें।',

@@ -415,6 +415,30 @@ def backup(p):
                   p.say('If the server is lost, it is the only copy. Press and download it.'), '/notifications')
 
 
+def database(p):
+    """Render shuts a free database thirty days after it was made, and erases it
+    a fortnight later (database_home.py). The plan is on the phone, so this is
+    said after the server has gone silent too. While it answers it has not
+    closed: the phone asks again before each message, and is given none."""
+    days = R.database_closing()
+    if not days:
+        return
+    for day in p.days:
+        left = (days.shut - day).days
+        if left in (14, 10, 7, 5, 3, 2, 1, 0):
+            title = (p.say('In %(n)s days the database closes', n=left) if left > 1
+                     else p.say('Tomorrow the database closes') if left else p.say('Today the database closes'))
+            body = p.say('Take a backup, and a paid plan at Render. Otherwise every record is erased on %(day)s.',
+                         day=p.day_words(days.erased))
+        elif left < 0 and p.today < day < days.erased:
+            title = p.say('The database has closed')
+            body = p.say('Take a paid plan at Render before %(day)s. After that every record is erased.',
+                         day=p.day_words(days.erased))
+        else:
+            continue
+        p.add(day, time(10, 0), title, body, '/notifications')
+
+
 def security(p):
     """A login from a new phone, or a password changed. See note_security()."""
     news = Notification.query.filter(Notification.category == 'security', Notification.is_read.is_(False),
@@ -467,6 +491,7 @@ KINDS = [
     Kind('wage_floor', 'Minimum wage changes', OWNER, wage_floor, MONEY),
     Kind('money_for_me', 'Money given to me', WORKER, money_for_me, MONEY),
     Kind('backup', 'Backup not taken', OWNER, backup, SAFETY),
+    Kind('database', 'Database about to close', OWNER, database, SAFETY),
     Kind('security', 'New phone, password changed', OWNER, security, SAFETY),
     # Made on the phone itself (static/js/reminders.js): the server cannot know.
     Kind('on_phone', 'Entries waiting on this phone', MARKER, None, SAFETY),
@@ -476,7 +501,8 @@ CHANNELS = {WORK: 'Work', MONEY: 'Money', SAFETY: 'Safety and backup'}
 
 
 def kinds_for(who):
-    return [k for k in KINDS if k.who in who]
+    # No switch for a day that is not coming: most databases have none.
+    return [k for k in KINDS if k.who in who and (k.key != 'database' or R.database_closing())]
 
 
 def plan(now=None, off=()):
@@ -596,7 +622,7 @@ _RULE = 'no: a rule the owner set; it does not come due'
 _RATE = 'no: a rate; it is used, not owed'
 DECIDED = {
     'accounts': 'backup', 'accounts.status': 'no: never changes by itself',
-    'accounts.created_at': 'backup', 'accounts.last_backup_at': 'backup',
+    'accounts.created_at': 'database', 'accounts.last_backup_at': 'backup',
     'attendance_records': 'attendance', 'attendance_records.date': 'attendance',
     'attendance_records.check_in_time': 'still_here', 'attendance_records.check_out_time': 'still_here',
     'attendance_records.status': 'day_account', 'attendance_records.created_at': _SET,
