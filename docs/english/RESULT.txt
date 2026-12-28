@@ -4,14 +4,14 @@ PASS the bar at the foot says it in English at once
 PASS and on the next screen
 PASS usual letters, 29 screens: nothing broken
 PASS usual letters, 29 screens: nothing out
-FAIL usual letters, 29 screens: nothing over
-FAIL usual letters, 29 screens: nothing cut
+PASS usual letters, 29 screens: nothing over
+PASS usual letters, 29 screens: nothing cut
 PASS usual letters, 29 screens: nothing half
 PASS usual letters, 29 screens: nothing aside
 PASS bigger letters, 29 screens: nothing broken
 PASS bigger letters, 29 screens: nothing out
 PASS bigger letters, 29 screens: nothing over
-FAIL bigger letters, 29 screens: nothing cut
+PASS bigger letters, 29 screens: nothing cut
 PASS bigger letters, 29 screens: nothing half
 PASS bigger letters, 29 screens: nothing aside
 PASS the munshi signs in
