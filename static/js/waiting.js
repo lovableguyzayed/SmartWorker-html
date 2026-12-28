@@ -288,6 +288,7 @@
 
     /* The server's own answer about some rows (attendance.html, scan.html). */
     window.markedOnServer = function (rows) {
+        document.dispatchEvent(new Event('marked'));        // the copy on the phone is older now (onphone.js)
         var box = dayBox();
         if (!box) return;
         var marks = readMarks();

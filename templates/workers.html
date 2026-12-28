@@ -51,6 +51,29 @@
     </div>
 </header>
 
+{# Nobody on the list. Said by the server, and by the phone when it has looked
+   for a name with no signal (static/js/onphone.js). #}
+{% macro nobody(filtered) %}
+    <div class="text-center py-12">
+        <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i class="fa-solid fa-users text-3xl text-gray-500"></i>
+        </div>
+        <h2 class="text-xl font-semibold text-gray-800 mb-2">{{ _('No Workers Found') }}</h2>
+        <p class="text-gray-600 mb-6">
+            {% if filtered %}
+                {{ _('No workers match your search criteria. Try adjusting your filters.') }}
+            {% elif left %}
+                {{ _('Nobody has left yet.') }}
+            {% else %}
+                {{ _('Start by adding your first worker to the system.') }}
+            {% endif %}
+        </p>
+        <a href="{{ url_for('add_worker') }}" 
+           class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">
+            <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
+        </a>
+    </div>
+{% endmacro %}
 <main class="p-4 pb-8">
     {% if left or left_count %}
     <nav class="grid grid-cols-2 gap-2 mb-4" aria-label="{{ _('Workers') }}">
@@ -66,9 +89,10 @@
     <div id="men-waiting" hidden class="space-y-4 mb-4" data-search="{{ search|lower }}"></div>
     {% endif %}
     {% if workers %}
-    <div class="space-y-4" data-ms-scope="workers" data-ms-noun="{{ noun('worker') }}" data-ms-plural="{{ noun('workers') }}">
+    <div class="space-y-4" data-kept-list data-with-names data-ms-scope="workers" data-ms-noun="{{ noun('worker') }}" data-ms-plural="{{ noun('workers') }}">
         {% for worker in workers %}
         <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4"
+             data-find-text="{{ worker.full_name }} {{ worker.worker_id }} {{ worker.phone }}"
              data-ms-item="{{ worker.id }}" data-ms-label="{{ worker.full_name }}">
             <div class="flex items-center space-x-4">
                 <div class="relative shrink-0">
@@ -150,12 +174,13 @@
         </div>
         {% endfor %}
     </div>
-    <p class="ms-hint">{{ _('Press and hold a worker to select several at once.') }}</p>
+    {% include '_kept_part.html' %}
+    <p class="ms-hint" data-with-names>{{ _('Press and hold a worker to select several at once.') }}</p>
 
     {# Pager. Hidden entirely when everything fits on one page, so a small
        employer with fifteen workers never sees it. #}
     {% if has_prev or has_next %}
-    <nav class="flex items-center justify-between gap-3 mt-4" aria-label="{{ _('Worker list pages') }}">
+    <nav data-kept-pager class="flex items-center justify-between gap-3 mt-4" aria-label="{{ _('Worker list pages') }}">
         {% if has_prev %}
         <a href="{{ url_for('workers', page=page-1, search=search, department=selected_department, left=1 if left else none) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
@@ -168,7 +193,7 @@
         <span class="text-xs text-gray-500 shrink-0">{{ shown_from }}&ndash;{{ shown_to }}</span>
 
         {% if has_next %}
-        <a href="{{ url_for('workers', page=page+1, search=search, department=selected_department, left=1 if left else none) }}"
+        <a rel="next" href="{{ url_for('workers', page=page+1, search=search, department=selected_department, left=1 if left else none) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             {{ _('Next') }}<i class="fa-solid fa-chevron-right ml-2"></i>
         </a>
@@ -191,26 +216,9 @@
         {% include '_selection_bar.html' %}
     {% endwith %}
     {% endif %}
+    <template data-kept-none>{{ nobody(true) }}</template>
     {% else %}
-    <div class="text-center py-12">
-        <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i class="fa-solid fa-users text-3xl text-gray-500"></i>
-        </div>
-        <h2 class="text-xl font-semibold text-gray-800 mb-2">{{ _('No Workers Found') }}</h2>
-        <p class="text-gray-600 mb-6">
-            {% if search or selected_department %}
-                {{ _('No workers match your search criteria. Try adjusting your filters.') }}
-            {% elif left %}
-                {{ _('Nobody has left yet.') }}
-            {% else %}
-                {{ _('Start by adding your first worker to the system.') }}
-            {% endif %}
-        </p>
-        <a href="{{ url_for('add_worker') }}" 
-           class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">
-            <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
-        </a>
-    </div>
+    {{ nobody(search or selected_department) }}
     {% endif %}
 </main>
 {% endblock %}

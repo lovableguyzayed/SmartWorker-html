@@ -650,7 +650,7 @@ const NativeShell = {
         this.back = opts.push === false;
         document.dispatchEvent(new Event('page:before-swap'));
         try {
-            const res = await fetch(href, {
+            const asked = fetch(href, {
                 method: opts.method || 'GET',
                 body: opts.body || null,
                 credentials: 'same-origin',
@@ -658,6 +658,8 @@ const NativeShell = {
                 redirect: 'follow',
                 signal: stop && stop.signal,
             });
+            // A name can be looked for on the phone, with no signal (onphone.js).
+            const res = await (saving || !window.orFromPhone ? asked : window.orFromPhone(href, asked));
             // A file, reached by a link as if it were a screen. Saved, not drawn.
             const kind = res.headers.get('Content-Disposition') || '';
             if (/^attachment/i.test(kind) && window.SmartWorkerSave) {
@@ -772,7 +774,18 @@ const NativeShell = {
         // afterwards and only its highlight changes.
         const keptNav = document.querySelector(this.NAV);
 
+        // Nor does the bar at the top go and come again: the screen makes room
+        // for it (offline-sync.js), and would jump up and down each time.
+        const oldBar = document.getElementById('offline-indicator');
+
         document.body.innerHTML = doc.body.innerHTML;
+
+        const newBar = document.getElementById('offline-indicator');
+        if (oldBar && newBar) {
+            newBar.className = oldBar.className;
+            newBar.lastElementChild.textContent = oldBar.lastElementChild.textContent;
+            if (typeof makeRoom === 'function') makeRoom(true);
+        }
 
         const freshNav = document.querySelector(this.NAV);
         if (keptNav && freshNav) {

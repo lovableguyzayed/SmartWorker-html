@@ -327,6 +327,14 @@
         <i class="fa-solid fa-plug-circle-xmark text-xs"></i>
         <span id="offline-status-text">{{ _('You are offline') }}</span>
     </div>
+    <div class="bar-room" aria-hidden="true"></div>
+    <script nonce="{{ csp_nonce }}">
+        // Known from the first moment, so that the screen does not move after it has been seen.
+        if (!navigator.onLine) (function (bar) {
+            bar.classList.remove('hidden');
+            document.documentElement.style.setProperty('--bar-room', bar.offsetHeight + 'px');
+        })(document.getElementById('offline-indicator'));
+    </script>
 
     <!-- Entries still on this phone (filled in by offline-sync.js) -->
     <div id="entries-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden">
@@ -343,7 +351,7 @@
     <!-- Flash Messages -->
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div id="flash-messages" class="fixed top-4 left-4 right-4 z-50 space-y-2 flex flex-col items-end" style="pointer-events:none">
+            <div id="flash-messages" class="fixed left-4 right-4 z-50 space-y-2 flex flex-col items-end" style="pointer-events:none; top: calc(1rem + var(--bar-room, 0px))">
                 {% for category, message in messages %}
                     {% if category not in ('restricted', 'keep') %}
                     {% if category == 'error' %}

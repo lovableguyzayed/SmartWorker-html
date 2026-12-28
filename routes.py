@@ -2246,7 +2246,7 @@ def dashboard():
 @app.route('/workers')
 @login_required
 def workers():
-    search = request.args.get('search', '')
+    search = (request.args.get('search') or '').strip()
     department = request.args.get('department', '')
     # Those who have left. They were on no list at all: "keeps all records",
     # and nowhere to open them from.
@@ -2255,11 +2255,13 @@ def workers():
     query = Worker.query.filter_by(status='inactive' if left else 'active')
     
     if search:
+        # icontains, not contains: on the live database, which is not the one
+        # the tests run on, "ramu" did not find "Ramu" nor "co001" CO001.
         query = query.filter(
             db.or_(
-                Worker.full_name.contains(search),
-                Worker.worker_id.contains(search),
-                Worker.phone.contains(search)
+                Worker.full_name.icontains(search, autoescape=True),
+                Worker.worker_id.icontains(search, autoescape=True),
+                Worker.phone.icontains(search, autoescape=True)
             )
         )
     

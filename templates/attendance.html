@@ -105,7 +105,7 @@
    "Currently working" four scroll past in a second and everything after
    them looks like the same list. */
 .ep-group {
-    position: sticky; top: 0; z-index: 2;
+    position: sticky; top: var(--bar-room, 0px); z-index: 2;      /* under the bar that says there is no signal */
     display: flex; align-items: center; gap: 0.45rem;
     margin: 0 -0.75rem; padding: 0.55rem 0.75rem;
     background: #fff;
@@ -433,6 +433,28 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         </template>
         {% endif %}
 {% endmacro %}
+{# Nobody on the list. Said by the server, and by the phone when it has looked
+   for a name with no signal. #}
+{% macro nobody(filtered) %}
+    <div hidden class="bg-white rounded-3xl shadow-lg border border-gray-100 px-3">{{ new_man_row() }}</div>
+    <div class="text-center py-12">
+        <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i class="fa-solid fa-calendar-check text-3xl text-gray-500"></i>
+        </div>
+        <h2 class="text-xl font-semibold text-gray-800 mb-2">{{ _('No Workers Found') }}</h2>
+        {% if filtered %}
+        <p class="text-gray-600 mb-6">{{ _('No workers match these filters.') }}</p>
+        <a href="{{ url_for('attendance', date=selected_date.isoformat() if selected_date != today else None) }}"
+           class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Show all') }}</a>
+        {% else %}
+        <p class="text-gray-600 mb-6">{{ _('Add workers to start marking attendance.') }}</p>
+        <a href="{{ url_for('add_worker') }}" 
+           class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">
+            <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
+        </a>
+        {% endif %}
+    </div>
+{% endmacro %}
 <main class="px-4 pb-8" style="padding-top: 0.6rem">
     {% if shut %}
     {# A closure with attendance locked used to delete this whole section
@@ -461,9 +483,9 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
        step 46): on a 360px phone the first of them was at 697px, behind the
        bar at the foot. The rest of what was above them is at #ep-more. #}
     {% if selected_date != today %}
-    <div class="ep-section-label" id="ep-date-label">{{ _('Mark attendance for %(day)s') % {'day': selected_date|ldate('%d %b')} }}</div>
+    <div class="ep-section-label" id="ep-date-label" data-with-names>{{ _('Mark attendance for %(day)s') % {'day': selected_date|ldate('%d %b')} }}</div>
     {% endif %}
-    <div class="ep-now">
+    <div class="ep-now" data-with-names>
         <div class="ep-left" id="ep-box-unmarked"><b id="ep-stat-unmarked" data-count="unmarked" data-base="{{ stats.unmarked }}">{{ stats.unmarked }}</b> <span>{{ _('To mark') }}</span></div>
         {% if current_user.is_admin %}
         <button type="button" data-act="bulkAction" data-act-args='["present"]'>{{ _('The rest: present') }}</button>
@@ -475,7 +497,9 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 
     <!-- Attendance List -->
     {% if attendance_data %}
-    <div class="bg-white rounded-3xl shadow-lg border border-gray-100 px-3"
+    {# With no signal the phone looks for a name in this list itself: see
+       "A name, looked for on the phone" in static/js/onphone.js. #}
+    <div class="bg-white rounded-3xl shadow-lg border border-gray-100 px-3" data-kept-list data-with-names
          data-ms-scope="attendance" data-ms-noun="{{ noun('worker') }}" data-ms-plural="{{ noun('workers') }}">
         {# Whom nobody has marked, under "9 to mark" and with no heading of
            their own; then whoever is at work, then the rest. routes.attendance
@@ -486,18 +510,19 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
            already follow. #}
         {% for data in attendance_data %}
         {% if loop.changed(data.group) and data.group != 'left' and not shut %}
-        <div class="ep-group">
+        <div class="ep-group" data-kept-head="{{ data.group }}">
             {% if data.group == 'at_work' %}
             <i class="fa-solid fa-person-digging"></i>
-            {{ _('Currently working') }} · {{ groups.at_work }}
+            <span>{{ _('Currently working') }} · <span data-kept-count="at_work">{{ groups.at_work }}</span></span>
             {% else %}
             <i class="fa-solid fa-circle-check"></i>
-            {{ _('Already marked') }} · {{ groups.marked }}
+            <span>{{ _('Already marked') }} · <span data-kept-count="marked">{{ groups.marked }}</span></span>
             {% endif %}
         </div>
         {% endif %}
         {% set row_locked = data.closure and not data.closure.allow_attendance %}
         <div class="ep-row" data-worker="{{ data.worker.id }}"{% if not data.attendance %} data-left{% endif %}
+             data-find-text="{{ data.worker.full_name }} {{ data.worker.worker_id }}" data-kept-group="{{ data.group }}"
              {% if not row_locked %}data-ms-item="{{ data.worker.id }}"
              data-ms-label="{{ data.worker.full_name }}"{% endif %}>
             <div class="ep-row-main">
@@ -547,15 +572,16 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         {% endfor %}
         {{ new_man_row() }}
     </div>
-    <p class="ms-hint">{{ _('Press and hold a worker to mark several at once.') }}</p>
-    {% if not shut %}<p class="ms-hint">{{ _('When a worker leaves, press Gone home beside the name. Overtime is added then.') }}</p>{% endif %}
+    {% include '_kept_part.html' %}
+    <p class="ms-hint" data-with-names>{{ _('Press and hold a worker to mark several at once.') }}</p>
+    {% if not shut %}<p class="ms-hint" data-with-names>{{ _('When a worker leaves, press Gone home beside the name. Overtime is added then.') }}</p>{% endif %}
 
     {# Pager. The counters above and the bulk buttons both cover every worker
        on this date, not just the ones on this page. #}
     {% if prev_start is not none or next_start is not none %}
     {# Today without its date: the page kept on the phone is good tomorrow too (onphone.js). #}
     {% set day = selected_date.isoformat() if selected_date != today else None %}
-    <nav class="flex items-center justify-between gap-3 mt-3" aria-label="{{ _('Attendance list pages') }}">
+    <nav data-kept-pager="{{ total_rows }}" class="flex items-center justify-between gap-3 mt-3" aria-label="{{ _('Attendance list pages') }}">
         {% if prev_start is not none %}
         <a href="{{ url_for('attendance', start=prev_start or None, date=day, site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
@@ -566,7 +592,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         <span class="text-xs text-gray-500 shrink-0">{{ _('%(shown)s of %(all)s') % {'shown': shown_from ~ '–' ~ shown_to, 'all': total_rows} }}</span>
 
         {% if next_start is not none %}
-        <a id="ep-next" data-start="{{ next_start }}" href="{{ url_for('attendance', start=next_start, date=day, site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
+        <a id="ep-next" rel="next" data-start="{{ next_start }}" href="{{ url_for('attendance', start=next_start, date=day, site=site_filter or None, marked_by=marker_filter or None, search=search or None) }}"
            class="flex-1 flex items-center justify-center p-3 border-2 border-gray-200 text-gray-600 rounded-2xl font-medium">
             {{ _('Next') }}<i class="fa-solid fa-chevron-right ml-2"></i>
         </a>
@@ -594,25 +620,9 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
             ) %}
         {% include '_selection_bar.html' %}
     {% endwith %}
+    <template data-kept-none>{{ nobody(true) }}</template>
     {% else %}
-    <div hidden class="bg-white rounded-3xl shadow-lg border border-gray-100 px-3">{{ new_man_row() }}</div>
-    <div class="text-center py-12">
-        <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i class="fa-solid fa-calendar-check text-3xl text-gray-500"></i>
-        </div>
-        <h2 class="text-xl font-semibold text-gray-800 mb-2">{{ _('No Workers Found') }}</h2>
-        {% if search or site_filter or marker_filter %}
-        <p class="text-gray-600 mb-6">{{ _('No workers match these filters.') }}</p>
-        <a href="{{ url_for('attendance', date=selected_date.isoformat()) }}"
-           class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Show all') }}</a>
-        {% else %}
-        <p class="text-gray-600 mb-6">{{ _('Add workers to start marking attendance.') }}</p>
-        <a href="{{ url_for('add_worker') }}" 
-           class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">
-            <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
-        </a>
-        {% endif %}
-    </div>
+    {{ nobody(search or site_filter or marker_filter) }}
     {% endif %}
 
     {# What used to stand above the names. #}

@@ -202,7 +202,9 @@ input:focus, select:focus, textarea:focus {
     /* The fixed bottom bar printed itself onto every sheet and sat on top
        of the content — on the worker report it covered a row of the
        attendance table. It is navigation; paper has none. */
-    .app-bottom-nav {
+    .app-bottom-nav,
+    #offline-indicator,
+    .bar-room {
         display: none !important;
     }
     /* The reset for .has-bottom-nav is NOT here. It cannot be: base.html
@@ -815,7 +817,7 @@ body.kb-open nav.app-bottom-nav { display: none; }
     position: fixed;
     left: 50%;
     transform: translateX(-50%);
-    top: 0.75rem;
+    top: calc(0.75rem + var(--bar-room, 0px));
     z-index: 80;
     width: 100%;
     max-width: 22rem;
@@ -1158,6 +1160,13 @@ img[src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAA
 [data-ms-scope="workers"] > [data-ms-item] { content-visibility: auto; contain-intrinsic-size: auto 194px; }
 #payroll-list > [data-find-text] { content-visibility: auto; contain-intrinsic-size: auto 265px; }
 #dues-list > [data-find-text] { content-visibility: auto; contain-intrinsic-size: auto 169px; }
+
+/* The room the screen makes for the bar that says there is no signal, or that
+   something is still to be sent: makeRoom() in offline-sync.js. What stays at the
+   top of a screen that is scrolled stays under the bar. */
+.bar-room { height: var(--bar-room, 0px); background: #001f3f; }
+html { scroll-padding-top: var(--bar-room, 0px); }
+.bar-moves #mobile-app { pointer-events: none; }
 
 /* A press that was heard, while the answer is on its way (app.js). */
 [aria-busy="true"] { opacity: .55; pointer-events: none; }

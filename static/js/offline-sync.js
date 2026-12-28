@@ -356,6 +356,35 @@ async function updateOfflineUI() {
   indicator.className = (text ? '' : 'hidden ') + 'fixed top-0 left-0 right-0 z-50 '
     + colour + ' text-white text-center text-xs py-1.5 px-3 flex items-center justify-center gap-2';
   statusText.textContent = text;
+  makeRoom();
+}
+
+/* The bar lies over the top of the screen, and the screen makes room for it
+ * (.bar-room in base.html). It hid the name of the screen, and a third of the
+ * buttons beside it.
+ *
+ * Not under a thumb, though: whoever marks forty names in a row does not look
+ * up, and the next "present" would be the man above's. So the screen moves when
+ * they pause, or when another one comes; and for the half second in which it
+ * does, nothing on it can be pressed. */
+const PAUSE_MS = 1200;
+let pressedAt = 0;
+let roomLater = null;
+window.addEventListener('pointerdown', () => { pressedAt = Date.now(); }, { capture: true, passive: true });
+window.addEventListener('resize', () => makeRoom());
+
+function makeRoom(newScreen) {
+  clearTimeout(roomLater);
+  const bar = document.getElementById('offline-indicator');
+  const root = document.documentElement;
+  const room = (bar ? bar.offsetHeight : 0) + 'px';
+  if (room === (root.style.getPropertyValue('--bar-room') || '0px')) return;
+  const pause = pressedAt + PAUSE_MS - Date.now();
+  if (pause > 0 && !newScreen) { roomLater = setTimeout(makeRoom, pause); return; }
+  root.style.setProperty('--bar-room', room);
+  if (newScreen) return;
+  root.classList.add('bar-moves');
+  setTimeout(() => root.classList.remove('bar-moves'), 500);
 }
 
 function withCsrf(body, token) {

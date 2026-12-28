@@ -7,6 +7,8 @@
  *   2. a screen kept since yesterday is not marked on yesterday's date
  *   3. the last answer about a worker or a day is kept in IndexedDB ("keep"),
  *      for the gate with no signal. Answers are not kept by the service worker.
+ *   4. a name is looked for in the lists that are here, when the server that
+ *      does it otherwise cannot be asked
  *
  * Entries still to be sent are another store: offline-sync.js.
  * ========================================================================== */
@@ -43,7 +45,9 @@
     async function readClock() {
         var server = drawnAt();
         if (!server) { drawn = null; return; }
-        var phone = Date.now();
+        var phone = Number(document.getElementById('offline-indicator').dataset.keptAt);
+        if (phone) { drawn = { server: server, phone: phone }; return; }       // looked for on the phone, below
+        phone = Date.now();
         try {
             var kept = await caches.match(location.href, { ignoreVary: true });
             var at = kept && Number(kept.headers.get('X-Kept-At'));
@@ -220,6 +224,217 @@
         var sending = typeof unanswered !== 'undefined' && unanswered.size && Date.now() - since < 30 * 1000;
         if (busy() || sending) setTimeout(leave, 1000, since); else location.replace('/login');
     }
+
+    /* ── A name, looked for on the phone ─────────────────────────────────
+     * The server looks through the names. With no signal nobody did: "this
+     * screen is not on this phone", over a list that was on it. So it is done
+     * here: the list without the search, and the pages after it, which are on
+     * the phone, with only the rows that have the name left in. They are the
+     * server's own rows, so they are pressed and marked like any other.
+     *
+     * In the templates: data-kept-list, and on each row data-find-text. */
+    var LISTS = /^\/(attendance|workers|assignments)$/;
+    var PATIENCE_MS = 4500;             // sw.js shows a kept screen after four seconds, if there is one
+
+    function typedIn(url) { return (url.searchParams.get('search') || '').trim().toLowerCase(); }
+
+    /* Its address with what says nothing left out: "site=0", or the date when it
+     * is today. That one would open the whole day under the list (attendance.html). */
+    function plain(url) {
+        var today = istDay(serverNow() || Date.now()), said = new URLSearchParams();
+        url.searchParams.forEach(function (value, name) {
+            if (/^(0|all|\s*)$/.test(value) || (name === 'date' && value === today)) return;
+            said.append(name, value.trim());
+        });
+        said.sort();
+        return url.pathname + (said.toString() ? '?' + said : '');
+    }
+
+    /* The list it is about, all of it. */
+    function listOf(url) {
+        var whole = new URL(url.href);
+        ['search', 'start', 'page'].forEach(function (name) { whole.searchParams.delete(name); });
+        return plain(whole);
+    }
+
+    async function readKept(kept) {
+        if (!kept) return null;
+        var doc = new DOMParser().parseFromString(await kept.text(), 'text/html');
+        return { at: Number(kept.headers.get('X-Kept-At')) || 0, doc: doc, list: doc.querySelector('[data-kept-list]'),
+                 next: doc.querySelector('[data-kept-pager] [rel=next]') };
+    }
+
+    /* The newest copy of its first page. */
+    async function firstPageOf(url) {
+        var want = listOf(url), newest = null, at = -1;
+        var stores = await caches.keys();
+        for (var i = 0; i < stores.length; i += 1) {
+            var store = await caches.open(stores[i]);
+            var here = (await store.keys()).filter(function (one) {
+                var page = new URL(one.url), say = page.searchParams;
+                return page.origin === location.origin && page.pathname === url.pathname && !typedIn(page)
+                    && !(say.get('start') > 0) && !(say.get('page') > 1) && listOf(page) === want;
+            });
+            for (var k = 0; k < here.length; k += 1) {
+                var kept = await store.match(here[k], { ignoreVary: true });
+                var when = Number(kept && kept.headers.get('X-Kept-At')) || 0;
+                if (kept && when > at) { newest = kept; at = when; }
+            }
+        }
+        return readKept(newest);
+    }
+
+    /* The screen the server would have answered with, or null. */
+    async function lookHere(url) {
+        var first = await firstPageOf(url);
+        if (!first || !first.list) return null;
+        var doc = first.doc, list = first.list, typed = typedIn(url), oldest = first, some = false;
+        function all(what) { return Array.prototype.slice.call(doc.querySelectorAll(what)); }
+        function rows(group) {
+            return all('[data-kept-list] [data-find-text]' + (group && group !== 'all' ? '[data-kept-group="' + group + '"]' : ''));
+        }
+
+        if (typed) {
+            var there = {};
+            rows().forEach(function (row) { there[row.dataset.findText] = true; });
+            for (var next = first.next, turned = {}; next && !turned[next.getAttribute('href')];) {
+                turned[next.getAttribute('href')] = true;
+                var more = await readKept(await caches.match(next.getAttribute('href'), { ignoreVary: true }));
+                if (!more || !more.list) { some = true; break; }
+                if (more.at < oldest.at) oldest = more;
+                Array.prototype.slice.call(more.list.children).forEach(function (one) {
+                    if (one.matches('[data-find-text]') ? there[one.dataset.findText]
+                        : !one.dataset.keptHead || list.querySelector('[data-kept-head="' + one.dataset.keptHead + '"]')) return;
+                    there[one.dataset.findText] = true;
+                    list.appendChild(one);
+                });
+                next = more.next;
+            }
+            // Somebody moves to another page when he is marked, and is on neither
+            // if these two were put on the phone at different times.
+            var pager = doc.querySelector('[data-kept-pager]'), looked = rows().length;
+            if (pager && looked < Number(pager.dataset.keptPager)) some = true;
+            rows().forEach(function (row) {
+                if (row.dataset.findText.toLowerCase().indexOf(typed) === -1) row.remove();
+            });
+            all('[data-kept-count]').forEach(function (word) { word.textContent = rows(word.dataset.keptCount).length; });
+            all('[data-kept-head]').forEach(function (head) { if (!rows(head.dataset.keptHead).length) head.remove(); });
+            all('[data-kept-pager]').forEach(function (nav) { nav.remove(); });
+            all('[data-kept-part]').forEach(function (line) {
+                line.hidden = !some;
+                line.textContent = line.textContent.replace('{n}', looked);
+            });
+            if (!rows().length) {
+                var none = doc.querySelector('[data-kept-none]');
+                if (none) list.before(none.content);
+                all('[data-with-names], [data-ms-bar]').forEach(function (one) { one.remove(); });
+            }
+            all('[data-search]').forEach(function (one) { one.setAttribute('data-search', typed); });
+            all('input[name=search]').forEach(function (box) { box.setAttribute('value', url.searchParams.get('search').trim()); });
+        }
+        // As old as the oldest of what it was put together from.
+        var bar = doc.getElementById('offline-indicator');
+        bar.setAttribute('data-drawn', oldest.doc.getElementById('offline-indicator').dataset.drawn);
+        bar.setAttribute('data-kept-at', oldest.at);
+        var page = new Response('<!doctype html>' + doc.documentElement.outerHTML, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        Object.defineProperty(page, 'url', { value: new URL(plain(url), location.href).href });
+        return { keptAt: oldest.at, page: page };
+    }
+
+    /* `asked` is on its way to the server (NativeShell.visit). Its answer, if
+     * there is one in a few seconds; otherwise what can be found here, and the
+     * server's instead of that when it does come. */
+    window.orFromPhone = async function (href, asked) {
+        var url = new URL(href, location.href);
+        if (!LISTS.test(url.pathname) || url.searchParams.get('start') > 0 || url.searchParams.get('page') > 1) return asked;
+        var answer = await Promise.race([asked.catch(function () { return 'none'; }),
+            new Promise(function (go) { setTimeout(go, PATIENCE_MS); })]);
+        var kept = Number(answer && answer.headers && answer.headers.get('X-Kept-At'));
+        if (answer && answer !== 'none' && answer.status < 500 && !(kept && typedIn(url) && !navigator.onLine)) return answer;
+        var own = await lookHere(url).catch(function () { return null; });
+        // This very search, kept since it was last made, unless the list is newer.
+        if (kept && !(own && own.keptAt > kept)) return answer;
+        if (!own) return asked;
+        if (!answer) {
+            asked.then(async function (late) {
+                if (!late.ok || late.redirected) return;
+                var html = await late.text();
+                await new Promise(function (go) { setTimeout(go, 1000); });       // what was found here is up by then
+                fresher = { url: own.page.url, html: html, until: Date.now() + 5 * 60 * 1000 };
+                showFresher();
+            }).catch(function () {});
+        }
+        return own.page;
+    };
+
+    // It was put together with no signal, and there is one again.
+    window.addEventListener('online', function () {
+        setTimeout(function () {
+            if (document.getElementById('offline-indicator').dataset.keptAt) window.refreshScreen();
+        }, 1500);
+    });
+
+    /* ── The list of the day, kept as it is ───────────────────────────────
+     * It goes on over the page when there are more than fifty. A munshi at the
+     * gate had on his phone those pages he had turned to, and whoever is marked
+     * moves from one to another: so when the first has come anew, the ones after
+     * it come behind it.
+     *
+     * And the copy was from before he marked anybody. The signal went, he opened
+     * the list again, and all those he had marked were "not marked". */
+    function mayAsk() {
+        return navigator.onLine && navigator.serviceWorker && navigator.serviceWorker.controller;
+    }
+
+    async function keepPage(address) {
+        var res = await window.fetch(address, { credentials: 'same-origin', headers: { Accept: 'text/html', 'X-For-Phone': '1' } });
+        return res.ok && !res.redirected ? readKept(res) : null;
+    }
+
+    async function keepAfter(page) {
+        for (var i = 0; page && page.next && i < 20; i += 1) {
+            page = await keepPage(page.next.getAttribute('href'));
+            await new Promise(function (go) { setTimeout(go, 150); });
+        }
+    }
+
+    var followedAt = 0;
+    async function keepWhatFollows() {
+        if (location.pathname !== '/attendance' || !document.querySelector('[data-kept-pager] [rel=next]')) return;
+        if (!mayAsk() || Date.now() - followedAt < 60 * 1000) return;
+        try {
+            var page = await firstPageOf(new URL('/attendance', location.href));
+            var after = page && page.next && await caches.match(page.next.getAttribute('href'), { ignoreVary: true });
+            if (after && Number(after.headers.get('X-Kept-At')) > page.at) return;
+            followedAt = Date.now();
+            await keepAfter(page);
+        } catch (why) { followedAt = 0; }           // the signal went; next time
+    }
+    function soonKeep() { setTimeout(keepWhatFollows, 2000); }
+    document.addEventListener('DOMContentLoaded', soonKeep);
+    document.addEventListener('page:load', soonKeep);
+
+    var marked = null;              // {first, last: when, page: the list} what the copy has not got
+    document.addEventListener('marked', function () {
+        var other = location.pathname === '/attendance' && window.EP_DATE && window.EP_DATE !== istDay(serverNow());
+        marked = { first: marked ? marked.first : Date.now(), last: Date.now(), page: '/attendance' + (other ? '?date=' + window.EP_DATE : '') };
+    });
+    async function keepMarks() {
+        if (!marked || !mayAsk()) return;
+        var was = marked;
+        marked = null;
+        try {
+            await keepAfter(await keepPage(was.page));
+        } catch (why) {                     // the line carries nothing: in a quarter of a minute
+            var later = Date.now() + 12 * 1000;
+            marked = marked || { first: later, last: later, page: was.page };
+        }
+    }
+    // When they pause, or every half minute if they do not; or leave the screen.
+    setInterval(function () {
+        if (marked && (Date.now() - marked.last > 3000 || Date.now() - marked.first > 30 * 1000)) keepMarks();
+    }, 1000);
+    document.addEventListener('page:before-swap', keepMarks);
 
     if (navigator.serviceWorker) {
         navigator.serviceWorker.addEventListener('message', function (event) {
