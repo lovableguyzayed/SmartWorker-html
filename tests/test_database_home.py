@@ -185,8 +185,10 @@ check('Settings says that he said so', 'आपने बताया है क�
 lives('Render', datetime(2026, 12, 26, 12, 0))
 check('another database, made later, is another matter', '25 जनवरी 2027' in (text(owner, '/notifications', BELL) or ''))
 with app.app_context():
-    m.Notification.query.filter_by(category='database').delete()
-    db.session.commit()
+    line = m.Notification.query.filter_by(category='database').one().id
+owner.post('/api/bulk/notifications', data={'action': 'delete', 'ids': line})
+lives('Render', MADE)
+check('that line rubbed out of the list: he is told again', '04 जनवरी 2027' in (text(owner, '/notifications', BELL) or ''))
 
 print('\n== it has outlived its day ==')
 lives('Render', datetime(2026, 11, 3, 12, 0))
