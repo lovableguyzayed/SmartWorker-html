@@ -71,9 +71,11 @@ ASKED = """window.asked = {}; const ask = window.fetch; window.fetch = function 
     return ask.apply(this, arguments).then((r) => { window.asked[String(what && what.url || what)] = r.redirected ? r.url : r.status; return r; }); };"""
 
 
-def phone(browser, who, lang):
-    tab = browser.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True).new_page()
+def phone(browser, who, lang, keeps='allow'):
+    tab = browser.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True, service_workers=keeps).new_page()
     tab.add_init_script(ASKED)
+    tab.said = []
+    tab.on('dialog', lambda d: (tab.said.append(d.message), d.accept()))
     tab.goto(BASE + '/login')
     tab.request.post(BASE + '/language/' + lang, form={'csrf_token': tab.evaluate("document.querySelector('meta[name=csrf-token]').content")})
     tab.goto(BASE + '/login')
@@ -138,14 +140,18 @@ with sync_playwright() as p:
     check('an empty password keeps the old one: said for a user who has one, not for a new one', [before, note()], [False, True])
 
     print('\n== paid at the gate, in Hindi ==')
-    tab.goto(BASE + '/profile')
-    choose(tab, 'hi')
+    # Without the whole app being fetched at the same time.
+    tab.context.close()
+    tab = phone(browser, OWNER, 'hi', 'block')
     tab.goto(BASE + '/scan')
     tab.evaluate("lookupWorker('HS002', 'worker_id')")
     tab.wait_for_selector('#result-pay:not(.hidden)')
     tab.fill('#pay-amount', '750')
     tab.click('#btn-pay')
-    tab.wait_for_selector('#pay-ack:not(.hidden)')
+    try:
+        tab.wait_for_selector('#pay-ack:not(.hidden)', timeout=15000)
+    except Exception:
+        print('       on the screen:', tab.evaluate("[location.pathname, document.getElementById('pay-amount').value, document.getElementById('result-card').className, document.getElementById('scan-toasts').innerText, document.getElementById('btn-pay').disabled]"), tab.said)
     check('the worker is asked in Hindi whether he has it', tab.inner_text('#pay-ack-text'), 'मज़दूरी दी गई: ₹750 दर्ज हो गया। फ़ोन मज़दूर को दें — क्या पैसा मिल गया?')
     told = tab.inner_text('#scan-toasts')
     check('  and what was written is said in Hindi too', [told != '', [w for w in told.replace('Mohammad Shahnawaz Ansari', '').split() if w.isascii() and w.isalpha()]], [True, []])

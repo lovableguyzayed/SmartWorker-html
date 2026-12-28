@@ -12,6 +12,8 @@
    The columns used to have widths of their own: "12:30pm" and "Half Day" were
    wider, and lay on one another every evening. */
 .att-table { display: table; width: 100%; }
+/* The smallest phone with the largest letters: the status can still be reached. */
+.att-slide { overflow-x: auto; }
 .att-row { display: table-row; }
 .att-row > * {
     display: table-cell; width: 1%; vertical-align: middle; text-align: center;
@@ -236,19 +238,19 @@
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
         <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Quick Actions') }}</h2>
         <div class="grid grid-cols-2 gap-3">
-            <a href="{{ url_for('add_worker') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-accent text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('add_worker') }}" class="flex flex-wrap items-center justify-center text-center px-1 py-4 bg-accent text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-user-plus mr-2"></i>
                 {{ _('Add Worker') }}
             </a>
-            <a href="{{ url_for('transactions') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-teal-700 text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('transactions') }}" class="flex flex-wrap items-center justify-center text-center px-1 py-4 bg-teal-700 text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-money-bill-transfer mr-2"></i>
                 {{ _('Transactions') }}
             </a>
-            <a href="{{ url_for('assignments') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-purple-700 text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('assignments') }}" class="flex flex-wrap items-center justify-center text-center px-1 py-4 bg-purple-700 text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-diagram-project mr-2"></i>
                 {{ _('Assignments') }}
             </a>
-            <a href="{{ url_for('closures') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-orange-700 text-white rounded-2xl hover:shadow-lg transition-all">
+            <a href="{{ url_for('closures') }}" class="flex flex-wrap items-center justify-center text-center px-1 py-4 bg-orange-700 text-white rounded-2xl hover:shadow-lg transition-all">
                 <i class="fa-solid fa-calendar-xmark mr-2"></i>
                 {{ _('Closures') }}
             </a>
@@ -273,7 +275,7 @@
         </div>
 
         <!-- Column headers -->
-        <div class="att-table">
+        <div class="att-slide"><div class="att-table">
             <div class="att-row att-headrow">
                 <span class="att-h">{{ _('Worker') }}</span>
                 <span class="att-h">{{ _('In') }}</span>
@@ -333,7 +335,7 @@
                 </span></span>
             </div>
             {% endfor %}
-        </div>
+        </div></div>
     </section>
     {% endif %}
 

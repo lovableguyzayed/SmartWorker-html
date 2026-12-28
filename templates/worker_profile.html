@@ -653,7 +653,7 @@
                         {% endif %}
                     </div>
                     <div>
-                        <div class="font-medium text-gray-800">{{ record.date|ldate('%d %B %Y') }}</div>
+                        <div class="font-medium text-gray-800">{{ record.date|ldate('%d %b %Y') }}</div>
                         {% if record.check_in_time %}
                             <div class="text-sm text-gray-600">{{ _('Check-in') }}: {{ record.check_in_time.strftime('%H:%M') }}</div>
                         {% endif %}

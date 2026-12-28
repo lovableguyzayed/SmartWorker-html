@@ -170,7 +170,7 @@
                             {% endif %}
                         </div>
                         <div>
-                            <div class="font-medium text-gray-800">{{ record.date|ldate('%d %B %Y') }}</div>
+                            <div class="font-medium text-gray-800">{{ record.date|ldate('%d %b %Y') }}</div>
                             {% if rec_closure %}
                                 <div class="text-xs text-orange-700 font-medium">
                                     <i class="fa-solid fa-circle-exclamation mr-1"></i>{{ rec_closure.reason }} ({{ _(rec_closure.type|capitalize) }})
@@ -221,7 +221,7 @@
                         <span class="text-sm font-bold text-orange-700">{{ entry.date.strftime('%d') }}</span>
                     </div>
                     <div>
-                        <div class="font-medium text-gray-800">{{ entry.date|ldate('%d %B %Y') }}</div>
+                        <div class="font-medium text-gray-800">{{ entry.date|ldate('%d %b %Y') }}</div>
                         <div class="text-sm text-orange-700">{{ entry.reason }}{% if entry.half %} · {{ _('Half Day') }}{% endif %}</div>
                     </div>
                 </div>

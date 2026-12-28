@@ -547,10 +547,9 @@ input:checked + .toggle-slider:before {
     .tap-target.justify-between { justify-content: space-between; }
     /* A worker's name is the link that opens their profile. It is wide but
        only 24px tall, which is a thin line to hit on a list of fifty.
-       Padding, not flex: .name-wrap needs display:-webkit-box for its
-       two-line clamp, and changing display would drop the clamp. */
-    /* A border, not padding: the clamp shows whatever is inside the padding,
-       so half of a third line stood under the dots. */
+       Not flex: .name-wrap needs display:-webkit-box for its two-line clamp,
+       and changing display would drop the clamp. Not padding either: the clamp
+       shows what is inside the padding, so half of a third line stood there. */
     a.name-wrap, a > .name-wrap {
         min-height: 44px;
         border-block: 0.625rem solid transparent;
@@ -572,9 +571,8 @@ input:checked + .toggle-slider:before {
    "not the". The arrow has room of its own beside the padding. */
 #mobile-app select:not([multiple]) { white-space: normal; padding-block: 0.125rem; padding-right: 0.125rem; }
 
-/* Two boxes side by side while each can hold what is written in it, and one
-   under the other on a phone where they cannot. The boxes stand on one line
-   also when one of the two names above them takes two. */
+/* Two boxes side by side where each can hold what is written in it, a bank
+   number or an address, and one under the other on a phone. */
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem; }
 
 /* A list whose choices are whole sentences: room for two lines of the largest
@@ -595,10 +593,8 @@ input:checked + .toggle-slider:before {
 .tiles { display: flex; flex-wrap: wrap; }
 .tiles > * { flex: 1 1 0; min-width: min-content; }
 .tiles-2 > * { flex-basis: calc(50% - 1rem); }
-/* A date or an hour in one of them: with bigger letters "12/28/2026" had lost
-   its last figure. */
-.tiles input:is([type=date], [type=time]) { min-width: min-content; }
 .tiles.hidden, .pair.hidden, .name-line.hidden { display: none; }
+/* The app's own words in a row where long ones may be cut: these are not. */
 .whole-words { min-width: min-content !important; overflow-wrap: normal !important; }
 .break-words { overflow-wrap: break-word; }
 

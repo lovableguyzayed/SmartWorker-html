@@ -137,6 +137,9 @@ def make(m, R, db, today, mobiles):
     money(4, 'recovery', 600, 7)
     money(6, 'cash_advance', 34000, 1, None, 'cash')
     money(6, 'extra_payment', 700, 2, None, 'cash', status='cancelled')
+    for n, w in enumerate((workers[1], workers[3])):
+        db.session.add(m.Notification(account_id=account, title='%s (%s) — Late' % (w.full_name, w.worker_id), body='Harpreet Kaur · 09:4%d' % n, category='attendance',
+                                      created_at=datetime.combine(today, time(9, 40 + n))))
     workers[9].status, workers[9].left_on = 'inactive', today - timedelta(days=35)
     for mobile, name, role, more in (
             (mobiles[1], 'Harpreet Kaur', 'attendance', {}),

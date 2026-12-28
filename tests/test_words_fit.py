@@ -143,7 +143,7 @@ OPENS = {OWNER: [
 BIGGER = """(k) => { const still = new CSSStyleSheet(); still.replaceSync('* { transition: none !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, still];
     const all = [...document.querySelectorAll('body, body *')].map((e) => [e, getComputedStyle(e)]).map(([e, s]) => [e, parseFloat(s.fontSize), parseFloat(s.lineHeight)]);
     for (const [e, size, line] of all) { e.style.setProperty('font-size', size * k + 'px', 'important'); if (line) e.style.setProperty('line-height', line * k + 'px', 'important'); } }"""
-SIZES = ((360, 1), (320, 1), (412, 1))
+SIZES = ((360, 1), (320, 1), (393, 1))
 
 
 def open_phone(browser, who, lang):
@@ -235,7 +235,7 @@ print('== every word whole and in its place ==')
 got = look_both(['en', 'hi'])
 ALL = sum(len(SCREENS[who]) + len(OPENS.get(who, [])) for who in SCREENS)
 check('all %d of them, in both languages, in four sizes' % ALL, [OPENED, sorted(got)],
-      [{'en': ALL, 'hi': ALL}, [(lang, *size) for lang in ('en', 'hi') for size in ((320, 1), (360, 1), (360, 1.3), (412, 1))]])
+      [{'en': ALL, 'hi': ALL}, [(lang, *size) for lang in ('en', 'hi') for size in ((320, 1), (360, 1), (360, 1.3), (393, 1))]])
 for size in sorted(got):
     for kind in KINDS:
         check('%s, %dpx, letters x%s: nothing %s' % (*size, kind), [x[:200] for x in got[size].get(kind, [])], [])
