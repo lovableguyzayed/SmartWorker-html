@@ -1,20 +1,21 @@
 PASS the owner signs in
 PASS to English, with the button on the Profile screen
-FAIL the bar at the foot says it in English at once
-FAIL and on the next screen
-FAIL usual letters, 24 screens: nothing broken
-FAIL usual letters, 24 screens: nothing out
-FAIL usual letters, 24 screens: nothing over
-FAIL usual letters, 24 screens: nothing cut
-PASS usual letters, 24 screens: nothing half
-FAIL usual letters, 24 screens: nothing aside
-FAIL bigger letters, 24 screens: nothing broken
-FAIL bigger letters, 24 screens: nothing out
-FAIL bigger letters, 24 screens: nothing over
-FAIL bigger letters, 24 screens: nothing cut
-PASS bigger letters, 24 screens: nothing half
-FAIL bigger letters, 24 screens: nothing aside
+PASS the bar at the foot says it in English at once
+PASS and on the next screen
+PASS usual letters, 29 screens: nothing broken
+PASS usual letters, 29 screens: nothing out
+FAIL usual letters, 29 screens: nothing over
+FAIL usual letters, 29 screens: nothing cut
+PASS usual letters, 29 screens: nothing half
+PASS usual letters, 29 screens: nothing aside
+PASS bigger letters, 29 screens: nothing broken
+PASS bigger letters, 29 screens: nothing out
+PASS bigger letters, 29 screens: nothing over
+FAIL bigger letters, 29 screens: nothing cut
+PASS bigger letters, 29 screens: nothing half
+PASS bigger letters, 29 screens: nothing aside
 PASS the munshi signs in
 PASS he is not told off for what he did not do
 PASS the worker signs in
-FAIL he can change the language on his own screen
+PASS he can change the language on his own screen
+PASS to Hindi
