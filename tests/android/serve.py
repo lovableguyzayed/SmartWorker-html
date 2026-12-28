@@ -62,6 +62,14 @@ with app.app_context():
                    account_id=A, worker_id=1)
     login.set_password('namuna12345')
     db.session.add(login)
+    # The other business has a munshi, whose first day it is.
+    for n, name in enumerate(('Rafiq', 'Dinesh')):
+        db.session.add(m.Worker(account_id=other.account_id, worker_id='CO%03d' % (n + 1), full_name=name, phone='900000001%d' % n,
+                                department='Crusher', position='Helper', pay_type='daily', daily_rate=500, status='active',
+                                employee_type='Daily Wage', overtime_enabled=False, join_date=old))
+    gate = m.User(username='gate', email='gate@x.test', phone='9811101504', full_name='Gate Munshi', role='attendance', account_id=other.account_id)
+    gate.set_password('doosra12345')
+    db.session.add(gate)
     db.session.add(m.WorkerTransaction(account_id=A, worker_id=1, txn_type='advance', amount=700, date=TODAY,
                                        created_at=now_ist()))
     db.session.commit()
