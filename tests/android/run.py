@@ -325,7 +325,10 @@ tour = sorted([
     (morning + timedelta(days=3, hours=9, minutes=42), 'holidays', '/closures'),
     (morning + timedelta(days=5, hours=11, minutes=12), 'still_here', '/attendance'),
     (morning + timedelta(days=5, hours=12, minutes=12), 'day_account', '/dashboard'),
-    (first(base, lambda d: d.weekday() == 6) + timedelta(hours=10, minutes=12), 'week_account', '/transactions'),
+    # The Sunday that ends the week serve.py put a day of work in, five days from
+    # now. Counted from the sixth, on a Tuesday it was the Sunday after that one.
+    (first(morning + timedelta(days=5), lambda d: d.weekday() == 6) + timedelta(hours=10, minutes=12), 'week_account',
+     '/transactions'),
     (first(base, lambda d: d.weekday() == 0) + timedelta(minutes=42), 'all_dues', '/dues'),
     (first(base, lambda d: d.weekday() == 2) + timedelta(hours=1, minutes=12), 'stuck_work', '/profile'),
     (morning + timedelta(days=13, minutes=12), 'postings', '/assignments'),
