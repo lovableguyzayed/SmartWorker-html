@@ -238,8 +238,12 @@ with sync_playwright() as p:
     check('marked: lit, kept here, and he can be sent home', (first_row().locator('.ep-pill-on').get_attribute('data-status'), text('.ep-row [data-role=meta] >> nth=0'),
           first_row().locator('.ep-gone').is_visible()), ('present', 'फ़ोन में सेव है, भेजना बाक़ी', True))
     shot('hazri_lagi')
+    tab.locator('.sync-toast', has_text='हाज़िरी इस फ़ोन में सेव हो गई').tap()
     tab.locator('.ep-row[data-worker="%d"] [data-status=absent]' % OLD[0]).tap()
     tab.wait_for_function("() => document.getElementById('ep-stat-unmarked').textContent === '2'")
+    tab.wait_for_timeout(400)
+    check('that is said in words once, and then by each row: no note over the names to come', (tab.locator('.sync-toast').count(),
+          'फ़ोन में सेव है' in tab.inner_text('.ep-row[data-worker="%d"]' % OLD[0])), (0, True))
 
     tab.goto(B + '/transactions')
     tab.evaluate("document.getElementById('txn-modal').classList.remove('hidden')")

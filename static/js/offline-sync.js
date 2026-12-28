@@ -451,7 +451,7 @@ let retryTimer = null;
 
 async function retryLater() {
   clearTimeout(retryTimer);
-  if (!(await entriesHere()).waiting.length) { weakUntil = 0; return; }
+  if (!(await entriesHere()).waiting.length) { weakUntil = 0; toldOnRows = false; return; }
   retryTimer = setTimeout(syncPendingItems, RETRY_AFTER_S * 1000);
 }
 
@@ -755,6 +755,8 @@ function entryLabel(url, body) {
 }
 
 /* Puts an entry on the phone and says so. */
+let toldOnRows = false;     // until everything has gone
+
 async function keepOnPhone(path, body, ref, tappedAt) {
   const said = queuedDescription(path);
   const text = await bodyToString(body);
@@ -768,7 +770,12 @@ async function keepOnPhone(path, body, ref, tappedAt) {
   if (!again) await queueRequest(path, 'POST', text, said, ref, tappedAt);
   await updateOfflineUI();
   await paintWaiting();
-  showSyncToast(said + '. ' + syncText('later', 'It will upload by itself.'), 'warning');
+  // On a list the row says so. In words for the first man only: with each the
+  // note would lie again over the names still to come.
+  const who = MARKS.includes(path) && new URLSearchParams(text).get('worker_id');
+  const row = who && document.querySelector(`.ep-row[data-worker="${CSS.escape(who)}"]`);
+  if (!row || !toldOnRows) showSyncToast(said + '. ' + syncText('later', 'It will upload by itself.'), 'warning');
+  toldOnRows = toldOnRows || Boolean(row);
   if (navigator.onLine) syncPendingItems();
   return said;
 }
