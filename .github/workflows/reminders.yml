@@ -1,8 +1,10 @@
 name: Reminders on a real Android
 
-# Builds the app against a made-up business on this runner, puts it on an
-# emulator, closes it and moves the clock. The pictures it takes are committed
-# next to the test, so that they can be looked at without signing in anywhere.
+# Builds the app against a made-up business on this runner and puts it on two
+# emulators. On one it is closed and the clock is moved (run.py); on the other it
+# is read in English, with the phone's letters made bigger too (english.py). The
+# pictures they take are committed, so that they can be looked at without signing
+# in anywhere.
 
 on:
   push:
@@ -16,11 +18,22 @@ on:
       - 'tests/android/**'
       - '.github/workflows/reminders.yml'
   workflow_dispatch:
+    inputs:
+      only:
+        description: 'run or english; empty for both'
+        required: false
+        default: ''
 
 jobs:
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.only && format('["{0}"]', inputs.only) || '["run", "english"]') }}
+    env:
+      PICTURES: ${{ matrix.part == 'run' && 'docs/reminders' || 'docs/english' }}
     permissions:
       contents: write
     steps:
@@ -70,11 +83,12 @@ jobs:
             (python tests/android/serve.py > server.log 2>&1 &)
             sleep 8
             adb install -r app.apk
-            python tests/android/run.py docs/reminders 2>&1 | tee run.log; grep -q "passed" run.log && ! grep -q "  FAIL " run.log || touch failed
+            python tests/android/${{ matrix.part }}.py ${{ env.PICTURES }} 2>&1 | tee run.log; grep -q "passed" run.log && ! grep -q "  FAIL " run.log || touch failed
       - name: Keep the pictures
         if: always()
         run: |
-          mkdir -p docs/reminders; cp run.log docs/reminders/run.log || true; tail -30 server.log > docs/reminders/server-end.log || true
+          mkdir -p $PICTURES; cp run.log $PICTURES/run.log || true; tail -30 server.log > $PICTURES/server-end.log || true
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
-          git add docs/reminders && git commit -m "Pictures from the emulator [skip ci]" && git pull --rebase --autostash origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME}
+          git add $PICTURES && git commit -m "Pictures from the emulator [skip ci]"
+          for n in 1 2 3 4; do git pull --rebase --autostash origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME} && break; sleep $((n * 5)); done
           test ! -f failed

@@ -6,10 +6,12 @@ from datetime import datetime, time, timedelta
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'tests'))
 os.environ['DATABASE_URL'] = 'sqlite:///' + os.path.join(tempfile.mkdtemp(), 't.db')
 os.environ['SESSION_SECRET'] = 'test'
 os.environ['ADMIN_DEFAULT_PASSWORD'] = 'seed-pass-123'
 
+import full_business  # noqa: E402
 import main  # noqa: E402,F401
 import bulk  # noqa: E402,F401
 import models as m  # noqa: E402
@@ -73,6 +75,9 @@ with app.app_context():
     db.session.add(m.WorkerTransaction(account_id=A, worker_id=1, txn_type='advance', amount=700, date=TODAY,
                                        created_at=now_ist()))
     db.session.commit()
+    # And one with something on every screen, for english.py. Last, so that the
+    # numbers of the workers above stay what run.py knows them by.
+    full_business.make(m, R, db, TODAY, ('9811101511', '9811101512', '9811101513', '9811101514'))
 
 app.config['WTF_CSRF_ENABLED'] = True
 
@@ -104,4 +109,5 @@ def told(res):
     return res
 
 
+full_business.months(app, m, TODAY, '9811101511')         # after the routes above: it asks the app
 app.run(host='127.0.0.1', port=5000, threaded=True)
