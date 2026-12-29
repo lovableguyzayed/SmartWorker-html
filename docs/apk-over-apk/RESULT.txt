@@ -1,0 +1,28 @@
+PASS the old one goes on
+PASS and a new one does not go over it
+PASS   the old one is as it was
+PASS it goes on
+PASS it opens, and he signs in
+PASS three marks wait on the phone, with no internet
+PASS   and the business knows nothing of them
+PASS it goes over
+PASS he is signed in still, with no internet
+PASS and the three marks are there
+PASS with internet they go
+PASS and the business has each of them once
+FAIL turned on: an alarm is set
+PASS the APK goes over
+FAIL the alarm is there, and the app is not running
+FAIL and the next morning it reminds
+PASS it does not go over ours
+PASS   and ours is as it was
+PASS and nobody with a cable reads what the app keeps
+
+What Android said:
+old.apk: Success
+first.apk: Serving... Performing Incremental Install Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!] All files should be loaded. Notifying the device. adb: failed to install first.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!]
+first.apk: Serving... Performing Incremental Install Success Install command complete in 1225 ms All files should be loaded. Notifying the device.
+next.apk: Serving... Performing Incremental Install Success Install command complete in 1786 ms All files should be loaded. Notifying the device.
+next.apk: Serving... Performing Incremental Install Success Install command complete in 250 ms All files should be loaded. Notifying the device.
+other.apk: Serving... Performing Incremental Install Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!] All files should be loaded. Notifying the device. adb: failed to install other.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!]
+run-as: run-as: package not debuggable: com.smartworker.app
