@@ -5917,9 +5917,9 @@ def _build_payroll_rows(month, year):
             if record_status == 'partial':
                 partial_count += 1
 
-        # Unmarked days this policy did not charge for, on a departed man.
-        # Both counts come out of the salary breakdown, which reports them
-        # whatever the policy says, so nothing is recomputed here.
+        # Days nobody marked that are in the pay, of a departed worker too. The
+        # count comes out of the salary breakdown (salary.unmarked_in_pay), so
+        # nothing is recomputed here.
         #
         # Days only, no rupee figure, and that is deliberate. days x the
         # month's daily rate does NOT reconcile to the salary: the basis is
@@ -5928,9 +5928,7 @@ def _build_payroll_rows(month, year):
         # the parts come to more than the whole. A money figure that cannot
         # be added up is worse than none, and the day count is exact.
         _breakdown = (pay_summary or {}).get('salary_breakdown') or {}
-        _unpaid_for = (int(_breakdown.get('unmarked_days') or 0)
-                       - int(_breakdown.get('charged_unmarked_days') or 0))
-        unmarked_paid_days = _unpaid_for if _unpaid_for > 0 and net_pay > 0.005 else 0
+        unmarked_paid_days = salary.unmarked_in_pay(_breakdown) if net_pay > 0.005 else 0
         left_unmarked_days = unmarked_paid_days if worker.id in departed_ids else 0
 
         # Overtime recorded, overtime switched on, and no rate to price it
@@ -10766,10 +10764,16 @@ def _lmod(change):
     note = change.description or ''
     if note.endswith((' changed', ' marked')) or note.startswith('Attendance '):
         note = ''                                  # the line above says the same
+    new = said(change.new_value)
+    if change.mod_type == 'assignment':
+        # Both are written by worker_assign, unless a note was typed there.
+        if note == 'Assigned to ' + (change.new_value or '').replace(' / site ', ' and site '):
+            note = i18n.say_place(note, lang)
+        new = i18n.say_place(change.new_value, lang)
     # What a field is called on the screens, where it was written down otherwise.
     named = {'Worker Category': 'Worker Type'}.get(field, field)
     return {'kind': i18n.translate(MOD_KINDS.get(change.mod_type, change.mod_type.replace('_', ' ').capitalize()), lang),
-            'field': i18n.translate(named, lang), 'old': said(change.old_value), 'new': said(change.new_value),
+            'field': i18n.translate(named, lang), 'old': said(change.old_value), 'new': new,
             'note': i18n.translate(note, lang)}
 
 

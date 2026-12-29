@@ -322,6 +322,24 @@ def apply_leave_allowance(absent_days: int, leave_days: int, policy: dict,
     }
 
 
+def unmarked_in_pay(breakdown):
+    """How many of the days nobody marked are in this month's pay.
+
+    Not those charged as absences. And none of a part month that is paid by the
+    days attended: a day with no row earns nothing there. Beside a worker paid
+    for three marked days the payroll screen said "11 unmarked day(s) being
+    paid", and advised paying less.
+
+    Asked of the breakdown, which is kept with a month once it is saved, so an
+    old month answers as well as a new one.
+    """
+    policy = breakdown.get('policy') or {}
+    part_month = (breakdown.get('eligible_days') or 0) < (breakdown.get('total_calendar_days') or 0)
+    if part_month and policy.get('joining_mode') == 'attendance':
+        return 0
+    return max(int(breakdown.get('unmarked_days') or 0) - int(breakdown.get('charged_unmarked_days') or 0), 0)
+
+
 # ---------------------------------------------------------------------------
 # The whole calculation
 # ---------------------------------------------------------------------------
