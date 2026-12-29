@@ -1,30 +1,30 @@
 page /attendance 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:43:57] "GET /attendance HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:43:57] "GET /_test/men/19 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:33] "GET /attendance HTTP/1.1" 200 -
 page /dashboard 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:01] "GET /dashboard HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:37] "GET /dashboard HTTP/1.1" 200 -
 page /profile 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:03] "GET /profile HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:04] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:05] "POST /api/sign_out HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:39] "GET /profile HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:39] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:41] "POST /api/sign_out HTTP/1.1" 200 -
 page /login 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:05] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:41] "GET /login HTTP/1.1" 200 -
 page /login 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:05] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:05] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:41] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:41] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:41] "GET /sw.js HTTP/1.1" 200 -
 page /login 303 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:06] "[32mPOST /login HTTP/1.1[0m" 303 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:42] "[32mPOST /login HTTP/1.1[0m" 303 -
 page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:06] "GET /me HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:42] "GET /me HTTP/1.1" 200 -
 page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:06] "GET /me HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:42] "GET /me HTTP/1.1" 200 -
 page /sw.js 302 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:06] "[32mGET /sw.js HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:42] "[32mGET /sw.js HTTP/1.1[0m" 302 -
 page /language/hi 302 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:09] "[32mPOST /language/hi HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:45] "[32mPOST /language/hi HTTP/1.1[0m" 302 -
 page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:09] "GET /me HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:45] "GET /me HTTP/1.1" 200 -
 page /login 302 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:09] "[32mGET /login HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:45] "[32mGET /login HTTP/1.1[0m" 302 -
 page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 14:44:09] "GET /me HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 16:12:45] "GET /me HTTP/1.1" 200 -

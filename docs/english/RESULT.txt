@@ -9,6 +9,7 @@ PASS usual letters, 30 screens: nothing under
 PASS usual letters, 30 screens: nothing cut
 PASS usual letters, 30 screens: nothing half
 PASS usual letters, 30 screens: nothing aside
+PASS usual letters: on Home every name of the day is whole, and the status in its column
 PASS usual letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions
 PASS bigger letters, 30 screens: nothing broken
 PASS bigger letters, 30 screens: nothing out
@@ -17,6 +18,7 @@ PASS bigger letters, 30 screens: nothing under
 PASS bigger letters, 30 screens: nothing cut
 PASS bigger letters, 30 screens: nothing half
 PASS bigger letters, 30 screens: nothing aside
+PASS bigger letters: on Home every name of the day is whole, and the status under it
 PASS bigger letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions
 PASS it stays in its place, and the page is as wide as the phone
 PASS a press on the picture of Attendance just then opens Attendance
