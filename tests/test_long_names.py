@@ -64,7 +64,7 @@ import bulk    # noqa: F401
 EXE = os.environ.get('UX_CHROME',
                      '/opt/pw-browsers/chromium-1194/chrome-linux/chrome')
 HOST = '127.0.0.1'
-PORT = int(os.environ.get('NAME_TEST_PORT', 5193))
+PORT = int(os.environ.get('NAME_TEST_PORT', 5194))
 B = 'http://%s:%d' % (HOST, PORT)
 WIDTH = 390
 
