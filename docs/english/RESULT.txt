@@ -21,8 +21,17 @@ PASS a sum that was typed
 PASS with no internet it is on the phone
 PASS and goes by itself when there is some, once
 PASS Back puts the box away, and not the screen
+PASS nobody may, until the owner says so
+PASS the owner turns it on with one press
 PASS the munshi signs in
 PASS he is not told off for what he did not do
+PASS with the keyboard up, both boxes and the button are in sight
+PASS added, with no rate, and first on the list of the day
+PASS marked with one more press
+PASS with no internet: first on the list too
+PASS they and their mark are on the phone
+PASS and go by themselves when there is some, once
+PASS and still the munshi is not told off
 PASS the worker signs in
 PASS he can change the language on his own screen
 PASS to Hindi
