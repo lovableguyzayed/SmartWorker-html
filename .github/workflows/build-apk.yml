@@ -164,10 +164,13 @@ jobs:
         with:
           name: unsigned-apk
 
-      - name: Android's own signing tools
-        # They come with GitHub's machine. Seen to before the key is asked for,
-        # so that a machine without them does not look like a wrong key.
-        run: python3 tools/sign_apk.py --tools
+      - name: Sign one with a key that is thrown away
+        # Android's signing tools come with GitHub's machine. If they fail, it
+        # shows here, and does not look like a wrong key.
+        run: |
+          python3 tests/throwaway_key.py > trial.key
+          python3 tests/throwaway_key.py trial.key unsigned.apk trial.apk
+          rm trial.key trial.apk
 
       - name: Sign it with the one key
         # The owner made the key and put it into the repository's Settings as

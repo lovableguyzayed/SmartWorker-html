@@ -213,8 +213,8 @@ if yaml:
     check('no job, and not the whole build, is', [n for n in jobs if 'env' in jobs[n]] + ['all'] * ('\nenv:' in texts['build-apk.yml']), [])
     check('where it is, nothing runs but GitHub\'s own', {s['uses'].split('/')[0] for j, s in steps if j == 'sign' and 'uses' in s}, {'actions'})
     check('what others wrote runs where nothing can be written', jobs['build']['permissions'], {'contents': 'read'})
-    order = [('sign' if 'sign_apk.py unsigned.apk' in s.get('run', '') else 'publish' if 'gh release create' in s.get('run', '') else '-') for j, s in steps if j == 'sign']
-    check('published after it is signed', (order.count('sign'), order.count('publish'), order.index('sign') < order.index('publish')), (1, 1, True))
+    order = [word for j, s in steps if j == 'sign' for word, sign in (('trial', 'throwaway_key.py trial.key'), ('signed', 'tools/sign_apk.py'), ('out', 'gh release create')) if sign in s.get('run', '')]
+    check('tried with a key that is thrown away, then signed, then out', order, ['trial', 'signed', 'out'])
     check('and nowhere else', [j for j, s in steps if 'gh release' in s.get('run', '') and j != 'sign'], [])
     publish = next(s for j, s in steps if 'gh release create' in s.get('run', ''))
     check('from main only', publish.get('if'), "github.ref == 'refs/heads/main'")

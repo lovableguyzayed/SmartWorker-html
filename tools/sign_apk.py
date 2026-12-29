@@ -1,7 +1,6 @@
 """Sign the APK with the one key every SmartWorker APK is signed with.
 
     APK_KEY=... python3 tools/sign_apk.py unsigned.apk SmartWorker.apk
-    python3 tools/sign_apk.py --tools           # is what it needs on this machine?
 
 Android puts an app over the one on the phone only when both were signed with
 the same key. Every build used to make up a key of its own, so no new APK went
@@ -129,9 +128,6 @@ def sign(unsigned, signed, text, one=None):
 
 
 def main(args):
-    if args == ['--tools']:
-        print(tool('zipalign'), tool('apksigner'), shutil.which('openssl') or 'no openssl', sep='\n')
-        return
     if len(args) != 2:
         raise SystemExit(__doc__)
     try:
