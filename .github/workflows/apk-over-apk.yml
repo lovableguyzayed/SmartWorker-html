@@ -10,6 +10,9 @@ on:
   push:
     branches: ['claude/**']
     paths:
+      - 'www/**'
+      - 'config.xml'
+      - 'cordova-plugins/**'
       - 'tools/sign_apk.py'
       - 'tools/apk-ki-key.html'
       - 'tests/throwaway_key.py'

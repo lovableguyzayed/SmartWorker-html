@@ -337,6 +337,7 @@ with sync_playwright() as p:
         check(label, [page.locator(at).is_visible() for at in ('#refused-msg', '#retry-btn', '#err-msg', '#spinner')],
               [words, words, False, not words])
         if words:
+            check('  in letters that can be read', page.locator('#refused-msg').evaluate('(e) => [getComputedStyle(e).opacity, parseInt(getComputedStyle(e).fontSize) >= 14]'), ['1', True])
             page.locator('#retry-btn').click()
             check('  pressed: it tries again', [page.locator(at).is_visible() for at in ('#refused-msg', '#spinner')], [False, True])
         page.close()
