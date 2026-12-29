@@ -19,6 +19,7 @@ from phone import *  # noqa: F401,F403
 NO = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE'
 WAITS = "(window.entriesHere ? entriesHere() : Promise.reject('not yet')).then((h) => h.waiting.length)"
 HERE = "location.port === '5000' && document.readyState === 'complete' && (document.querySelector('[name=password]') ? 'sign in' : location.pathname)"
+WHO = "fetch('/api/session', {cache: 'no-store'}).then((r) => r.json()).then((j) => j.user ? 'somebody' : 'nobody')"
 said = []
 
 
@@ -123,7 +124,7 @@ adb('uninstall', PKG)
 put('next.apk')
 time.sleep(5)
 launch()
-check('no login comes back with it from Android\'s backup', until(lambda: js(HERE, 2), 60), 'sign in')
+check('it opens on "Welcome", and no login has come back from Android\'s backup', (until(lambda: js(HERE, 2), 60), js(WHO, 3)), ('/', 'nobody'))
 print('    ' + '\n    '.join(said[-4:]), flush=True)
 photo('04-removed-and-put-on-again')
 
