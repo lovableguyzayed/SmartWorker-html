@@ -1,0 +1,8 @@
+{# The entries that say the same: who wrote each, when, how it was paid, and what
+   was written beside it. For the card behind the bell and for money_twice.html. #}
+{% for one in same %}
+<div class="text-xs text-gray-600 mt-1 break-words">{{ loop.index }}. {{ written_by(one) }}
+    {%- if one.payment_mode %}, {{ _(payment_modes.get(one.payment_mode, '')) }}{% endif %}
+    {%- if one.reference_no %} {{ one.reference_no }}{% endif %}
+    {%- if one|lsaid %}: {{ one|lsaid }}{% endif %}</div>
+{% endfor %}

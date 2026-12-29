@@ -142,7 +142,18 @@ def cards(c):
     page = c.get('/notifications').get_data(as_text=True)
     found = re.search(r'(?s)<section data-written-twice.*?</section>', page)
     boxes = found.group(0).split('p-3 mt-3">')[1:] if found else []
-    return [(words(box), *(int(re.search(at_, box).group(1)) for at_ in (r'/transactions/(\d+)/cancel', r'/notifications/twice/(\d+)'))) for box in boxes]
+    return [(words(box), re.search(r'name="shown" value="([\d-]+)"', box).group(1), int(re.search(r'/notifications/twice/(\d+)', box).group(1))) for box in boxes]
+
+
+def answer(card, what):
+    """One of its two buttons, as it was on the screen."""
+    return owner.post('/notifications/twice/%d' % card[2], data={'answer': what, 'shown': card[1]}, follow_redirects=True).get_data(as_text=True)
+
+
+def left():
+    """The entries that count, by their numbers."""
+    with app.app_context():
+        return [t.id for t in m.WorkerTransaction.query.execution_options(**ALL).order_by(m.WorkerTransaction.id) if t.status == 'active']
 
 
 def count(c):
@@ -294,20 +305,22 @@ check('nobody else is told', [(c.get('/notifications').status_code, len(cards(c)
       [(302, 0), (302, 0), 0])
 check('  nor may they answer', [(c.post('/notifications/twice/%d' % first).status_code, len(cards(owner))) for c in (munshi, mukadam, other)],
       [(302, 1), (302, 1), (404, 1)])
-owner.post('/transactions/%d/cancel' % said[0][1], data={'to': 'cancelled', 'redirect_to': '/notifications'})
+page = answer(said[0], 'one')
 check('"Cancel one": one is left, and the card is gone', (money(True), cards(owner), count(owner) - before),
       ([(RAMU, 'advance', 700.0, 0, 'active'), (RAMU, 'advance', 700.0, 0, 'cancelled')], [], 0))
+check('  and it is said, with what is owed', 'Zz Ramu: one entry of ₹700 is cancelled.' in words(page))
+check('  the same button on an old screen does not take the other', ('This has been answered already.' in words(answer(said[0], 'one')), len(money())), (True, 1))
 
 forget()
 put()
 send(owner, can_ask=False)
-page = speak(owner, 'hi').post('/notifications/twice/%d' % cards(owner)[0][2], follow_redirects=True).get_data(as_text=True)
+page = answer(cards(speak(owner, 'hi'))[0], 'right')
 check('"Both are right": both stay, and the card is gone', (len(money()), cards(owner)), (2, []))
 check('  and it is said, in Hindi', 'जैसा है वैसा ही रहेगा। इसके बारे में फिर नहीं पूछा जाएगा।' in words(page))
 speak(owner, 'en')
 send(owner, can_ask=False)
 check('a third one is asked about again, all three', [(c[0].count(' by '), 'All are right' in c[0]) for c in cards(owner)], [(3, True)])
-owner.post('/notifications/twice/%d' % cards(owner)[0][2])
+answer(cards(owner)[0], 'right')
 check('  and is right too', (len(money()), cards(owner)), (3, []))
 
 forget()
@@ -323,15 +336,16 @@ with app.app_context():
         theirs = t.id
     db.session.get(m.WorkerTransaction, theirs, execution_options=ALL).acknowledged_at = now_ist()
     db.session.commit()
-check('the one the worker says they received is not the one to go', [c[1] < theirs for c in cards(owner)], [True])
-owner.post('/notifications/twice/%d' % theirs)
+answer(cards(owner)[0], 'one')
+check('the one the worker says they received is not the one to go', [theirs in left(), len(money())], [True, 2])
 cash, bank = put(amount=5000, payment_mode='cash'), put(amount=5000, payment_mode='upi', reference_no='441233445566')
 with app.app_context():
     db.session.add(m.Notification(account_id=A, title='The same money written twice', body='x', category='twice:%d' % bank))
     db.session.commit()
-check('nor one that can be found at the bank, and how it was paid is there to be seen', [(re.sub('.*? 1[.] ', '1. ', c[0]), c[1]) for c in cards(owner)],
-      [('1. by Zz Mukadam, 10:05 AM, Cash 2. by Zz Mukadam, 10:05 AM, UPI 441233445566 Cancel one Both are right', cash)])
-owner.post('/notifications/twice/%d' % bank)
+check('how each was paid is there to be seen', [re.sub('.*? 1[.] ', '1. ', c[0]) for c in cards(owner)],
+      ['1. by Zz Mukadam, 10:05 AM, Cash 2. by Zz Mukadam, 10:05 AM, UPI 441233445566 Cancel one Both are right'])
+answer(cards(owner)[0], 'one')
+check('  and the one that can be found at the bank is not the one to go', [n in left() for n in (cash, bank)], [False, True])
 with app.app_context():
     db.session.add(m.Notification(account_id=B, title='Zz their own', body='x', category='attendance'))
     db.session.commit()
@@ -362,7 +376,7 @@ with app.app_context():
     db.session.commit()
 check('after a week only in the list of the week', {(p[0], 'Written twice? Zz Ramu, Zz Salim' in p[1] + p[2]) for p in planned(OWNER)}, {('stuck_work', True)})
 for c in cards(owner):
-    owner.post('/notifications/twice/%d' % c[2])
+    answer(c, 'right')
 check('answered: nothing any more', [p for p in planned(OWNER) if 'twice' in p[1] + p[2] or p[0] == 'twice'], [])
 
 print('\n== what a phone is told for when it has no signal ==')
@@ -468,6 +482,9 @@ with sync_playwright() as p:
     @place('the scanner', own, 'advance', '#btn-pay', '#pay-amount', '#result-pay')
     def fill(tab, sum_):
         tab.goto(BASE + '/scan')
+        # No camera here. When it gives up the app goes to the box for the ID, and
+        # on a busy machine that was once in the middle of the sum.
+        until(tab, lambda: tab.evaluate("document.activeElement.id === 'manual-id'"))
         tab.evaluate("fetch('/api/worker_lookup?code=MT0').then((r) => r.json()).then((d) => { document.getElementById('result-card').classList.remove('hidden'); renderResult(d); })")
         until(tab, lambda: tab.locator('#pay-amount').is_visible())
         tab.select_option('#pay-type', 'advance')

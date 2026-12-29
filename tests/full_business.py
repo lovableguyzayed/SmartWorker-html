@@ -7,7 +7,7 @@ ends, a day the place is closed; and the longest names people really have.
 For test_words_fit.py, and for the app on a real Android (android/serve.py).
 """
 import random
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 PASSWORD = 'poora12345'
 PEOPLE = [
@@ -122,8 +122,10 @@ def make(m, R, db, today, mobiles):
     mark(workers[4], today, 'leave', leave_type='sick')
 
     def money(w, kind, amount, ago, note=None, mode=None, ref=None, **more):
-        db.session.add(m.WorkerTransaction(account_id=account, worker_id=workers[w].id, txn_type=kind, amount=amount, description=note,
-                                           date=today - timedelta(days=ago), payment_mode=mode, reference_no=ref, created_by=owner.id, **more))
+        entry = m.WorkerTransaction(account_id=account, worker_id=workers[w].id, txn_type=kind, amount=amount, description=note,
+                                    date=today - timedelta(days=ago), payment_mode=mode, reference_no=ref, created_by=owner.id, **more)
+        db.session.add(entry)
+        return entry
 
     money(0, 'advance', 2000, 5, "For son's school fees", 'cash')
     money(0, 'wage_payment', 5000, 12, None, 'upi', 'UTR436512998877')
@@ -137,6 +139,15 @@ def make(m, R, db, today, mobiles):
     money(4, 'recovery', 600, 7)
     money(6, 'cash_advance', 34000, 1, None, 'cash')
     money(6, 'extra_payment', 700, 2, None, 'cash', status='cancelled')
+    # The same money twice: from before the app asked (money_twice.html), and once
+    # where nobody could be asked (behind the bell).
+    before = datetime.combine(min(today - timedelta(days=13), date(2026, 12, 12)), time(10, 5))
+    for minutes in (0, 262):
+        money(8, 'wage_payment', 12500, 13, 'Half of the month', 'cash', created_at=before + timedelta(minutes=minutes))
+    money(1, 'refreshment', 120, 0)
+    second = money(1, 'refreshment', 120, 0, None, 'upi', '441233445566')
+    db.session.flush()
+    db.session.add(m.Notification(account_id=account, title='The same money written twice', body='', category='twice:%d' % second.id))
     for n, w in enumerate((workers[1], workers[3])):
         db.session.add(m.Notification(account_id=account, title='%s (%s) — Late' % (w.full_name, w.worker_id), body='Harpreet Kaur · 09:4%d' % n, category='attendance',
                                       created_at=datetime.combine(today, time(9, 40 + n))))

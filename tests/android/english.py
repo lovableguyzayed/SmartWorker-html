@@ -141,7 +141,7 @@ check('and on the next screen', js(BAR), 'Home Workers Scan Attendance Payroll')
 FIRST = js("fetch('/workers').then((r) => r.text()).then((t) => (t.match(/href=\"\\/worker\\/(\\d+)\"/g) || []).map((x) => +x.match(/\\d+/)[0]).sort((a, b) => a - b)[0])") or 1
 SCREENS = ['/dashboard', '/workers', '/add_worker', '/worker/%d' % FIRST, '/worker/%d' % (FIRST + 3), '/worker/%d/account' % FIRST,
            '/worker/%d/report' % FIRST, '/worker_attendance/%d' % FIRST, '/id_card/%d' % FIRST, '/edit_worker/%d' % (FIRST + 3),
-           '/attendance', '/scan', '/payroll', '/payroll/preview', '/payroll/slip/%d' % FIRST, '/dues', '/transactions', '/closures',
+           '/attendance', '/scan', '/payroll', '/payroll/preview', '/payroll/slip/%d' % FIRST, '/dues', '/transactions', '/transactions/twice', '/closures',
            '/assignments', '/notifications', '/settings', '/settings/shift', '/reminders', '/profile']
 PRESS = "document.querySelectorAll('[data-act=%s]')[%d].click()"
 SCREENS += [('/settings', 'projects', PRESS % ('showSection', 2) + "; document.getElementById('project-start').scrollIntoView({ block: 'center' })"),
@@ -344,6 +344,34 @@ finger('[data-act=quickMoney]', 2)
 sh('input keyevent KEYCODE_BACK')
 time.sleep(1.5)
 check('Back puts the box away, and not the screen', [js(BOX), where().split('?')[0]], [False, '/workers'])
+
+print('\n== money written twice, from before the app asked ==', flush=True)
+visit('/profile')
+language('hi')
+visit('/notifications')
+js("document.querySelector('[data-written-twice]').scrollIntoView({ block: 'start' })")
+time.sleep(1)
+photo('09-twice-behind-the-bell-hindi')
+visit('/transactions/twice')
+photo('09-twice-the-screen-hindi')
+visit('/profile')
+language('en')
+visit('/notifications')
+js("document.querySelector('[data-written-before]').scrollIntoView({ block: 'center' })")
+time.sleep(1)
+finger('[data-written-before] a')
+check('from the bell to the screen', bool(until(lambda: where() == '/transactions/twice', 20)))
+time.sleep(1)
+buttons = js("[...document.querySelectorAll('[data-twice] button')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()).join(' | ')")
+print('    the buttons say:', buttons, flush=True)
+js("document.querySelector('[data-twice] button[value=one]').scrollIntoView({ block: 'center' })")
+time.sleep(1)
+photo('09-twice-the-screen')
+rows = money()
+finger('[data-twice] button[value=one]')
+check('one of the two is cancelled with a finger, and it says what is owed then', bool(until(
+    lambda: ('one entry of ₹12,500 is cancelled. ' + buttons.split(' | ')[0].split('cancel one ')[-1]) in (js('document.body.innerText', 2) or ''), 20)))
+check('nothing new is written, and nothing is asked any more', [len(money()) - len(rows), js("!!document.querySelector('[data-written-before], [data-twice]')")], [0, False])
 
 print('\n== a munshi, who adds somebody at the gate ==', flush=True)
 until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
