@@ -191,8 +191,13 @@ async function smallPhoto(file) {
 }
 
 /* The form of a new worker, saved with no signal: on to the list of workers,
- * as it goes with one, and he is in it. */
+ * as it goes with one, and he is in it. From a munshi's form, on to the list of
+ * the day (data-then in new_man.html). */
 const keeping = new Set();
+
+function listAfter(form) {
+  return (form && form.dataset.then) || '/workers';
+}
 
 async function keepNewMan(body, form, ref, tappedAt) {
   if (keeping.has(ref)) return;       // pressed again while his photo was made small
@@ -210,9 +215,10 @@ async function keepNewMan(body, form, ref, tappedAt) {
     keeping.delete(ref);
     heard();
   }
+  const next = listAfter(form);
   if (form) form.reset();
   await updateOfflineUI();
-  await NativeShell.visit('/workers');
+  await NativeShell.visit(next);
   sayKept(man);
   if (navigator.onLine) syncPendingItems();
 }
@@ -261,7 +267,8 @@ function fillInAgain() {
     why.className = 'bg-red-50 text-red-700 rounded-2xl p-3 text-sm font-medium';
     why.textContent = correcting.refused;
     form.prepend(why);
-    document.getElementById('more-details').open = true;
+    const more = document.getElementById('more-details');
+    if (more) more.open = true;
   }
 }
 
@@ -280,7 +287,7 @@ document.addEventListener('submit', async (event) => {
   }
   correcting = null;
   await updateOfflineUI();
-  await NativeShell.visit('/workers');
+  await NativeShell.visit(listAfter(form));
   if (item) sayKept(man);
   else showSyncToast(tooLate(new URLSearchParams(man.body).get('full_name')), 'warning');
   syncPendingItems();
@@ -751,7 +758,7 @@ function entryLabel(url, body) {
   const said = new URLSearchParams(body || '');
   const path = new URL(url, window.location.href).pathname;
   if (path === NEW_MAN) {
-    const where = document.querySelector('#worker-form [name=department] option:checked');
+    const where = document.querySelector('#worker-form [name=department] option:checked, #worker-form [name=place] option:checked');
     return { who: said.get('full_name') || '', what: syncText('newMan', 'New worker'),
              where: where ? where.textContent.trim() : said.get('department') };
   }

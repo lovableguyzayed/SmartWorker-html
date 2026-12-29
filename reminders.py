@@ -401,6 +401,18 @@ def stuck_work(p):
                   found[0][1])
 
 
+def new_men(p):
+    """A munshi has written down a new worker, who works now and earns nothing
+    until the owner writes the rate. The same day, and once a day for a week;
+    after that stuck_work() goes on saying it."""
+    men = [w for w in R.new_men_to_price() if (w.created_at or p.now) >= p.now - timedelta(days=7)]
+    if men:
+        p.add(p.today, p.now.time(), p.say('New worker: %(who)s', who=p.names([w.full_name for w in men], 2)),
+              p.say('Write the pay rate. Until then their days add no money.'),
+              '/edit_worker/%d' % men[0].id if len(men) == 1 else '/notifications',
+              slot=men[0].id, until=p.now + timedelta(days=7), now=True)
+
+
 def backup(p):
     account = db.session.get(Account, current_user.account_id)
     last = account and account.last_backup_at
@@ -481,6 +493,7 @@ KINDS = [
     Kind('holidays', 'Closed days', MARKER, holidays, WORK),
     Kind('projects', 'Last day of a project', OWNER, projects, WORK),
     Kind('postings', 'End of a posting', OWNER, postings, WORK),
+    Kind('new_men', 'New worker without a pay rate', OWNER, new_men, WORK),
     Kind('stuck_work', 'Work left half done', OWNER, stuck_work, WORK),
     Kind('last_month_pay', 'Last month\'s wages', OWNER, last_month_pay, MONEY),
     Kind('old_dues', 'Wages owed for 15, 30, 45, 60 days', OWNER, old_dues, MONEY),
@@ -661,7 +674,8 @@ DECIDED = {
     'users.created_at': 'security',
     'work_tasks': 'no: has no date of its own; its project does', 'work_tasks.status': 'no: closed by hand',
     'work_tasks.created_at': _SET,
-    'worker_modifications': 'no: a record of changes already made',
+    # Who was written down by a munshi. The rest is a record of changes already made.
+    'worker_modifications': 'new_men',
     # The rates the days before a change are paid by. The one thing to be done,
     # old rates that were changed before these were kept, is behind the bell.
     'worker_terms': 'no: the owner has just written the change, and the day it begins',
@@ -679,5 +693,5 @@ DECIDED = {
     'workers.daily_rate': 'stuck_work', 'workers.monthly_salary': 'stuck_work', 'workers.hourly_rate': 'stuck_work',
     'workers.project_rate': 'stuck_work', 'workers.overtime_rate': _RATE, 'workers.half_day_rate': _RATE,
     'workers.late_deduction_per_day': _RATE, 'workers.leave_deduction_per_day': _RATE,
-    'workers.status': 'stuck_work', 'workers.created_at': _SET, 'workers.updated_at': _SET,
+    'workers.status': 'stuck_work', 'workers.created_at': 'new_men', 'workers.updated_at': _SET,
 }

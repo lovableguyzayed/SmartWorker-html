@@ -268,6 +268,7 @@
          data-money='{{ money_kinds|tojson }}'
          data-user="{{ current_user.id if current_user.is_authenticated else '' }}"
          data-backup-mark="{{ backup_mark() }}"
+         data-asks="{% if current_user.is_authenticated and not current_user.is_worker %}/dashboard /attendance /workers{{ ' /transactions' if current_user.is_admin }}{% endif %}"
          data-texts='{{ {
             "savedMark": _("Attendance saved on this phone"),
             "savedPay": _("Payment saved on this phone"),
@@ -313,7 +314,7 @@
             "saving": _("Saving…"), "opening": _("Opening…"),
             "reached": _("On the server now"),
             "notCounted": _("Entries still on this phone: {n}. They are not in these figures."),
-            "nowOffline": _("No internet. Attendance, payments and new workers stay on this phone and go by themselves. Other changes will not be saved.") if current_user.is_authenticated and current_user.is_admin
+            "nowOffline": _("No internet. Attendance, payments and new workers stay on this phone and go by themselves. Other changes will not be saved.") if current_user.is_authenticated and may_add_workers()
                 else _("No internet. Attendance and payments stay on this phone and go by themselves. Other changes will not be saved.") if current_user.is_authenticated
                 else _("No internet. It is needed to sign in."),
             "bigSum": _("{who}: {sum}. This is more than one month of pay ({month}). Is the sum right?"),
@@ -407,7 +408,8 @@
        so Home is the tab those screens light. Staff keep a Profile tab. #}
     {% set home_active = request.endpoint == 'dashboard' or (current_user.is_admin and request.endpoint in ['profile', 'settings', 'notifications']) %}
         {% set workers_active = request.endpoint in ['workers', 'add_worker', 'worker_profile', 'edit_worker', 'worker_report', 'id_card', 'assignments', 'worker_login_powers'] %}
-        {% set attendance_active = request.endpoint in ['attendance', 'worker_attendance', 'closures'] %}
+        {% set attendance_active = request.endpoint in ['attendance', 'worker_attendance', 'closures']
+           or (request.endpoint == 'add_worker' and not current_user.is_admin) %}
         {% set payroll_active = request.endpoint in ['payroll', 'payroll_slip', 'payroll_preview', 'transactions'] %}
         {% set scan_active = request.endpoint == 'scan' %}
         {% set profile_active = request.endpoint in ['profile', 'settings', 'notifications'] %}
@@ -415,7 +417,7 @@
            munshi's phone used to ask for the owner's as well, and was then shown
            "Access Restricted" for screens nobody had pressed. #}
         {% set ahead = ['dashboard', 'workers', 'attendance', 'payroll', 'transactions', 'assignments', 'settings', 'notifications', 'closures', 'profile', 'scan', 'dues']
-           if current_user.is_admin else ['dashboard', 'workers', 'attendance', 'profile', 'scan'] %}
+           if current_user.is_admin else ['dashboard', 'workers', 'attendance', 'profile', 'scan'] + (['add_worker'] if may_add_workers() else []) %}
         <!-- Bottom Navigation (main screens only) — permanently fixed, never scrolls -->
         <nav class="app-bottom-nav fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-sm" data-ahead="{% for screen in ahead %}{{ url_for(screen) }} {% endfor %}">
             <div class="app-bottom-nav-frame">

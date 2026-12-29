@@ -1291,6 +1291,26 @@ CAN_WAIT_HEADER = 'X-Can-Wait'
 
 
 @app.before_request
+def _said_before_this():
+    if request.method == 'POST':
+        g.said_before = list(session.get('_flashes', ()))
+
+
+def _said_now():
+    """[{category, text}] of what this request has said, for an answer that is
+    not a screen. What was waiting to be said on the next screen is about
+    something else, and goes on waiting for it.
+
+    A mark or a payment that had been written was called "not saved" because of
+    a message about another one, and that message was then never read."""
+    before = g.get('said_before', [])
+    said = get_flashed_messages(with_categories=True)[len(before):]
+    if before:
+        session['_flashes'] = before
+    return [{'category': category, 'text': text} for category, text in said]
+
+
+@app.before_request
 def _write_only_once():
     """Refuse to write the same entry a second time.
 
@@ -1405,7 +1425,8 @@ def inject_globals():
         company = CompanySetting.query.first()
         if current_user.is_admin:
             unread = Notification.query.filter_by(is_read=False).count()
-    return dict(company=company, unread_notifications=unread, ask_above_for=ask_above, backup_mark=backup_mark)
+    return dict(company=company, unread_notifications=unread, ask_above_for=ask_above, backup_mark=backup_mark,
+                may_add_workers=may_add_workers)
 
 
 def backup_mark():
@@ -1539,6 +1560,11 @@ def may_see_pay(worker):
     (worker_visible_to_user) is something else."""
     return bool(current_user.is_admin
                 or (current_user.is_worker and current_user.worker_id == worker.id))
+
+
+def may_add_workers():
+    """The owner, and a munshi the owner has allowed it in Settings."""
+    return bool(current_user.is_admin or (current_user.role == 'attendance' and current_user.can_add_workers))
 
 
 def worker_visible_to_user(worker, user, on_date=None):
@@ -2227,6 +2253,7 @@ def database_paid():
 def bell_notices():
     """What the owner should do some day, kept behind the bell and off Home."""
     return {'database_closing': database_closing(),
+            'new_men': new_men_to_price(),
             'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
                                     and not current_user.recovery_hash),
@@ -2829,6 +2856,7 @@ def worker_profile(worker_id):
     return render_template('worker_profile.html',
                          worker=worker,
                          coming=terms_coming(worker), spells=past_terms(worker) if may_see_pay(worker) else [],
+                         first_rate=may_see_pay(worker) and terms.never_priced(worker),
                          history=worker_history(worker),
                          last_day_guess=last_day_guess(worker), today_iso=today_ist().isoformat(),
                          worker_login=User.query.filter_by(
@@ -3854,8 +3882,13 @@ def department_choices(worker=None):
 
 
 @app.route('/add_worker', methods=['GET', 'POST'])
-@admin_required
+@login_required
 def add_worker():
+    if not may_add_workers():
+        flash('Please ask the owner to make changes.', 'restricted')
+        return redirect(url_for('attendance'))
+    if not current_user.is_admin:
+        return new_man_by_munshi()
     if request.method == 'POST':
         # Two people adding a worker at one moment were given the same number,
         # and one of the two had everything to type again.
@@ -3937,6 +3970,141 @@ def add_worker():
                            departments=department_choices(), today=today_ist(),
                            first_of_month=today_ist().replace(day=1))
 
+#: The line in a worker's list of changes that says a munshi wrote them down.
+#: new_men_to_price() goes by it.
+WRITTEN_DOWN = 'added'
+
+
+def new_man_by_munshi():
+    """A new worker from a munshi who may add one: the name, the mobile and,
+    where the munshi looks after more than one place, which. Nothing else is
+    read, whatever was sent: the pay, the account and the papers are for the
+    owner to write.
+
+    The rest is as on the owner's form for a daily worker with only the boxes on
+    top filled in, and no rate. Nothing is earned until the owner writes one,
+    and then it counts from the first day (terms_begin)."""
+    places = places_of(current_user)
+    if request.method != 'POST':
+        return render_template('new_man.html', places=places, today=today_ist())
+
+    one_at_a_time()
+    name = clean_text(request.form.get('full_name'), 'full_name')
+    phone = (normalize_mobile_number(request.form.get('phone'))
+             or clean_text(request.form.get('phone'), 'phone'))
+    place = next((one for one in places if len(places) == 1 or one.key == request.form.get('place')), None)
+    missing = [label for label, value in (
+        ('name', name), ('phone', phone), ('site', place or not places)) if not value]
+    if missing:
+        flash('Please fill in the ' + ', '.join(missing) + '.', 'error')
+        return redirect(url_for('add_worker'))
+
+    known = known_by(name, phone)
+    if known is not None and known.status != 'active':
+        said = f'{known.full_name} ({known.worker_id}){NOTE_DASH}came back'
+        # Undone first: with the number of this entry kept, sent again it would
+        # be told that it was saved (_write_only_once).
+        db.session.rollback()
+        if not Notification.query.filter_by(title=said, is_read=False).first():
+            notify_admin(said, f'{current_user.full_name} · Open "Have left" in Workers and take them back')
+        db.session.commit()
+        flash('This person worked here before and has left. Please ask the owner to take them back.', 'error')
+        return redirect(url_for('add_worker'))
+    if known is not None:
+        if not worker_visible_to_user(known, current_user):
+            flash('This person is in the app already, at another site. Please ask the owner.', 'error')
+            return redirect(url_for('add_worker'))
+        # Added on another phone meanwhile. What was marked on this one is theirs.
+        flash(f'{known.full_name} is on the list already, with ID {known.worker_id}.', 'warning')
+        _remember_made(known)
+        db.session.commit()
+        return redirect(url_for('attendance'))
+
+    worker = Worker(full_name=name, phone=phone, department=usual_department(), employee_type='Daily Wage',
+                    position=i18n.translate('Worker', _current_lang()), join_date=_pressed_at().date())
+    worker.worker_id = generate_worker_id(worker.department)
+    worker.qr_code = generate_qr_code(worker.worker_id)
+    read_pay(worker, as_the_form_comes(company_shift()))
+    db.session.add(worker)
+    db.session.flush()
+    if place:
+        db.session.add(ProjectAssignment(worker_id=worker.id, site_id=place.site, project_id=place.project,
+                                         start_date=worker.join_date, status='active', created_by=current_user.id))
+    db.session.add(WorkerModification(worker_id=worker.id, mod_type=WRITTEN_DOWN,
+                                      description=f'Added by {current_user.full_name}',
+                                      effective_date=worker.join_date, created_by=current_user.id))
+    # Read already: the card behind the bell asks for the rate, and one thing
+    # is counted once.
+    db.session.add(Notification(title=f'{worker.full_name} ({worker.worker_id}){NOTE_DASH}new worker',
+                                body=' · '.join([current_user.full_name] + ([place.name] if place else [])),
+                                category='attendance', is_read=True))
+    _remember_made(worker)
+    others = [w for w in Worker.query.filter(Worker.phone == phone, Worker.id != worker.id, Worker.status == 'active')
+              if worker_visible_to_user(w, current_user)]
+    db.session.commit()
+    flash(f'Worker {worker.full_name} added successfully with ID: {worker.worker_id}', 'success')
+    if others:
+        flash(f'This number is also saved for {others[0].full_name} ({others[0].worker_id}). '
+              f'If it is the same person, tell the owner.', 'warning')
+    return redirect(url_for('attendance'))
+
+
+def places_of(user):
+    """The sites and projects a munshi is kept to, for a worker added by them.
+    Without one of these the new worker would not be on their list. None for a
+    munshi who sees everybody."""
+    sites = [SimpleNamespace(key='site-%d' % s.id, name=s.name, site=s.id, project=None, open=s.status == 'active')
+             for s in Site.query.filter(Site.id.in_(user.site_id_list)).order_by(Site.name)]
+    projects = [SimpleNamespace(key='project-%d' % p.id, name=p.name, site=p.site_id, project=p.id, open=p.status == 'active')
+                for p in Project.query.filter(Project.id.in_(user.project_id_list)).order_by(Project.name)]
+    return [one for one in sites + projects if one.open] or sites + projects
+
+
+def known_by(name, phone):
+    """Whoever has this name and this number, those who work here first. Two
+    brothers on one phone have two names, and are two."""
+    same = [w for w in Worker.query.filter(Worker.phone.in_(authguard.stored_forms(phone))).order_by(Worker.id)
+            if ' '.join(w.full_name.split()).casefold() == name.casefold()]
+    return next((w for w in same if w.status == 'active'), same[-1] if same else None)
+
+
+def usual_department():
+    """Where most of those working here are. The owner has it on the form the
+    rate is written on, and puts it right there."""
+    found = (db.session.query(Worker.department).filter(Worker.status == 'active', Worker.department != '')
+             .group_by(Worker.department).order_by(func.count().desc(), Worker.department).first())
+    return found[0] if found else 'Other'
+
+
+def as_the_form_comes(shift):
+    """What the owner's form of a new daily worker sends by itself (the first
+    values in edit_worker.html), for read_pay."""
+    form = {'pay_type': 'daily', 'no_work_no_pay': 'on', 'start_time': shift.start, 'end_time': shift.end,
+            'late_free_minutes': str(shift.free),
+            'closure_calculation_method': shift.holiday.closure_calculation_method,
+            'closure_extra_percentage': str(shift.holiday.closure_extra_percentage)}
+    if shift.holiday.closure_extra_pay_enabled:
+        form['closure_extra_pay_enabled'] = 'on'
+    if shift.fined.late_policy_enabled:
+        form.update(late_policy_enabled='on', late_deduction_type=shift.fined.late_deduction_type,
+                    late_deduction=str(shift.fined.late_deduction_per_day or ''))
+    return form
+
+
+def new_men_to_price():
+    """Whom a munshi has written down and nobody has written a rate for, the
+    latest first. They work, and earn nothing until it is written."""
+    if not current_user.is_admin:
+        return []
+    bare = {w.id: w for w in Worker.query.filter(
+        Worker.status == 'active', *[func.coalesce(getattr(Worker, rate), 0) == 0 for rate in terms.RATES.values()])}
+    if not bare:
+        return []
+    said = WorkerModification.query.filter(
+        WorkerModification.mod_type == WRITTEN_DOWN, WorkerModification.worker_id.in_(list(bare))).all()
+    return [bare[key] for key in sorted({change.worker_id for change in said}, reverse=True)]
+
+
 def read_pay(worker, form):
     """How he is paid, off the form of a worker. What is wrong with it, or None.
 
@@ -3991,8 +4159,8 @@ def read_pay(worker, form):
         read_holiday_extra(worker, form)
         if form.get('half_day_rate'):
             worker.half_day_rate = rate('half_day_rate')
-        elif kind == 'daily':
-            worker.half_day_rate = (worker.daily_rate or 0) / 2.0
+        elif kind == 'daily' and worker.daily_rate:
+            worker.half_day_rate = worker.daily_rate / 2.0
         worker.half_day_grace_minutes = min(max(parse_int(form.get('half_day_grace_minutes'), 20), 15), 25)
     if kind == 'monthly':
         worker.monthly_working_days = min(max(parse_int(form.get('monthly_working_days'), 30), 1), 31)
@@ -4160,17 +4328,23 @@ def last_paid_day(worker):
     return last and date(last.year, last.month, _cal.monthrange(last.year, last.month)[1])
 
 
-def terms_begin(worker, choice, day=None):
+def terms_begin(worker, choice, day=None, before=None):
     """(first day of the new rate or shift, what is wrong with it).
 
     A day of a month that is paid is not priced again: what was handed over is
-    what it was worth. From today on is always open, that month's too."""
+    what it was worth. From today on is always open, that month's too.
+
+    A first rate counts from the first day, unless the owner says otherwise.
+    Somebody added on Monday whose rate was written on Wednesday was paid
+    nothing for the two days between. `before`: terms.of(worker) from ahead of
+    the change, for a worker who has it already."""
     today, paid = today_ist(), last_paid_day(worker)
     earliest = worker.pay_start or today
     if paid:
         earliest = max(earliest, min(paid + timedelta(days=1), today))
     added_today = worker.created_at and worker.created_at.date() == today
-    if choice == 'start' or (not choice and added_today and not terms.kept(worker)):
+    if choice == 'start' or (not choice and (
+            added_today and not terms.kept(worker) or terms.never_priced(worker, before))):
         return earliest, None
     start = {'month': today.replace(day=1), 'date': day}.get(choice, today)
     if not start:
@@ -4234,6 +4408,7 @@ def edit_worker(worker_id):
     if request.method == 'POST':
         before_values = {field: getattr(worker, field) for field, _ in WORKER_TRACKED_FIELDS}
         paid_by = terms.of(worker)
+        first_rate = terms.never_priced(worker)
         joined, began = worker.join_date, worker.pay_start
         # Update worker details
         worker.full_name = clean_text(request.form.get('full_name'), 'full_name')
@@ -4264,11 +4439,15 @@ def edit_worker(worker_id):
         if pay_error:
             flash(pay_error, 'error')
             return redirect(request.url)
+        # The half-day box comes filled in with half of the old rate, and folded
+        # away. Left as it came, it is half of the new one.
+        if worker.half_day_rate == paid_by['half_day_rate']:
+            keep_half_day_in_step(worker, paid_by['daily_rate'])
 
         begins = None
         if terms.of(worker) != paid_by:
             begins, wrong = terms_begin(worker, request.form.get('terms_from'),
-                                        parse_date_or(request.form.get('terms_day')))
+                                        parse_date_or(request.form.get('terms_day')), paid_by)
             if wrong:
                 db.session.rollback()
                 flash(wrong, 'error')
@@ -4299,6 +4478,8 @@ def edit_worker(worker_id):
         if begins and request.form.get('terms_from') and begins > (worker.pay_start or begins):
             flash(f'The new rate or shift counts from {begins.strftime("%d %b %Y")}. '
                   f'The days before it stay as they were.', 'info')
+        elif begins and first_rate and worker.has_pay_rate and begins < today_ist():
+            flash(f'The rate counts from {begins.strftime("%d %b %Y")}, the first day.', 'info')
         if (before_values['account_from'], before_values['opening_balance']) != (
                 worker.account_from, worker.opening_balance):
             say_account_balance(worker)
@@ -4323,8 +4504,10 @@ def edit_worker(worker_id):
         return redirect(url_for('worker_profile', worker_id=worker_id))
 
     paid = last_paid_day(worker)
+    written_by = WorkerModification.query.filter_by(worker_id=worker.id, mod_type=WRITTEN_DOWN).first()
     return render_template('edit_worker.html', worker=worker, absence=_absence_answer(), shift=company_shift(),
                            more_open=worker_has_more(worker), today=today_ist(),
+                           first_rate=terms.never_priced(worker), written_by=written_by,
                            ask_from=(worker.pay_start or today_ist()) < today_ist(),
                            paid_until=paid and min(paid, today_ist() - timedelta(days=1)),
                            coming=terms_coming(worker),
@@ -4430,7 +4613,10 @@ def attendance():
         return 'at_work' if record.check_in_time and not record.check_out_time else 'marked'
 
     order = {'left': 0, 'at_work': 1, 'marked': 2}
-    visible_rows.sort(key=lambda row: (order[_group(row)], not nights.get(row[0].id)))
+    # And whoever started today leads those still to be marked: they were added a
+    # minute ago, and are standing there. As on the phone, with no signal (waiting.js).
+    visible_rows.sort(key=lambda row: (order[_group(row)], not nights.get(row[0].id),
+                                       not (row[1] is None and row[0].join_date == selected_date)))
     groups = Counter(_group(row) for row in visible_rows)
 
     # Where this page begins, and not its number: whoever has been marked on it
@@ -7849,6 +8035,24 @@ def settings_attendance_user_toggle(user_id):
     flash(f'{user.full_name} is now {user.status}.', 'success')
     return redirect(url_for('settings'))
 
+@app.route('/settings/attendance_user/<int:user_id>/may_add', methods=['POST'])
+@admin_required
+def settings_attendance_user_may_add(user_id):
+    """May this munshi write down a new worker? Not until the owner says so."""
+    user = staff_login_or_404(user_id)
+    if user.role != 'attendance':
+        flash('Only attendance users can be managed here.', 'error')
+        return redirect(url_for('settings'))
+    answer = asked_state('yes' if user.can_add_workers else 'no', 'yes', 'no')
+    if answer is None:
+        flash(ALREADY_SO, 'info')
+        return redirect(url_for('settings'))
+    user.can_add_workers = answer == 'yes'
+    db.session.commit()
+    flash(f'{user.full_name} can add new workers now.' if user.can_add_workers
+          else f'{user.full_name} can no longer add workers.', 'success')
+    return redirect(url_for('settings'))
+
 @app.route('/settings/attendance_user/<int:user_id>/delete', methods=['POST'])
 @admin_required
 def settings_attendance_user_delete(user_id):
@@ -8284,7 +8488,9 @@ def worker_modify(worker_id):
 
     paid_by = terms.of(worker)
     if _changes_rate:
-        effective_date, wrong = terms_begin(worker, 'date', effective_date)
+        # No day written: from today, and a first rate from the first day.
+        effective_date, wrong = terms_begin(
+            worker, 'date' if effective_raw or not terms.never_priced(worker) else 'start', effective_date)
         if wrong:
             flash(wrong, 'error')
             return redirect(url_for('worker_profile', worker_id=worker.id))
@@ -9490,8 +9696,7 @@ def api_attendance_bulk():
         # Reuse mark_attendance's bulk branch verbatim (it reads request.form,
         # which already carries bulk_action + status from the client).
         mark_attendance()
-        messages = [{'category': c, 'text': t}
-                    for c, t in get_flashed_messages(with_categories=True)]
+        messages = _said_now()
     elif action == 'close':
         closures_today = ClosureDay.query.filter_by(date=on_date).all()
         closed = overtime_total = ends = unknown = 0
@@ -9719,8 +9924,7 @@ def api_mark_attendance():
     scanner can update in place and stay live.
     """
     mark_attendance()  # validates, persists and flashes; its redirect is unused
-    messages = [{'category': category, 'text': text}
-                for category, text in get_flashed_messages(with_categories=True)]
+    messages = _said_now()
     succeeded = not any(m['category'] in ('error', 'restricted') for m in messages)
 
     # Mirror the date the mark was actually applied to, so backdated marking
@@ -9773,6 +9977,8 @@ NOTE_OUTCOMES = {
     'half_day': 'Half Day',
     'half day': 'Half Day',
     'checked out': 'Checked Out',
+    'new worker': 'New worker',
+    'came back': 'Came back',
 }
 
 # How many names a folded line spells out before it starts counting.
@@ -10786,6 +10992,8 @@ def _lmod(change):
         if note == 'Assigned to ' + (change.new_value or '').replace(' / site ', ' and site '):
             note = i18n.say_place(note, lang)
         new = i18n.say_place(change.new_value, lang)
+    elif change.mod_type == WRITTEN_DOWN:
+        note = i18n.translate_note(note, lang)
     # What a field is called on the screens, where it was written down otherwise.
     named = {'Worker Category': 'Worker Type'}.get(field, field)
     return {'kind': i18n.translate(MOD_KINDS.get(change.mod_type, change.mod_type.replace('_', ' ').capitalize()), lang),
@@ -10799,7 +11007,7 @@ MOD_KINDS = {
     'profile_edit': 'Details changed', 'attendance_edit': 'Attendance corrected',
     'leave_grant': 'Leave corrected', 'assignment': 'Assignment', 'bonus': 'Bonus',
     'incentive': 'Incentive', 'refreshment': 'Refreshment Allowance', 'extra_payment': 'Extra Payment',
-    'other': 'Other Note',
+    'other': 'Other Note', WRITTEN_DOWN: 'New worker',
 }
 RUPEE_FIELDS = ('Daily Rate', 'Monthly Salary', 'Hourly Rate', 'Project Rate', 'Overtime Rate',
                 'Late Fine Rate', 'Old Balance')
@@ -10905,8 +11113,7 @@ def _tell_the_phone(response):
         return answer
     if not kept_later:
         return response
-    messages = [{'category': category, 'text': text}
-                for category, text in get_flashed_messages(with_categories=True)]
+    messages = _said_now()
     refused = [m for m in messages if m['category'] in ('error', 'restricted')]
     if g.get('turned_away') and not refused:
         refused = [{'category': 'restricted',

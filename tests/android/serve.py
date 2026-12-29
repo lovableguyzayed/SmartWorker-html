@@ -115,6 +115,14 @@ def written(after):
         include_all_tenants=True).filter(m.WorkerTransaction.id > after).order_by(m.WorkerTransaction.id)])
 
 
+@app.route('/_test/men/<int:after>')
+def men(after):
+    """Whoever was added after that number: [[number, name, mobile, rate, days marked]]"""
+    everybody = {'include_all_tenants': True}
+    return jsonify([[w.id, w.full_name, w.phone, w.pay_rate or 0, m.AttendanceRecord.query.execution_options(**everybody).filter_by(worker_id=w.id).count()]
+                    for w in m.Worker.query.execution_options(**everybody).filter(m.Worker.id > after).order_by(m.Worker.id)])
+
+
 @app.after_request
 def told(res):
     if res.mimetype == 'text/html':

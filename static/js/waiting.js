@@ -489,8 +489,11 @@
     /* Ask for this screen again, and for the kept ones that show the entry, so
      * that none of them says less than the phone just did. */
     window.askAgain = function () {
-        ['/dashboard', '/transactions', '/attendance', '/workers'].forEach(function (path) {
-            if (path !== location.pathname) {
+        // Only what this login may open (data-asks in base.html). A munshi's phone
+        // asked for the owner's Transactions as well, and on a slow line "Access
+        // Restricted" lay over whatever was opened next.
+        (document.getElementById('offline-indicator').dataset.asks || '').split(' ').forEach(function (path) {
+            if (path && path !== location.pathname) {
                 fetch(path, { credentials: 'same-origin', headers: { Accept: 'text/html' } }).catch(function () {});
             }
         });

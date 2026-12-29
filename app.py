@@ -388,6 +388,8 @@ SCHEMA_PATCHES = {
         ('assigned_worker_ids', "TEXT"),
         ('can_mark_attendance', "BOOLEAN NOT NULL DEFAULT 0"),
         ('can_record_transactions', "BOOLEAN NOT NULL DEFAULT 0"),
+        # Empty: no munshi may add a worker until the owner says so.
+        ('can_add_workers', "BOOLEAN"),
         ('session_key', "VARCHAR(32)"),
         ('ended_logins', "TEXT"),
         ('recovery_hash', "VARCHAR(256)"),

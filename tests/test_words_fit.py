@@ -80,6 +80,19 @@ with app.app_context():
     R.create_owner('Arun Mehta', NEW, 'Himalaya Stone Works', None, full_business.PASSWORD)
     db.session.commit()
 I = full_business.months(app, m, TODAY, OWNER)
+with app.app_context():
+    # A munshi who may add workers, and one of theirs who has no rate yet.
+    munshi = m.User.query.filter_by(phone=MUNSHI).first()
+    munshi.can_add_workers = True
+    new = m.Worker(account_id=munshi.account_id, worker_id='HS098', full_name='Ram Lal', phone='9811105398', overtime_enabled=False, department='Construction', position='Worker',
+                   employee_type='Daily Wage', status='active', join_date=TODAY - timedelta(days=3), pay_type='daily', start_time=datetime(2026, 9, 1, 9).time(),
+                   end_time=datetime(2026, 9, 1, 18).time(), late_free_minutes=10, created_at=datetime.combine(TODAY - timedelta(days=3), datetime.min.time()))
+    db.session.add(new)
+    db.session.flush()
+    db.session.add(m.WorkerModification(account_id=munshi.account_id, worker_id=new.id, mod_type='added', description='Added by ' + munshi.full_name,
+                                        effective_date=new.join_date, created_by=munshi.id))
+    db.session.commit()
+    FRESH = new.id
 authguard.reset_for_tests()
 server = make_server('127.0.0.1', 0, app, threaded=True)
 threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -95,12 +108,12 @@ SCREENS = {
     None: ['/', '/login', '/register', '/forgot-password', '/reset-password', '/privacy', '/nothing-here'],
     OWNER: ['/dashboard', '/workers', '/add_worker', *['/worker/%d' % I[n] for n in (0, 1, 3, 4, 5, 9)], '/worker/%d/account' % I[0],
             '/worker/%d/report' % I[0], '/worker/%d/report' % I[3], '/worker_attendance/%d' % I[0], '/id_card/%d' % I[0],
-            '/edit_worker/%d' % I[0], '/edit_worker/%d' % I[3], '/edit_worker/%d' % I[5], '/worker/%d/login/powers' % I[3],
+            '/edit_worker/%d' % I[0], '/edit_worker/%d' % I[3], '/edit_worker/%d' % I[5], '/edit_worker/%d' % FRESH, '/worker/%d/login/powers' % I[3],
             '/attendance', '/attendance?date=' + PAST, '/scan', '/payroll', '/payroll?month=8&year=2026', '/payroll/preview',
             '/payroll/slip/%d' % I[0], '/payroll/slip/%d' % I[3], '/payroll/slip/%d?month=8&year=2026' % I[0], '/payroll/old-rates',
             '/payroll/twice', '/dues', '/transactions', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence',
             '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete'],
-    MUNSHI: ['/dashboard', '/attendance', '/workers', '/scan', '/profile', '/worker/%d' % I[0]],
+    MUNSHI: ['/dashboard', '/attendance', '/attendance?search=xyz', '/workers', '/add_worker', '/scan', '/profile', '/worker/%d' % I[0]],
     WORKER: ['/me', '/me/payslip', '/worker/%d/account' % I[0], '/reminders'],
     HEAD: ['/me', '/me/team', '/scan'],
     NEW: ['/dashboard', '/workers', '/attendance', '/payroll', '/payroll/preview', '/dues', '/transactions', '/closures', '/assignments', '/settings'],
@@ -110,6 +123,9 @@ OPENS = {OWNER: [
     ('/worker/%d' % I[0], 'the menu of a worker', press('[data-act=showWorkerActionsModal]')),
     ('/worker/%d' % I[0], 'a change of rate or post', press('[data-act=showModifyModal]')),
     ('/worker/%d' % I[0], 'a posting', press('[data-act=showAssignModal]')),
+    ('/worker/%d' % FRESH, 'a first rate', press('[data-act=showModifyModal]')),
+    ('/edit_worker/%d' % FRESH, 'from which day a first rate counts', "() => { document.querySelector('[name=daily_rate]').value = '600'; document.getElementById('save-worker').click(); }"),
+    ('/edit_worker/%d' % I[0], 'from which day a new rate counts', "() => { document.querySelector('[name=daily_rate]').value = '700'; document.getElementById('save-worker').click(); }"),
     ('/worker/%d' % I[3], 'the balance of leave', press('[data-act=showLeaveModal]')),
     ('/worker/%d' % I[3], 'extra leave', "() => { document.querySelector('[data-act=showModifyModal]').click(); const s = document.getElementById('mod-type'); s.value = 'leave_grant'; s.dispatchEvent(new Event('change', { bubbles: true })); }"),
     ('/worker/%d' % I[3], 'what is folded away', UNFOLD),

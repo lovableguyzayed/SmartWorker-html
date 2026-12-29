@@ -24,7 +24,7 @@
 .ep-left { flex: 0 0 auto; align-self: center; display: flex; align-items: baseline; gap: 0.3rem; padding-right: 0.15rem; }
 .ep-left b { font-size: min(1.5rem, 7vw); font-weight: 800; line-height: 1.1; color: #001F3F; font-variant-numeric: tabular-nums; }
 .ep-left span { font-size: min(0.95rem, 4.4vw); font-weight: 600; color: #374151; }
-.ep-now button { flex: 1 1 min(4.4rem, 18vw); }
+.ep-now button, .ep-now .ep-add { flex: 1 1 min(4.4rem, 18vw); }
 .ep-now .ep-jump { flex: 0 0 auto; padding: 0.25rem min(0.75rem, 3vw); color: #0062CC; }
 
 .ep-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
@@ -62,12 +62,13 @@
 .ep-quick button:disabled { opacity: 0.5; }
 
 .ep-bulk { display: grid; }
-.ep-bulk button, .ep-now button {
+.ep-bulk button, .ep-now button, .ep-now .ep-add {
     min-height: 2.9rem; padding: 0.25rem 0.3rem; line-height: 1.2;
     border: 1px solid #e5e7eb; border-radius: 0.8rem;
     background: #fff; color: #374151;
     font-size: 0.875rem; font-weight: 500;
 }
+.ep-now .ep-add { display: flex; align-items: center; justify-content: center; text-align: center; color: #0062CC; font-weight: 600; }
 .ep-bulk button:disabled, .ep-now button:disabled { opacity: 0.45; }
 #ep-marked-by { width: 100%; min-height: 3rem; padding: 0 0.75rem; border: 1px solid #e5e7eb; border-radius: 0.8rem; background: #fff; font-size: 1rem; color: #111827; }
 
@@ -423,7 +424,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 {# A worker added on this phone and not on the server yet (waiting.js). He is
    where whom nobody has marked is, so on the first page. #}
 {% macro new_man_row() %}
-        {% if current_user.is_admin and not shut and prev_start is none and not site_filter and not marker_filter %}
+        {% if may_add_workers() and not shut and prev_start is none and not site_filter and not marker_filter %}
         <template id="ep-new" data-search="{{ search|lower }}">
         <div class="ep-row" data-left>
             <div class="ep-row-main">
@@ -451,12 +452,19 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         <p class="text-gray-600 mb-6">{{ _('No workers match these filters.') }}</p>
         <a href="{{ url_for('attendance', date=selected_date.isoformat() if selected_date != today else None) }}"
            class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Show all') }}</a>
-        {% else %}
+        {# The name was looked for and is not here: the row with the button for a new one is not either. #}
+        {% if may_add_workers() and not current_user.is_admin %}
+        <a href="{{ url_for('add_worker') }}"
+           class="tap-target inline-flex items-center px-6 py-3 mt-3 border-2 border-accent text-accent rounded-xl font-medium"><i class="fa-solid fa-plus mr-2"></i>{{ _('New worker') }}</a>
+        {% endif %}
+        {% elif may_add_workers() %}
         <p class="text-gray-600 mb-6">{{ _('Add workers to start marking attendance.') }}</p>
         <a href="{{ url_for('add_worker') }}" 
            class="inline-flex items-center px-6 py-3 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">
             <i class="fa-solid fa-plus mr-2"></i>{{ _('Add First Worker') }}
         </a>
+        {% else %}
+        <p class="text-gray-600 mb-6">{{ _('The owner adds the workers.') }}</p>
         {% endif %}
     </div>
 {% endmacro %}
@@ -494,6 +502,8 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
         <div class="ep-left" id="ep-box-unmarked"><b id="ep-stat-unmarked" data-count="unmarked" data-base="{{ stats.unmarked }}">{{ stats.unmarked }}</b> <span>{{ _('to mark') }}</span></div>
         {% if current_user.is_admin %}
         <button type="button" data-act="bulkAction" data-act-args='["present"]'>{{ _('The rest: present') }}</button>
+        {% elif may_add_workers() %}
+        <a href="{{ url_for('add_worker') }}" class="ep-add">{{ _('New worker') }}</a>
         {% endif %}
         <button type="button" data-act="bulkAction" data-act-args='["close"]'>{{ _('All gone home') }}</button>
         <button type="button" class="ep-jump" data-act="scroll-to" data-act-target="ep-more">{{ _('More') }}</button>

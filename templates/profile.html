@@ -165,7 +165,7 @@
                 </div>
                 {% endfor %}
             {% else %}
-                {% for perm in ['Mark attendance', 'Scan QR codes', 'View workers on assigned sites'] %}
+                {% for perm in ['Mark attendance', 'Scan QR codes', 'View workers on assigned sites'] + (['Add a new worker'] if may_add_workers() else []) %}
                 <div class="flex items-center text-sm text-gray-700">
                     <i class="fa-solid fa-circle-check text-green-700 mr-2"></i>{{ _(perm) }}
                 </div>
