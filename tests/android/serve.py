@@ -18,7 +18,7 @@ import models as m  # noqa: E402
 import reminders  # noqa: E402
 import timeutil  # noqa: E402
 import routes as R  # noqa: E402
-from flask import request  # noqa: E402
+from flask import jsonify, request  # noqa: E402
 from app import app, db, in_native_shell  # noqa: E402
 from timeutil import now_ist, today_ist  # noqa: E402
 
@@ -106,6 +106,13 @@ def marks():
     """Today in the first business: {worker: how many marks}."""
     return dict(db.session.execute(db.text('SELECT worker_id, COUNT(*) FROM attendance_records WHERE account_id = :a '
                                            'AND date = :d GROUP BY worker_id'), {'a': A, 'd': today_ist().isoformat()}).all())
+
+
+@app.route('/_test/money/<int:after>')
+def written(after):
+    """What money was written after that number: [[number, worker, kind, sum, day]]"""
+    return jsonify([[t.id, t.worker_id, t.txn_type, t.amount, t.date.isoformat()] for t in m.WorkerTransaction.query.execution_options(
+        include_all_tenants=True).filter(m.WorkerTransaction.id > after).order_by(m.WorkerTransaction.id)])
 
 
 @app.after_request

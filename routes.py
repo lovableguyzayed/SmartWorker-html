@@ -2341,8 +2341,21 @@ def workers():
     has_next = len(visible) > start + WORKERS_PER_PAGE
     departments = db.session.query(Worker.department).distinct().all()
 
+    # What each has had this month, said in the box where the next is written:
+    # the sum Transactions calls "Advances", of one worker.
+    had, today = {}, today_ist()
+    if current_user.is_admin and workers_list and not left:
+        had = {worker_id: round(float(total), 2) for worker_id, total in db.session.query(
+            WorkerTransaction.worker_id, func.sum(WorkerTransaction.amount)).filter(
+                WorkerTransaction.worker_id.in_([w.id for w in workers_list]),
+                WorkerTransaction.txn_type.in_(TRANSACTION_DEDUCTION_TYPES),
+                WorkerTransaction.status == 'active',
+                WorkerTransaction.date >= today.replace(day=1),
+                WorkerTransaction.date <= today).group_by(WorkerTransaction.worker_id)}
+
     return render_template('workers.html',
-                         workers=[terms.on(w, today_ist()) for w in workers_list],
+                         workers=[terms.on(w, today) for w in workers_list],
+                         had=had, today=today,
                          departments=[d[0] for d in departments],
                          search=search,
                          selected_department=department,

@@ -2,6 +2,10 @@
 
 {% block title %}{{ _('Workers') }} - SmartWorker{% endblock %}
 
+{% block head %}
+{% if current_user.is_admin %}<script defer src="{{ url_for('static', filename='js/quickmoney.js') }}"></script>{% endif %}
+{% endblock %}
+
 {% block content %}
 <header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 rounded-b-3xl shadow-xl">
     <div class="flex items-center justify-between mb-4">
@@ -164,6 +168,15 @@
                         <i class="fa-solid fa-id-card"></i>
                         <span>{{ _('ID card') }}</span>
                     </a>
+                    {# Money given, written without leaving the list. The box
+                       it opens is at the foot of this file. #}
+                    {% if current_user.is_admin and not left %}
+                    <button type="button" class="tap-target worker-action worker-action-money" data-act="quickMoney"
+                            data-code="{{ worker.worker_id }}" data-had="{{ had.get(worker.id, 0) }}" data-ask-above="{{ ask_above_for(worker) }}">
+                        <i class="fa-solid fa-indian-rupee-sign"></i>
+                        <span>{{ _('Advance') }}</span>
+                    </button>
+                    {% endif %}
                     <a href="{{ url_for('worker_profile', worker_id=worker.id) }}"
                        class="tap-target worker-action worker-action-primary">
                         <i class="fa-solid fa-eye"></i>
@@ -217,6 +230,52 @@
     {% endwith %}
     {% endif %}
     <template data-kept-none>{{ nobody(true) }}</template>
+    {% if current_user.is_admin and not left %}
+    {# For the one whose button was pressed (quickmoney.js). The kind is a list
+       nobody sees, set by the two buttons: the bar at the top reads the word
+       off it for an entry that waits on the phone. Another day, or how it was
+       paid, is asked by the whole form on Transactions. #}
+    <div id="quick-money-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden"
+         role="dialog" aria-modal="true" aria-labelledby="quick-money-who">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <form id="quick-money" method="POST" action="{{ url_for('api_worker_transaction') }}" data-ask-sum="month" data-month="{{ today.strftime('%Y-%m') }}"
+                  class="bg-white rounded-3xl p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto space-y-4">
+                <div hidden>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="worker_id" value="">
+                    <input type="hidden" name="date" value="{{ today.isoformat() }}">
+                    <select name="txn_type" aria-label="{{ _('Type') }}">
+                        <option value="advance" selected>{{ _('Advance') }}</option>
+                        <option value="wage_payment">{{ _('Wages Paid') }}</option>
+                    </select>
+                </div>
+                <div class="text-center">
+                    <h2 id="quick-money-who" tabindex="-1" class="text-xl font-semibold text-gray-800 break-words"></h2>
+                    <p class="text-gray-600 text-sm"><span id="quick-money-code"></span> · {{ _('Advances this month:') }}
+                        <span id="quick-money-had" class="whitespace-nowrap" data-wait-sum="deduction" data-base="0" data-month="" data-worker=""></span></p>
+                </div>
+                <div class="quick-row" role="group" aria-label="{{ _('Type') }}">
+                    <button type="button" class="quick-kind" data-act="quickKind" data-kind="advance">{{ _('Advance') }}</button>
+                    <button type="button" class="quick-kind" data-act="quickKind" data-kind="wage_payment">{{ _('Wages Paid') }}</button>
+                </div>
+                <div class="quick-row" role="group" aria-label="{{ _('Amount (₹)') }}">
+                    {% for sum in (200, 500, 1000, 2000) %}
+                    <button type="button" class="quick-sum" data-act="quickSum" data-sum="{{ sum }}">{{ sum|money }}</button>
+                    {% endfor %}
+                </div>
+                <label class="block text-sm font-medium text-gray-700">{{ _('Or type the amount (₹)') }}
+                    <input type="number" name="amount" inputmode="decimal" step="0.01" min="0.01" autocomplete="off"
+                           class="mt-1 w-full p-3 border border-lightGray rounded-xl text-base"></label>
+                <button type="submit" class="quick-save" disabled data-nothing="{{ _('Save') }}"
+                        data-advance="{{ _('Save %(sum)s as an advance') }}" data-wage_payment="{{ _('Save %(sum)s as wages paid') }}">{{ _('Save') }}</button>
+                <div class="quick-row">
+                    <button type="button" class="quick-quiet" data-act="quickClose">{{ _('Cancel') }}</button>
+                    <a href="{{ url_for('transactions') }}" class="quick-quiet" data-act="quickWhole">{{ _('Another day or type') }}</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
     {% else %}
     {{ nobody(search or selected_department) }}
     {% endif %}

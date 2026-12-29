@@ -119,6 +119,8 @@ OPENS = {OWNER: [
     ('/attendance', 'other hours', press('[data-act=openAdjustModal]')),
     ('/attendance?date=' + PAST, 'money on a day', press('[data-act=dvAddTxn]')),
     ('/attendance?date=' + PAST, 'a closed day', press('[data-act=dvAddClosure]')),
+    ('/workers', 'money for one of them', press('[data-act=quickMoney]', 7)),
+    ('/workers', 'wages for one of them', "() => { document.querySelectorAll('[data-act=quickMoney]')[7].click(); document.querySelector('[data-kind=wage_payment]').click(); document.querySelector('[data-sum=\"2000\"]').click(); }"),
     ('/transactions', 'a new entry of money', press('[data-act=openTxnModal]')),
     ('/transactions', 'an entry being changed', press('[data-act=editTxn]')),
     ('/payroll?month=8&year=2026', 'a part payment', press('[data-act=openSettleModal]')),

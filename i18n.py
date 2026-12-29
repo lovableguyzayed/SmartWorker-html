@@ -581,6 +581,12 @@ TRANSLATIONS = {
         'Salary': 'तनख़्वाह',
         'Daily salary': 'एक दिन की तनख़्वाह',
         'Advance': 'पेशगी',
+        # The small box over the list of workers.
+        'Advances this month:': 'इस महीने पेशगी:',
+        'Or type the amount (₹)': 'या रक़म लिखें (₹)',
+        'Save %(sum)s as an advance': '%(sum)s पेशगी लिखें',
+        'Save %(sum)s as wages paid': '%(sum)s मज़दूरी लिखें',
+        'Another day or type': 'दूसरी तारीख़ या किस्म',
         'Bonus': 'इनाम',
         'Deduction': 'कटौती',
         'Deductions': 'कटौतियाँ',

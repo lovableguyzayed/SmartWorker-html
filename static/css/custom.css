@@ -979,7 +979,9 @@ body.kb-open nav.app-bottom-nav { display: none; }
    one. Written out here rather than as Tailwind utilities because the build
    is purged and these need to hold.                                      */
 
-.worker-actions { display: flex; gap: 0.5rem; }
+/* The last goes under the others when the largest letters leave it no room:
+   it went off the side of the card. */
+.worker-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .worker-action {
     flex-direction: column;
@@ -1004,6 +1006,26 @@ body.kb-open nav.app-bottom-nav { display: none; }
 .worker-action-quiet:hover  { background: #e5e7eb; }
 .worker-action-primary { background: #0062cc; color: #fff; }
 .worker-action-primary:hover { background: #001f3f; }
+/* A button, where the others are links: those are flex by .tap-target. */
+.worker-action-money   { display: inline-flex; align-items: center; justify-content: center; background: #dcfce7; color: #166534; }
+.worker-action-money:hover  { background: #bbf7d0; }
+
+/* The box it opens (quickmoney.js): two kinds, four sums, and the button that
+   says what it will write. */
+.quick-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.quick-kind, .quick-sum, .quick-quiet, .quick-save {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 2.75rem; border-radius: 0.75rem; line-height: 1.2; text-align: center;
+}
+.quick-kind, .quick-quiet { flex: 1 1 0; min-width: min-content; padding: 0.4rem 0.5rem; }
+.quick-sum { flex: 1 1 0; min-width: min-content; padding: 0.4rem 0.15rem; font-size: 0.95rem; font-weight: 600; background: #f3f4f6; color: #1f2937; }
+.quick-sum[aria-pressed="true"] { background: #166534; color: #fff; }
+.quick-kind { border: 2px solid #e5e7eb; font-weight: 600; color: #374151; }
+.quick-kind[aria-pressed="true"] { border-color: #0062cc; background: #eff6ff; color: #0050a8; }
+.quick-quiet { background: #f3f4f6; color: #374151; font-size: 0.875rem; font-weight: 500; }
+.quick-save { width: 100%; min-height: 3rem; padding: 0.5rem 0.75rem; background: #0062cc; color: #fff; font-weight: 600; }
+.quick-save:disabled { background: #e5e7eb; color: #4b5563; }
+#quick-money-who:focus { outline: none; }
 
 /* ═════════════════════════════════════════════════════════════════════
    One column, as wide as whatever is holding it

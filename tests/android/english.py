@@ -88,9 +88,10 @@ PRESS = "document.querySelectorAll('[data-act=%s]')[%d].click()"
 SCREENS += [('/settings', 'projects', PRESS % ('showSection', 2) + "; document.getElementById('project-start').scrollIntoView({ block: 'center' })"),
             # The longest choice there is, made: it takes two lines of its box.
             ('/settings', 'pay', PRESS % ('showSection', 6) + "; (() => { const e = document.querySelector('[name=rounding_stage]'); e.selectedIndex = 1; e.scrollIntoView({ block: 'center' }); })()"),
+            ('/workers', 'an advance', PRESS % ('quickMoney', 2) + "; document.querySelector('[data-sum=\"2000\"]').click()"),
             ('/worker/%d' % FIRST, 'a change', PRESS % ('showModifyModal', 0)), ('/transactions', 'money', PRESS % ('openTxnModal', 0)),
             ('/attendance', 'hours', PRESS % ('openAdjustModal', 0))]
-SHOTS = {'/settings, projects': 'projects', '/settings, pay': 'pay', '/worker/%d, a change' % FIRST: 'change', '/transactions, money': 'money',
+SHOTS = {'/settings, projects': 'projects', '/settings, pay': 'pay', '/worker/%d, a change' % FIRST: 'change', '/transactions, money': 'money', '/workers, an advance': 'advance',
          '/attendance, hours': 'hours', '/settings/shift': 'shift', '/edit_worker/%d' % (FIRST + 3): 'form',
          '/dashboard': 'home', '/workers': 'workers', '/worker/%d' % FIRST: 'worker', '/worker/%d/report' % FIRST: 'report', '/attendance': 'attendance',
          '/scan': 'scan', '/transactions': 'transactions', '/profile': 'profile'}
@@ -110,6 +111,78 @@ for number, (scale, name) in enumerate(((1.0, 'usual'), (1.3, 'bigger')), 2):
 sh('settings put system font_scale 1.0')
 closed()
 launch()
+
+print('\n== an advance, with a finger on the glass ==', flush=True)
+until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
+
+
+def finger(sel, n=0):
+    """Press it where it is on the phone's own screen."""
+    at = json.loads(js("(() => { const e = document.querySelectorAll('%s')[%d].getBoundingClientRect(); return JSON.stringify([e.left + e.width / 2, e.top + e.height / 2, devicePixelRatio]); })()" % (sel, n)))
+    sh('input tap %d %d' % ((at[0] + LIES[0]) * at[2], (at[1] + LIES[1]) * at[2]))
+    time.sleep(.7)
+
+
+def money(after=0):
+    return json.load(urllib.request.urlopen('http://127.0.0.1:5000/_test/money/%d' % after, timeout=20))
+
+
+BOX = "!document.getElementById('quick-money-modal').classList.contains('hidden')"
+visit('/workers')
+# Where the page lies on the glass: it is touched once, and says where it felt it.
+js("window.felt = null; addEventListener('touchstart', (e) => { felt = [e.touches[0].clientX, e.touches[0].clientY]; }, { once: true, capture: true, passive: true })")
+sh('input tap 400 200')
+touched = until(lambda: js('felt && JSON.stringify([...felt, devicePixelRatio])', 2), 10)
+felt = json.loads(touched or '[0, 0, 1]')
+LIES = (400 / felt[2] - felt[0], 200 / felt[2] - felt[1]) if touched else (0, 0)
+print('    the page lies at', LIES, 'of', felt[2], flush=True)
+last, today = max([row[0] for row in money()] or [0]), js("document.querySelector('#quick-money [name=date]').value")
+who = js("(() => { const b = document.querySelectorAll('[data-act=quickMoney]')[2]; b.scrollIntoView({ block: 'center' }); return +b.closest('[data-ms-item]').dataset.msItem; })()")
+time.sleep(1)
+finger('[data-act=quickMoney]', 2)
+check('the box opens under a finger', js(BOX), True)
+finger('[data-sum="500"]')
+photo('05-advance-500')
+finger('#quick-money [type=submit]')
+until(lambda: js(BOX) is False, 20)
+check('a sum and the last button: it is written, once', [row[1:] for row in money(last)], [[who, 'advance', 500, today]])
+photo('05-advance-written')
+
+finger('[data-act=quickMoney]', 2)
+finger('#quick-money [name=amount]')
+time.sleep(2)
+sh('input text 750')
+time.sleep(1.5)
+photo('05-advance-keyboard')
+check('with the phone\'s keyboard up, the sum and the button are in sight', js("JSON.stringify(['[name=amount]', '[type=submit]'].map((s) => { const r = document.querySelector('#quick-money ' + s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))"), '[true,true]')
+last = max(row[0] for row in money())
+finger('#quick-money [type=submit]')
+until(lambda: js(BOX) is False, 20)
+check('a sum that was typed', [row[1:] for row in money(last)], [[who, 'advance', 750, today]])
+sh('input keyevent KEYCODE_ESCAPE', ok=True)
+
+last = max(row[0] for row in money())
+visit('/workers')
+time.sleep(3)
+internet(False)
+js("location.href = '/workers'")
+time.sleep(3)
+js("document.querySelectorAll('[data-act=quickMoney]')[2].scrollIntoView({ block: 'center' })")
+time.sleep(1)
+finger('[data-act=quickMoney]', 2)
+finger('[data-sum="200"]')
+finger('#quick-money [type=submit]')
+until(lambda: js(BOX) is False, 30)
+check('with no internet it is on the phone', js('getQueuedItems().then((all) => all.map((one) => new URLSearchParams(one.body).get("amount")).join())'), '200')
+photo('05-advance-no-internet')
+internet(True)
+got = until(lambda: money(last), 90, 3)
+time.sleep(4)
+check('and goes by itself when there is some, once', [row[1:] for row in money(last)], [[who, 'advance', 200, today]])
+finger('[data-act=quickMoney]', 2)
+sh('input keyevent KEYCODE_BACK')
+time.sleep(1.5)
+check('Back puts the box away, and not the screen', [js(BOX), where().split('?')[0]], [False, '/workers'])
 
 print('\n== a munshi, and a worker ==', flush=True)
 until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
