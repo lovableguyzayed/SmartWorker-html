@@ -349,7 +349,8 @@ check('at once', [p for p in planned(OWNER) if p[0] == 'twice'],
       [('twice', 'Written twice? Zz Ramu', '₹700, Advance Salary, %s. If it is the same money, cancel one.' % D(TODAY), True)])
 check('  in Hindi', [p[1:3] for p in planned(OWNER, lang='hi') if p[0] == 'twice'],
       [('दो बार लिखा गया? Zz Ramu', '₹700, पेशगी तनख़्वाह, %s। यह एक ही बार का पैसा है तो एक रद्द करें।' % D(TODAY, 'hi'))])
-check('  and in the list of the week', [('Written twice? Zz Ramu' in p[1] + p[2]) for p in planned(OWNER) if p[0] == 'stuck_work'], [True])
+# On a Wednesday there are two of them: today's, and that of the next one.
+check('  and in the list of the week', {('Written twice? Zz Ramu' in p[1] + p[2]) for p in planned(OWNER) if p[0] == 'stuck_work'}, {True})
 check('  to nobody else', [[p for p in planned(who) if p[0] == 'twice'] for who in (MUNSHI, MUKADAM, OTHER)], [[], [], []])
 put(who=SALIM, amount=300)
 send(owner, can_ask=False, worker_id=W[SALIM], amount='300')
@@ -359,7 +360,7 @@ with app.app_context():
     for n in m.Notification.query.execution_options(**ALL):
         n.created_at = now_ist() - 8 * DAY
     db.session.commit()
-check('after a week only in the list of the week', [(p[0], 'Written twice? Zz Ramu, Zz Salim' in p[1] + p[2]) for p in planned(OWNER)], [('stuck_work', True)])
+check('after a week only in the list of the week', {(p[0], 'Written twice? Zz Ramu, Zz Salim' in p[1] + p[2]) for p in planned(OWNER)}, {('stuck_work', True)})
 for c in cards(owner):
     owner.post('/notifications/twice/%d' % c[2])
 check('answered: nothing any more', [p for p in planned(OWNER) if 'twice' in p[1] + p[2] or p[0] == 'twice'], [])
