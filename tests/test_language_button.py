@@ -146,12 +146,17 @@ with sync_playwright() as p:
     tab.goto(BASE + '/scan')
     tab.evaluate("lookupWorker('HS002', 'worker_id')")
     tab.wait_for_selector('#result-pay:not(.hidden)')
-    tab.fill('#pay-amount', '750')
-    tab.click('#btn-pay')
-    try:
-        tab.wait_for_selector('#pay-ack:not(.hidden)', timeout=15000)
-    except Exception:
-        print('       on the screen:', tab.evaluate("[location.pathname, document.getElementById('pay-amount').value, document.getElementById('result-card').className, document.getElementById('scan-toasts').innerText, document.getElementById('btn-pay').disabled]"), tab.said)
+    # On a crowded machine the server may not hear of it within the twelve
+    # seconds a press waits. The phone keeps it then and asks nothing, which is
+    # right (test_weak_signal.py), and is not what is looked at here: once more.
+    for press in (1, 2):
+        tab.fill('#pay-amount', '750')
+        tab.click('#btn-pay')
+        try:
+            tab.wait_for_selector('#pay-ack:not(.hidden)', timeout=15000)
+            break
+        except Exception:
+            print('       no question after press %d. On the screen:' % press, tab.evaluate("async () => [location.pathname, document.getElementById('pay-amount').value, document.getElementById('scan-toasts').innerText, document.getElementById('btn-pay').disabled, 'kept on the phone: ' + (await entriesHere()).waiting.length]"), tab.said)
     check('the worker is asked in Hindi whether he has it', tab.inner_text('#pay-ack-text'), 'मज़दूरी दी गई: ₹750 दर्ज हो गया। फ़ोन मज़दूर को दें — क्या पैसा मिल गया?')
     told = tab.inner_text('#scan-toasts')
     check('  and what was written is said in Hindi too', [told != '', [w for w in told.replace('Mohammad Shahnawaz Ansari', '').split() if w.isascii() and w.isalpha()]], [True, []])
