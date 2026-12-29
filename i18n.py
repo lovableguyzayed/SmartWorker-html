@@ -2385,7 +2385,7 @@ _NOTE_PATTERNS_SOURCE = {
     'en': [
         (r'^Closure day extra pay \((\S+?)% via .+\) applied\.$', r'Closed day bonus (\1%) added.'),
         (r'^(\S+) day\(s\) of this month were never marked and are charged as absences\.$',
-         r'\1 day(s) of this month never marked, charged as absent.'),
+         r'\1 day(s) of this month never marked, counted as absent.'),
         (r'^(\d+) half day\(s\) count as (\S+) day\(s\) absent\.$', r'\1 half day(s), counted as \2 day(s) absent.'),
         (r'^(\d+) attendance record\(s\) before the joining date were ignored\.$',
          r'\1 attendance record(s) from before the joining date not counted.'),

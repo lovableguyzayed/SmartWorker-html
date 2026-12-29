@@ -156,8 +156,8 @@ for text, one, three in (
          '3 entries were left out, because their worker is not in the backup.'),
         ('{x} worker(s) were marked already. Nothing was changed for them.', '1 worker was marked already. Nothing was changed for them.',
          '3 workers were marked already. Nothing was changed for them.'),
-        ('%d day(s) of this month were never marked and are charged as absences.', '1 day of this month never marked, charged as absent.',
-         '3 days of this month never marked, charged as absent.'),
+        ('%d day(s) of this month were never marked and are charged as absences.', '1 day of this month never marked, counted as absent.',
+         '3 days of this month never marked, counted as absent.'),
         ('Joined %s, so %d of %d day(s) are eligible: ', 'Joined X, so 1 of 1 day is eligible: ', 'Joined X, so 3 of 3 days are eligible: ')):
     check('is still said: ' + text[:50], text in screens or text in server)
     check('  ' + one, [of(text, 1), of(text, 3)], [one, three])
@@ -179,7 +179,7 @@ for note, en, hi in (
     check(en, [i18n.translate_note(note, 'en'), i18n.translate_note(note, 'hi')], [en, hi])
 run = 'Full monthly salary ₹15,000.50 applies. 1 day(s) of this month were never marked and are charged as absences. Final payable: ₹15,000.50 - ₹500 = ₹14,500.50.'
 check('several in a row', i18n.translate_notes(run, 'en'),
-      'Full monthly salary ₹15,000.50 applies. 1 day of this month never marked, charged as absent. Final payable: ₹15,000.50 - ₹500 = ₹14,500.50.')
+      'Full monthly salary ₹15,000.50 applies. 1 day of this month never marked, counted as absent. Final payable: ₹15,000.50 - ₹500 = ₹14,500.50.')
 
 print('\n== the screens ==')
 OWNER, MUNSHI, WORKER, HEAD, NEW = '9811105401', '9811105402', '9811105403', '9811105404', '9811105405'

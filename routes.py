@@ -10759,6 +10759,9 @@ def _lmod(change):
             return _ldept(value)
         if field in ('Pay Type', 'Worker Category'):
             return _lterm(value)
+        if field == 'Account Starts':       # kept as 2026-11-19; the last day, as 19 Nov 2026
+            day = parse_iso_date(value)
+            value = day.strftime('%d %b %Y') if day else value
         return i18n.say_months(i18n.translate_note(value, lang), lang)
 
     note = change.description or ''

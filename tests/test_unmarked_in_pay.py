@@ -15,6 +15,10 @@ present, and if the pay goes up it was not in it. That is asked of a worker who
 came, one who left and one whose account begins in the middle of the month, and
 of one who was here all of it, under each setting, and Payroll has to say the
 same. A month that has been paid goes by what it was paid by.
+
+And the other way about: with such days counted as absences, and absences that
+cost nothing, the English payslip still said "charged as absent". The days are
+counted. Whether they are charged is what the sum beside it says.
 """
 import itertools
 import os
@@ -146,6 +150,18 @@ setting('attendance')
 check('nothing at the top about the one who left, and one yellow note below', screen(), ([], ['20']))
 setting('calendar')
 check('where the days are paid it says so, as it did', screen(), (['1 worker has left, but 11'], ['11', '12', '20', '11']))
+
+print('\n== counted as absent, charged or not ==')
+for cut, pay in ((True, 5000.0), (False, 15000.0)):
+    setting('calendar', 'absent', cut)
+    check('%s for the month' % pay, rows()['Poora'][0], pay)
+    for path in ('/payroll?month=12&year=2026', '/payroll/slip/%d?month=12&year=2026' % IDS['Poora'], '/payroll/preview?month=12&year=2026'):
+        found = []
+        for lang in ('en', 'hi'):
+            owner.post('/language/' + lang)
+            found.append(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', re.sub(r'(?s)<(script|style).*?</\1>|<!--.*?-->', ' ', owner.get(path).get_data(as_text=True)))))
+        check('  ' + path.split('?')[0].replace(str(IDS['Poora']), ''),
+              ['20 days of this month never marked, counted as absent.' in found[0], 'charged' in found[0], 'इस महीने 20 दिन हाज़िरी नहीं लगी। वे ग़ैरहाज़िर गिने गए।' in found[1]], [True, False, True])
 
 print('\n== a month that has been paid ==')
 setting('attendance')
