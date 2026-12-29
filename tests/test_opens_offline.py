@@ -314,6 +314,32 @@ with sync_playwright() as p:
     www2.evaluate("() => window.dispatchEvent(new Event('online'))")
     www2.wait_for_timeout(400)
     check('and goes when the internet is back', len(went) >= 1, True)
+
+    # A server Android turns away (a certificate nobody vouches for, or a phone
+    # whose date is years off) leaves this page where it is and tells it nothing.
+    # 204 does the same to a browser. The spinner turned for ever.
+    def turned_away(r):
+        r.abort() if '/healthz' in r.request.url else r.fulfill(status=204)
+
+    def slow(r):
+        r.fulfill(status=200, body='ok') if '/healthz' in r.request.url else r.fulfill(status=204)
+
+    for label, server_does, words in (('turned away without a word: it says what to look at', turned_away, True),
+                                      ('a server that is only slow to wake is waited for', slow, False)):
+        page = ctx2.new_page()
+        page.route('https://app.test/**', server_does)
+        page.clock.install()
+        page.goto('https://localhost/index.html')
+        page.clock.run_for(4000)
+        check('  four seconds on, nothing is said yet', page.locator('#refused-msg').is_visible(), False)
+        page.clock.run_for(30000)
+        page.wait_for_timeout(200)
+        check(label, [page.locator(at).is_visible() for at in ('#refused-msg', '#retry-btn', '#err-msg', '#spinner')],
+              [words, words, False, not words])
+        if words:
+            page.locator('#retry-btn').click()
+            check('  pressed: it tries again', [page.locator(at).is_visible() for at in ('#refused-msg', '#spinner')], [False, True])
+        page.close()
     with open(os.path.join(ROOT, 'config.xml'), encoding='utf-8') as fh:
         check('config.xml sends it back there', 'name="ErrorUrl" value="https://localhost/index.html#failed"'
               in fh.read(), True)

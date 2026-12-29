@@ -53,6 +53,7 @@
   <p>Professional Attendance Management</p>
   <div class="spinner" id="spinner"></div>
   <p class="error" id="err-msg">इंटरनेट नहीं है। पहली बार खोलने के लिए इंटरनेट चाहिए।<br>No internet. It is needed the first time.</p>
+  <p class="error" id="refused-msg">ऐप नहीं खुली। देखें कि फ़ोन की तारीख़ और समय सही हैं, और इंटरनेट चल रहा है।<br>The app did not open. Check that the phone's date and time are right, and that the internet works.</p>
   <button class="retry-btn" id="retry-btn" onclick="loadApp()">फिर कोशिश करें / Retry</button>
 
   <script>
@@ -62,6 +63,7 @@
     // This page comes back, with #failed, when the app could not be opened
     // (ErrorUrl in config.xml).
     var FAILED = window.location.hash === '#failed';
+    var waiting = null;
 
     // Always tried, signal or not: the phone keeps the app's screens, and
     // only opening the address can tell whether they are there. It used to
@@ -69,10 +71,13 @@
     function loadApp() {
       document.getElementById('spinner').style.display = 'block';
       document.getElementById('err-msg').style.display = 'none';
+      document.getElementById('refused-msg').style.display = 'none';
       document.getElementById('retry-btn').style.display = 'none';
       // Opened by pressing a reminder: straight to what it is about.
       var go = function (path) {
         window.location.replace(APP_URL + (/^\/[^\/\\]/.test(path || '') ? path : ''));
+        clearTimeout(waiting);
+        waiting = setTimeout(stillHere, 5000);
       };
       if (window.cordova && window.cordova.exec) {
         window.cordova.exec(go, function () { go(''); }, 'RemoteBridge', 'remindOpened', []);
@@ -81,9 +86,20 @@
       }
     }
 
-    function showFailed() {
+    // Android turns away a server whose certificate nobody vouches for, and the
+    // real one too when the phone's date is years off, and tells this page
+    // nothing: it would turn for ever. So if it is still here after five
+    // seconds, it asks the address itself. A server that is only slow to wake
+    // says no such thing, and is waited for.
+    function stillHere() {
+      fetch(APP_URL + '/healthz', { mode: 'no-cors', cache: 'no-store' }).then(function () {
+        waiting = setTimeout(stillHere, 10000);
+      }, function () { showFailed('refused-msg'); });
+    }
+
+    function showFailed(words) {
       document.getElementById('spinner').style.display = 'none';
-      document.getElementById('err-msg').style.display = 'block';
+      document.getElementById(words || 'err-msg').style.display = 'block';
       document.getElementById('retry-btn').style.display = 'block';
       window.addEventListener('online', loadApp, { once: true });
     }

@@ -128,6 +128,17 @@ check('it opens on "Welcome", and no login has come back from Android\'s backup'
 print('    ' + '\n    '.join(said[-4:]), flush=True)
 photo('04-removed-and-put-on-again')
 
+print('\n== put on where there is no internet ==', flush=True)
+SAYS = "[...document.querySelectorAll('.error')].filter((e) => getComputedStyle(e).display === 'block').map((e) => e.id).join()"
+adb('uninstall', PKG)
+put('next.apk')
+internet(False)
+launch()
+check('it says what it needs', until(lambda: js(SAYS, 2), 40), 'err-msg')
+photo('05-no-internet-yet')
+internet(True)
+check('and opens by itself when the internet comes', until(lambda: js(HERE, 2), 60), '/')
+
 print('\n== a server that only says it is ours ==', flush=True)
 # The right name, and a certificate nobody vouches for: what stands between the
 # phone and the real one on a stranger's Wi-Fi.
@@ -165,9 +176,11 @@ for apk, let_in, words in (('old-false.apk', True, 'every APK until now took it 
     until(lambda: asked, 30)
     time.sleep(3)
     check(words, bool(asked), let_in)
+    if not let_in:
+        check('  and says what to look at', until(lambda: js(SAYS, 2), 30), 'refused-msg')
     said.append('%s: asked the stranger for %s, and shows %r' % (apk, asked, js('document.title + " | " + document.body.innerText.slice(0, 160)', 4)))
     print('    ' + said[-1], flush=True)
-    photo('05-' + apk[:-4])
+    photo('06-' + apk[:-4])
 
 bad = [label for label, good in results if not good]
 with open(os.path.join(OUT, 'RESULT.txt'), 'w', encoding='utf-8') as fh:
