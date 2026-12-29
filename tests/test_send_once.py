@@ -8,7 +8,8 @@ wrote it twice on six openings out of twenty.
 
 Every entry now carries a number made on the phone, and the server writes each
 number once. What has to hold is both halves: a repeat is never a second row,
-and a real second payment of the same amount is never swallowed.
+and a real second payment of the same amount is never swallowed. That one is
+asked about since Step 66 (test_money_twice.py), and here the answer is yes.
 
 Runs on a database of its own, made here and thrown away.
 """
@@ -150,6 +151,8 @@ try:
                              is_mobile=True, has_touch=True,
                              service_workers='block')
         pg = ctx.new_page()
+        asked = []
+        pg.on('dialog', lambda d: (asked.append(d.message), d.accept()))
         sign_in(pg, '9811100101')
 
         print('== the server ==')

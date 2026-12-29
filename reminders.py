@@ -387,6 +387,10 @@ def stuck_work(p):
                       '/worker/%d/account' % over[0]['id']))
     if R.months_counted_twice():
         found.append((p.say('A month may have been paid twice'), '/payroll/twice'))
+    same = R.written_twice()
+    if same:
+        found.append((p.say('Written twice? %(who)s', who=p.names([s.entries[0].worker.full_name for s in same], 2)),
+                      '/notifications'))
     # Only where workers do confirm their money: elsewhere none ever will be.
     if WorkerTransaction.query.filter(WorkerTransaction.acknowledged_at.isnot(None)).first():
         silent = WorkerTransaction.query.filter(
@@ -415,6 +419,23 @@ def new_men(p):
               p.say('Write the pay rate. Until then their days add no money.'),
               '/edit_worker/%d' % men[0].id if len(men) == 1 else '/notifications',
               slot=men[0].id, until=p.now + timedelta(days=7), now=True)
+
+
+def twice(p):
+    """The same money written twice, where nobody could be asked: it had waited on
+    a phone. The same day, and once a day for a week; after that stuck_work()
+    goes on saying it."""
+    new = [s for s in R.written_twice() if s.since >= p.now - timedelta(days=7)]
+    if not new:
+        return
+    txn = new[0].entries[0]
+    p.add(p.today, p.now.time(),
+          p.say('Written twice? %(who)s', who=p.names([s.entries[0].worker.full_name for s in new], 2)),
+          p.say('Look at each. Where it is the same money, cancel one.') if len(new) > 1 else
+          p.say('%(sum)s, %(what)s, %(day)s. If it is the same money, cancel one.', sum=money.money(txn.amount),
+                what=p.say(R.TRANSACTION_TYPE_LABELS[txn.txn_type]), day=p.day_words(txn.date)),
+          '/notifications', slot=max(t.id for s in new for t in s.entries),
+          until=p.now + timedelta(days=7), now=True)
 
 
 def backup(p):
@@ -506,6 +527,7 @@ KINDS = [
     Kind('week_account', 'The week\'s account, on Sunday', OWNER, week_account, MONEY),
     Kind('deposits', 'PF and ESI deposit', OWNER, deposits, MONEY),
     Kind('wage_floor', 'Minimum wage changes', OWNER, wage_floor, MONEY),
+    Kind('twice', 'The same money written twice', OWNER, twice, MONEY),
     Kind('money_for_me', 'Money given to me', WORKER, money_for_me, MONEY),
     Kind('backup', 'Backup not taken', OWNER, backup, SAFETY),
     Kind('database', 'Database about to close', OWNER, database, SAFETY),

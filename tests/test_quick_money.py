@@ -408,13 +408,13 @@ with sync_playwright() as p:
     check('Escape puts it away', opened(), False)
     SLOW['/api/worker_transaction'] = 1.5
     money_of(SALIM)
-    tap('[data-sum="200"]')
+    tap('[data-sum="2000"]')        # not a sum they had today: that would be asked about (test_money_twice.py)
     tap(SAVE)
     tap('[data-act=quickClose]')
     money_of(RAMU)
     pg.fill('#quick-money [name=amount]', '750')
     pg.wait_for_timeout(2500)
-    check('the answer about one leaves the box of the next open', (written(), opened(), had()[0], save_says()), ([(SALIM, 'advance', 200.0, 0)], True, 'Zz Ramu', ('₹750 पेशगी लिखें', True)))
+    check('the answer about one leaves the box of the next open', (written(), opened(), had()[0], save_says()), ([(SALIM, 'advance', 2000.0, 0)], True, 'Zz Ramu', ('₹750 पेशगी लिखें', True)))
     SLOW['/api/worker_transaction'] = 0.0
     tap('[data-act=quickClose]')
     pg.evaluate("() => MultiSelect.enter('workers')")

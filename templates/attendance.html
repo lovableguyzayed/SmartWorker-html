@@ -394,6 +394,7 @@ html[lang=en] .ep-top .ep-adjust { padding: 0 0.1rem; }
 
 <div id="day-marks" hidden data-day="{{ selected_date.isoformat() }}" data-today="{{ today.isoformat() }}" data-live="1"
      data-marks='{{ day_marks|tojson }}'></div>
+{% if current_user.is_admin %}{% include '_money_lately.html' %}{% endif %}
 {% set shut = closure and not closure.allow_attendance %}
 {% macro gone_button(id, name, shown) %}
                     <button type="button" class="ep-gone {{ '' if shown else 'hidden' }}"

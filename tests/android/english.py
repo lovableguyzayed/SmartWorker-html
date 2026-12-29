@@ -279,6 +279,49 @@ until(lambda: js(BOX) is False, 20)
 check('a sum that was typed', [row[1:] for row in money(last)], [[who, 'advance', 750, today]])
 sh('input keyevent KEYCODE_ESCAPE', ok=True)
 
+
+
+def asks():
+    """What the phone's own window says. While it is open the page does not answer."""
+    sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml', ok=True)
+    said = re.findall('text="([^"]*(?:Write it again|दोबारा लिखें)[^"]*)"', sh('cat /sdcard/ui.xml', ok=True))
+    return re.sub(r'\d+:\d\d [AP]M', 'TIME', html.unescape(said[0])) if said else None
+
+
+last = max(row[0] for row in money())
+finger('[data-act=quickMoney]', 2)
+name = js("document.getElementById('quick-money-who').textContent.trim()")
+finger('[data-sum="500"]')
+finger('#quick-money [type=submit]')
+check('the same 500 once more: it is asked, in the phone\'s own window', until(asks, 30),
+      '%s: ₹500, Advance Salary. The same is already written for today (by you, TIME). Write it again?' % name)
+photo('05-advance-again')
+tap('resource-id="android:id/button2"')
+time.sleep(1.5)
+check('no: nothing is written, and the box is as it was', [money(last), js(BOX), js("document.querySelector('#quick-money [name=amount]').value")], [[], True, '500'])
+finger('#quick-money [type=submit]')
+until(asks, 30)
+tap('resource-id="android:id/button1"')
+until(lambda: js(BOX) is False, 20)
+check('yes: it is written, once', [row[1:] for row in money(last)], [[who, 'advance', 500, today]])
+
+last = max(row[0] for row in money())
+visit('/profile')
+language('hi')
+visit('/workers')
+js("document.querySelectorAll('[data-act=quickMoney]')[2].scrollIntoView({ block: 'center' })")
+time.sleep(1)
+finger('[data-act=quickMoney]', 2)
+finger('[data-sum="500"]')
+finger('#quick-money [type=submit]')
+check('in Hindi too', until(asks, 30), '%s: ₹500, पेशगी तनख़्वाह। यही आज पहले से लिखा है (आपने, TIME)। दोबारा लिखें?' % name)
+photo('05-advance-again-hindi')
+tap('resource-id="android:id/button2"')
+time.sleep(1.5)
+check('  and a no is a no', money(last), [])
+visit('/profile')
+language('en')
+
 last = max(row[0] for row in money())
 visit('/workers')
 time.sleep(3)

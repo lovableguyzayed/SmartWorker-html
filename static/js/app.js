@@ -687,6 +687,9 @@ const NativeShell = {
                     'No internet. This screen is not on this phone yet.'), 'warning');
                 return;
             }
+            // "No" to a question about what was being saved (offline-sync.js):
+            // the form stays as it was filled in.
+            if (res.headers.get('X-Declined')) { this.navigating = false; return; }
             const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
             await this.fetchAssets(doc);
             if (turn !== this.turn) return;

@@ -12,7 +12,7 @@ import secrets
 import tempfile
 import time
 import calendar as _cal
-from collections import Counter
+from collections import Counter, namedtuple
 from datetime import datetime, date, timedelta
 from decimal import Decimal
 from functools import wraps
@@ -1290,6 +1290,10 @@ ONCE_HEADER = 'X-Once'
 #: On a first attempt at an entry the phone can keep and send again.
 CAN_WAIT_HEADER = 'X-Can-Wait'
 
+#: On an entry somebody is standing over: they can be asked before it is
+#: written (already_written). Not on one that waited on a phone.
+CAN_ASK_HEADER = 'X-Can-Ask'
+
 
 @app.before_request
 def _said_before_this():
@@ -1425,9 +1429,9 @@ def inject_globals():
     if current_user.is_authenticated:
         company = CompanySetting.query.first()
         if current_user.is_admin:
-            unread = Notification.query.filter_by(is_read=False).count()
+            unread = listed_notes().filter_by(is_read=False).count()
     return dict(company=company, unread_notifications=unread, ask_above_for=ask_above, backup_mark=backup_mark,
-                may_add_workers=may_add_workers)
+                may_add_workers=may_add_workers, money_lately=money_lately, written_by=written_by)
 
 
 def backup_mark():
@@ -2254,6 +2258,7 @@ def database_paid():
 def bell_notices():
     """What the owner should do some day, kept behind the bell and off Home."""
     return {'database_closing': database_closing(),
+            'written_twice': written_twice(),
             'new_men': new_men_to_price(),
             'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
@@ -2268,7 +2273,7 @@ def bell_notices():
 def waiting_behind_the_bell():
     if not current_user.is_admin:
         return 0
-    return (Notification.query.filter_by(is_read=False).count()
+    return (listed_notes().filter_by(is_read=False).count()
             + sum(1 for due in bell_notices().values() if due))
 
 
@@ -7301,13 +7306,19 @@ def supervisor_transaction():
     if too_early:
         flash(too_early, 'error')
         return redirect(back)
+    question, twin = already_written(worker, txn_type, amount, on_date)
+    if question:
+        return question
     label = TRANSACTION_TYPE_LABELS[txn_type]
-    db.session.add(WorkerTransaction(
+    txn = WorkerTransaction(
         worker_id=worker.id, txn_type=txn_type, amount=amount, date=on_date,
         description=(request.form.get('description') or '').strip() or label,
         created_by=current_user.id, account_id=worker.account_id,
         payment_mode=mode, reference_no=reference, created_at=_pressed_at(),
-    ))
+    )
+    db.session.add(txn)
+    if twin:
+        tell_twice(txn)
     db.session.commit()
     flash(f'{label} of {money.money(amount)} added for {worker.full_name}.', 'success')
     effect = _payroll_effect_note(worker, on_date, txn_type)
@@ -8390,9 +8401,11 @@ def transactions_save():
         flash(problem, 'error')
         return redirect(redirect_to)
 
-    if txn_id:
-        txn = tenant_get_or_404(WorkerTransaction, txn_id)
-    else:
+    txn = tenant_get_or_404(WorkerTransaction, txn_id) if txn_id else None
+    question, twin = already_written(worker, txn_type, amount, txn_date, changing=txn)
+    if question:
+        return question
+    if not txn:
         txn = WorkerTransaction()
         txn.created_by = current_user.id
         txn.created_at = _pressed_at()
@@ -8405,6 +8418,8 @@ def transactions_save():
     txn.description = description
     txn.payment_mode = mode
     txn.reference_no = reference
+    if twin:
+        tell_twice(txn)
     db.session.commit()
 
     label = TRANSACTION_TYPE_LABELS[txn_type]
@@ -8757,11 +8772,17 @@ def worker_modify(worker_id):
         if too_early:
             flash(too_early, 'error')
             return redirect(url_for('worker_profile', worker_id=worker.id))
-        db.session.add(WorkerTransaction(
+        question, twin = already_written(worker, mod_type, amount, effective_date)
+        if question:
+            return question
+        txn = WorkerTransaction(
             worker_id=worker.id, txn_type=mod_type, amount=amount,
             date=effective_date, description=description,
             created_by=current_user.id,
-        ))
+        )
+        db.session.add(txn)
+        if twin:
+            tell_twice(txn)
         db.session.add(WorkerModification(
             worker_id=worker.id, mod_type=mod_type, field_name='Payment',
             new_value=f'₹{amount:,.2f}',
@@ -9761,12 +9782,17 @@ def api_attendance_transaction():
                         'messages': [{'category': 'error', 'text': too_early}],
                         'day': _day_payload(on_date)}), 200
 
+    question, twin = already_written(worker, txn_type, amount, on_date)
+    if question:
+        return question
     txn = WorkerTransaction(
         worker_id=worker.id, txn_type=txn_type, amount=amount, date=on_date,
         description=request.form.get('description', '').strip() or None,
         created_by=current_user.id, created_at=_pressed_at(),
     )
     db.session.add(txn)
+    if twin:
+        tell_twice(txn)
     db.session.commit()
 
     messages = [{'category': 'success',
@@ -9938,6 +9964,126 @@ def ask_above(worker):
     return int(round(month or 0)) or ASK_ABOVE
 
 
+#: The first part of a note's category, before the number of the entry nobody
+#: could be asked about. It is a card behind the bell and no line in the list.
+TWICE = 'twice:'
+
+#: `entries`, the same money each; which of them is to go if it was given once;
+#: and since when the owner has been told.
+Twice = namedtuple('Twice', 'entries spare since')
+
+#: The question, on the phone too, where it is asked with no signal and so with
+#: nothing in {by} (templates/base.html, offline-sync.js).
+SAME_TODAY = '{who}: {sum}, {what}. The same is already written for today{by}. Write it again?'
+SAME_DAY = '{who}: {sum}, {what}. The same is already written for {day}{by}. Write it again?'
+
+
+def same_money(worker_id, txn_type, amount, on_date):
+    """Every entry that says the very same, oldest first: the worker, the day,
+    the kind and the sum. One that was cancelled does not count."""
+    return WorkerTransaction.query.filter(
+        WorkerTransaction.worker_id == worker_id, WorkerTransaction.date == on_date,
+        WorkerTransaction.txn_type == txn_type, WorkerTransaction.status == 'active',
+        func.abs(WorkerTransaction.amount - amount) < 0.005).order_by(WorkerTransaction.id).all()
+
+
+def already_written(worker, txn_type, amount, on_date, changing=None):
+    """(the question to answer with, the entry that is there already).
+
+    A mukadam gives a worker 700 and writes it, the owner hears of it and writes
+    it too, and 1,400 is cut from the wages. So whoever writes it second is
+    asked, once. A yes comes back with the same entry, and how many they were
+    told of ('again'): one more since then is another question. Where nobody can
+    be asked the money was handed over all the same: it is written, and the owner
+    is told (tell_twice). `changing` is an entry being put right."""
+    if changing and (changing.status != 'active' or (
+            (changing.worker_id, changing.txn_type, changing.date) == (worker.id, txn_type, on_date)
+            and abs(changing.amount - amount) < 0.005)):
+        return None, None               # it counts for nothing, or stays the same money
+    # One at a time for one worker. Two phones that find the signal together
+    # would each look before the other had written.
+    db.session.query(Worker.id).filter_by(id=worker.id).with_for_update(key_share=True).first()
+    same = same_money(worker.id, txn_type, amount, on_date)
+    if len(same) <= parse_int(request.form.get('again'), 0):
+        return None, None
+    if CAN_ASK_HEADER not in request.headers:
+        return None, same[-1]
+    lang, by = _current_lang(), written_by(same[-1])
+    words = i18n.translate(SAME_TODAY if on_date == today_ist() else SAME_DAY, lang).format(
+        who=worker.full_name, sum=money.money(amount), what=i18n.translate(TRANSACTION_TYPE_LABELS[txn_type], lang),
+        day=i18n.format_date(on_date, '%d %B', lang).lstrip('0'), by=by and ' (%s)' % by)
+    return (jsonify({'success': False, 'ask': words, 'same': len(same)}), 409), None
+
+
+def written_by(txn):
+    """'by Vikram, 10:05 AM', and the day too when it is not the entry's own."""
+    lang, at = _current_lang(), txn.created_at
+    who = db.session.get(User, txn.created_by) if txn.created_by else None
+    name = who and who.account_id == txn.account_id and (who.full_name or who.username)
+    return ', '.join(piece for piece in (
+        name and (i18n.translate('by you', lang) if who.id == current_user.id
+                  else i18n.translate('by %(name)s', lang) % {'name': name}),
+        at and at.date() != txn.date and i18n.format_date(at, '%d %b', lang).lstrip('0'),
+        _fmt_clock(at)) if piece)
+
+
+def tell_twice(txn):
+    """Nobody could be asked: it waited on a phone, or came from a screen as
+    old as the app was. The owner is, behind the bell and on their phone."""
+    db.session.flush()              # it has no number until then
+    notify_admin('The same money written twice', ' · '.join((
+        txn.worker.full_name, money.money(txn.amount), TRANSACTION_TYPE_LABELS[txn.txn_type],
+        txn.date.strftime('%d %b %Y'))), category=TWICE + str(txn.id))
+
+
+def written_twice():
+    """Money that is there more than once and that nobody was asked about, until
+    all but one are cancelled or the owner says that they are right."""
+    if not current_user.is_admin:
+        return []
+    found = {}
+    for note in Notification.query.filter(Notification.category.startswith(TWICE),
+                                          Notification.is_read.is_(False)).order_by(Notification.id):
+        txn = tenant_get(WorkerTransaction, parse_int(note.category[len(TWICE):], 0))
+        same = same_money(txn.worker_id, txn.txn_type, txn.amount, txn.date) if txn and txn.status == 'active' else []
+        if len(same) > 1:
+            # Not the one the worker says they received, nor one that can be found
+            # at the bank, while there is another. Then the later one.
+            spare = min(same, key=lambda t: (t.is_acknowledged, bool(t.reference_no), -t.id))
+            found[same[0].id] = Twice(same, spare, note.created_at)
+    return list(found.values())
+
+
+@app.route('/notifications/twice/<int:txn_id>', methods=['POST'])
+@admin_required
+def twice_is_right(txn_id):
+    """It was given twice, or more often: nothing is to be cancelled."""
+    txn = tenant_get_or_404(WorkerTransaction, txn_id)
+    same = [TWICE + str(t.id) for t in same_money(txn.worker_id, txn.txn_type, txn.amount, txn.date)]
+    for note in Notification.query.filter(Notification.category.in_(same)):
+        note.is_read = True
+    db.session.commit()
+    flash('It stays as it is. You will not be asked about it again.', 'success')
+    return redirect(url_for('notifications'))
+
+
+def listed_notes():
+    """The notes that are lines in the list. The rest are cards over it."""
+    return Notification.query.filter(db.not_(func.coalesce(Notification.category, '').startswith(TWICE)))
+
+
+def money_lately():
+    """[[worker, kind, sum, day]] of the last three days, for a phone that has
+    to ask with no signal whether the same is written already. To a mukadam only
+    what they wrote themselves: the rest is the owner's to show."""
+    rows = db.session.query(WorkerTransaction.worker_id, WorkerTransaction.txn_type,
+                            WorkerTransaction.amount, WorkerTransaction.date).filter(
+        WorkerTransaction.date >= today_ist() - timedelta(days=2), WorkerTransaction.status == 'active')
+    if not current_user.is_admin:
+        rows = rows.filter(WorkerTransaction.created_by == current_user.id)
+    return [[worker_id, kind, amount, day.isoformat()] for worker_id, kind, amount, day in rows]
+
+
 def may_record_transaction_for(user, worker):
     """Who may book money against this worker, and on what terms.
 
@@ -10011,6 +10157,9 @@ def api_worker_transaction():
 
     if messages:
         return jsonify({'success': False, 'messages': messages}), 400
+    question, twin = already_written(worker, txn_type, amount, on_date)
+    if question:
+        return question
 
     label = TRANSACTION_TYPE_LABELS[txn_type]
     note = (request.form.get('description') or '').strip() or label
@@ -10021,6 +10170,8 @@ def api_worker_transaction():
         payment_mode=mode, reference_no=reference, created_at=_pressed_at(),
     )
     db.session.add(txn)
+    if twin:
+        tell_twice(txn)
 
     # Money booked by somebody who is not an administrator should be visible
     # to one without their having to go looking, the same way attendance
@@ -10259,15 +10410,18 @@ def group_notifications(items, today):
 @app.route('/notifications')
 @admin_required
 def notifications():
-    items = Notification.query.order_by(Notification.created_at.desc()).limit(100).all()
-    return render_template('notifications.html',
+    items = listed_notes().order_by(Notification.created_at.desc()).limit(100).all()
+    return render_template('notifications.html', payment_modes=PAYMENT_MODE_LABELS,
                            notifications=items, **bell_notices(),
                            groups=group_notifications(items, today_ist()))
 
 @app.route('/notifications/mark_read', methods=['POST'])
 @admin_required
 def notifications_mark_read():
-    Notification.query.filter_by(is_read=False).update({'is_read': True})
+    # One by one: an update for them all is not kept to one business, as a
+    # question is (tenancy.py). It marked those of every other owner as read.
+    for note in listed_notes().filter_by(is_read=False):
+        note.is_read = True
     db.session.commit()
     return redirect(url_for('notifications'))
 
