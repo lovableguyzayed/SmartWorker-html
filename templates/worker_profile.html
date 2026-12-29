@@ -608,7 +608,8 @@
                         {%- else %}{{ since|ldate('%d %b') }} – {{ until|ldate('%d %b %Y') }}{% endif -%}
                     </span>
                     <span class="text-right font-medium text-gray-800">{{ (then.pay_rate or 0)|money }} / {{ _({'daily': 'day', 'monthly': 'month', 'hourly': 'hour'}.get(then.pay_type, 'project rate')) }}
-                        {%- if then.start_time and then.end_time %}<span class="block font-normal text-gray-600">{{ then.start_time.strftime('%H:%M') }} - {{ then.end_time.strftime('%H:%M') }}</span>{% endif %}</span>
+                        {%- if then.start_time and then.end_time %}<span class="block font-normal text-gray-600">{{ then.start_time.strftime('%H:%M') }} - {{ then.end_time.strftime('%H:%M') }}</span>{% endif %}
+                        {%- if then.pay_type == 'daily' and then.half_day_rate is not none and (then.half_day_rate - (then.daily_rate or 0) / 2)|abs >= 0.01 %}<span class="block font-normal text-gray-600">{{ _('Half day') }}: {{ then.half_day_rate|money }}</span>{% endif %}</span>
                 </div>
                 {% endfor %}
             </div>

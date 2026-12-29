@@ -63,6 +63,12 @@ def _said(found):
     return out
 
 
+def differ(one, other):
+    """The fields in which the pay of two spells of one worker is not the same."""
+    was, then = _said(now(one)), _said(now(other))
+    return {field for field in FIELDS if was.get(field) != then.get(field)}
+
+
 def of(worker):
     """What holds on the row now, as it can be kept."""
     found = {}
@@ -194,12 +200,13 @@ def spans(worker, start, end):
     return found
 
 
-def suppose(worker, rows):
-    """See the account as if these had been kept, without keeping them.
-    ``forget()`` puts it back."""
+def suppose(worker, rows, instead=False):
+    """See the account as if these had been kept, without keeping them: ahead of
+    what is kept already, or instead of it. ``forget()`` puts it back."""
     kept(worker)
     key = base(worker).id
-    g._worker_terms[key] = [(until, _plain(found)) for until, found in rows] + g._worker_terms.get(key, [])
+    g._worker_terms[key] = [(until, _plain(found)) for until, found in rows] + (
+        [] if instead else g._worker_terms.get(key, []))
     g._worker_spells.pop(key, None)
 
 
@@ -218,6 +225,48 @@ def from_log(log, held):
             held['half_day_rate'] = held['daily_rate'] / 2 if held['daily_rate'] else None
         rows.append((day - timedelta(days=1), held))
     return rows[::-1]
+
+
+def half_left_behind(found, older):
+    """Is half a day still half of a rate that is over? The rate was changed and
+    the half-day rate was not. One that is half of no older rate was agreed
+    apart, and is as it should be."""
+    rate, half = found.get('daily_rate') or 0, found.get('half_day_rate')
+    return bool(found.get('pay_type') == 'daily' and rate and half is not None and abs(half - rate / 2) >= 0.01
+                and any(abs(half - was / 2) < 0.01 for was in older))
+
+
+def half_days_mended(worker, start, older):
+    """[(row, last day, terms, put back)] of every spell, with half a day put
+    back to half of the rate wherever it was left behind, from ``start`` on. The
+    spell that day falls in the middle of is divided there. What holds now comes
+    last and has neither a row nor a last day. Nothing is written: ``suppose()``
+    shows what it comes to, and ``mend()`` keeps it."""
+    rows = WorkerTerms.query.filter_by(worker_id=worker.id).order_by(WorkerTerms.until).all()
+    found, begins = [], worker.pay_start
+    for row, until, held in [(row, row.until, json.loads(row.terms)) for row in rows] + [(None, None, of(worker))]:
+        left = (until is None or until >= start) and half_left_behind(held, older)
+        if left:
+            if not begins or begins < start:
+                found.append((None, start - timedelta(days=1), held, False))
+            held = dict(held, half_day_rate=held['daily_rate'] / 2)
+        found.append((row, until, held, left))
+        begins = until and until + timedelta(days=1)
+    return found
+
+
+def mend(worker, spells, by=None):
+    """Write what half_days_mended() found. Only half a day is touched, so a row
+    keeps the day it was made and who made it."""
+    for row, until, held, _ in spells:
+        if row is not None:
+            row.terms = json.dumps(held)
+        elif until is not None:
+            db.session.add(WorkerTerms(worker_id=worker.id, until=until, terms=json.dumps(held), created_by=by))
+        else:
+            worker.half_day_rate = held['half_day_rate']
+    db.session.flush()
+    forget()
 
 
 def keep(worker, rows, by=None):

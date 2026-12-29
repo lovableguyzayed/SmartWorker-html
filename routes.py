@@ -411,13 +411,14 @@ def calculate_daily_wage_for_record(worker, attendance_record):
 # who is as of that day already. The month's pay asks them for every day of it,
 # and looking up each time which terms held was a third of its work.
 
+def _half_of(worker):
+    """Half a day of a daily worker: half of the rate, unless something else was agreed."""
+    return float(worker.half_day_rate if worker.half_day_rate is not None else (worker.daily_rate or 0) / 2.0)
+
+
 def _daily_wage(worker, attendance_record):
     daily_rate = float(worker.daily_rate or 0)
-    half_day_rate = float(
-        worker.half_day_rate
-        if worker.half_day_rate is not None
-        else (daily_rate / 2.0 if daily_rate else 0)
-    )
+    half_day_rate = _half_of(worker)
 
     if not attendance_record or attendance_record.status not in ('present', 'late'):
         return 0.0, 'none'
@@ -2259,6 +2260,7 @@ def bell_notices():
                                     and not current_user.recovery_hash),
             'absence_not_asked': absence_not_asked(),
             'rates_changed': len(rates_changed_before()),
+            'half_days_left': len(half_days_left()),
             'shift_not_written': (not company_shift().kept and Worker.query.filter(
                 Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active').first() is not None)}
 
@@ -3216,6 +3218,9 @@ def _changed_within(spans):
         if old != new:
             said.append('Until %s: %s %s.' % (until.strftime('%d %b %Y'), money.money(old[1] or 0), PER[old[0]]))
             said.append('From %s: %s %s.' % (since.strftime('%d %b %Y'), money.money(new[1] or 0), PER[new[0]]))
+        elif terms.differ(was, now) == {'half_day_rate'}:
+            said.append('Half a day: %s until %s, %s from %s.' % (
+                money.money(_half_of(was)), until.strftime('%d %b %Y'), money.money(_half_of(now)), since.strftime('%d %b %Y')))
         else:
             said.append('The shift or the rules changed from %s.' % since.strftime('%d %b %Y'))
     return said
@@ -4318,12 +4323,16 @@ WORKER_TRACKED_FIELDS = (
     ('closure_extra_percentage', 'Extra on a closed day (%)'),
 )
 
+def _was_paid():
+    """A month something was paid for, whole or in part."""
+    return db.or_(PayrollRecord.paid_amount > 0,
+                  db.and_(PayrollRecord.paid_amount.is_(None), PayrollRecord.status == 'paid'))
+
+
 def last_paid_day(worker):
     """The last day of the last month anything was paid for, or None."""
     last = PayrollRecord.query.filter(
-        PayrollRecord.worker_id == worker.id,
-        db.or_(PayrollRecord.paid_amount > 0,
-               db.and_(PayrollRecord.paid_amount.is_(None), PayrollRecord.status == 'paid'))
+        PayrollRecord.worker_id == worker.id, _was_paid()
     ).order_by(PayrollRecord.year.desc(), PayrollRecord.month.desc()).first()
     return last and date(last.year, last.month, _cal.monthrange(last.year, last.month)[1])
 
@@ -4443,6 +4452,9 @@ def edit_worker(worker_id):
         # away. Left as it came, it is half of the new one.
         if worker.half_day_rate == paid_by['half_day_rate']:
             keep_half_day_in_step(worker, paid_by['daily_rate'])
+        by_hand = (worker.pay_type == paid_by['pay_type'] == 'daily' and worker.half_day_rate != paid_by['half_day_rate']
+                   and not (_half_in_step(paid_by['daily_rate'], paid_by['half_day_rate'])
+                            and _half_in_step(worker.daily_rate, worker.half_day_rate)))
 
         begins = None
         if terms.of(worker) != paid_by:
@@ -4466,6 +4478,8 @@ def edit_worker(worker_id):
         worker.updated_at = now_ist()
 
         log_worker_changes(worker, before_values, begins)
+        if by_hand:
+            _half_day_written(worker, paid_by['half_day_rate'], worker.half_day_rate, begins)
 
         # Payment details: optional, format-checked. A bad format is
         # reported and that one field left unset rather than losing the
@@ -4928,6 +4942,18 @@ def keep_half_day_in_step(worker, old_rate):
         worker.half_day_rate = worker.daily_rate / 2
 
 
+def _half_in_step(rate, half):
+    return half is None or abs(half - (rate or 0) / 2) < 0.01
+
+
+def _half_day_written(worker, old, new, begins):
+    """What half a day is worth from a day on, as a line in the list of changes."""
+    db.session.add(WorkerModification(
+        worker_id=worker.id, mod_type='salary_change', field_name=HALF_PAY, old_value=None if old is None else str(old),
+        new_value=str(new), description=HALF_PAY + ' changed',
+        effective_date=begins or today_ist(), created_by=current_user.id))
+
+
 def _salary_of_month(worker, records, start, end):
     """The month's salary with its reasons, days nobody marked left out of it
     as this screen always has."""
@@ -5007,6 +5033,107 @@ def rates_changed_before():
             found.append((worker, [row for row in terms.from_log(past, held)
                                    if not rows or row[0] < rows[0].until], shown))
     return found
+
+
+#: The name of the half-day rate in the list of changes, and of a line that says
+#: the owner was asked and left it as it is. Both end with the sum that was
+#: said, and while half a day is still that sum it is not asked about.
+HALF_PAY, HALF_SEEN = 'Half Day Rate', 'Half-day rate checked'
+
+
+def half_days_left():
+    """Workers whose rate was changed while half a day stayed at half of the old
+    one: 600 to 700, and half a day still 300. The form left it so until
+    December 2026. [(worker, {the rate before: the day it ended})], for the
+    owner to say which is right (/payroll/half-days)."""
+    if not current_user.is_authenticated or not current_user.is_admin:
+        return []
+    apart = Worker.query.filter(
+        Worker.pay_type == 'daily', Worker.daily_rate > 0,
+        func.abs(Worker.half_day_rate - Worker.daily_rate / 2.0) >= 0.01).order_by(Worker.full_name).all()
+    older, said = {w.id: {} for w in apart}, {}
+
+    def ended(key, rate, day):
+        older[key][rate] = min(day, older[key].get(rate, day))
+
+    if apart:
+        for change in WorkerModification.query.filter(
+                WorkerModification.worker_id.in_(list(older)),
+                WorkerModification.field_name.in_(('Daily Rate', HALF_PAY, HALF_SEEN))).order_by(WorkerModification.id):
+            if change.field_name == 'Daily Rate':
+                ended(change.worker_id, parse_float(change.old_value, 0.0), change.effective_date or date.max)
+            else:
+                said[change.worker_id] = parse_float(change.new_value, None)
+        for row in WorkerTerms.query.filter(WorkerTerms.worker_id.in_(list(older))):
+            ended(row.worker_id, json.loads(row.terms).get('daily_rate') or 0.0, row.until + timedelta(days=1))
+    left = [(w, older[w.id]) for w in apart
+            if said.get(w.id) != w.half_day_rate and terms.half_left_behind(terms.of(w), older[w.id])]
+    # Of somebody who has left, only days that are still to be paid.
+    worked = _open_days_of([w for w, _ in left if w.status != 'active'])
+    return [(w, rates) for w, rates in left
+            if w.status == 'active' or w.id in worked and half_day_plan(w, rates, worked[w.id]).days]
+
+
+def _open_days_of(workers):
+    """{worker id: days at work in months nothing was paid for}, in one question
+    for all of them: Home asks each time it is opened."""
+    if not workers:
+        return {}
+    ids, found = [w.id for w in workers], {}
+    paid = db.session.query(
+        PayrollRecord.worker_id.label('who'), func.max(PayrollRecord.year * 12 + PayrollRecord.month).label('month')).filter(
+        PayrollRecord.worker_id.in_(ids), _was_paid()).group_by(PayrollRecord.worker_id).subquery()
+    for record in AttendanceRecord.query.outerjoin(paid, paid.c.who == AttendanceRecord.worker_id).filter(
+            AttendanceRecord.worker_id.in_(ids), AttendanceRecord.status.in_(('present', 'late')),
+            func.extract('year', AttendanceRecord.date) * 12 + func.extract('month', AttendanceRecord.date)
+            > func.coalesce(paid.c.month, 0)):
+        found.setdefault(record.worker_id, []).append(record)
+    return found
+
+
+def half_day_plan(worker, older, worked=None):
+    """Half a day put back to half of the rate: from which day, what every spell
+    would then be (terms.half_days_mended), how many half days that touches,
+    and how many were in months that are paid, which nothing touches.
+
+    ``worked``: the days of _open_days_of(), when all that is asked is whether
+    there is any."""
+    open_from = terms_begin(worker, 'start')[0]
+    begins = worker.pay_start
+    for until, found in terms.kept(worker) + [(None, terms.now(worker))]:
+        if (until is None or until >= open_from) and terms.half_left_behind(found, older):
+            break
+        begins = until and until + timedelta(days=1)
+    begins = max(open_from, begins or open_from)
+    # The day the rate went away from it, and what it was until then.
+    raised, was = min((day, rate) for rate, day in older.items() if abs(worker.half_day_rate - rate / 2) < 0.01)
+    plan = SimpleNamespace(begins=begins, half=worker.half_day_rate, was=was, days=0, paid_days=0, paid_less=0.0)
+    for record in worked if worked is not None else AttendanceRecord.query.filter(
+            AttendanceRecord.worker_id == worker.id, AttendanceRecord.date >= min(raised, begins),
+            AttendanceRecord.status.in_(('present', 'late'))):
+        then = terms.on(worker, record.date)
+        if _daily_wage(then, record)[1] == 'half_day' and terms.half_left_behind(terms.now(then), older):
+            if record.date >= begins:
+                plan.days += 1
+                if worked is not None:
+                    break
+            else:
+                plan.paid_days += 1
+                plan.paid_less += then.daily_rate / 2 - then.half_day_rate
+    if worked is not None:
+        return plan
+    plan.spells = terms.half_days_mended(worker, begins, older)
+    # [(the day it begins, half a day)]: one, or two when the rate was changed
+    # twice since.
+    plan.halves, first = [], begins
+    for _, until, held, left in plan.spells:
+        if left:
+            plan.halves.append((max(first, begins), held['half_day_rate']))
+        first = until and until + timedelta(days=1)
+    plan.right = ', '.join(money.money(half) for _, half in plan.halves)
+    # Sent back with the answer: it is for what was on the screen.
+    plan.mark = ' '.join(['%s' % plan.half] + ['%s:%s' % (day, half) for day, half in plan.halves])
+    return plan
 
 
 def terms_coming(worker):
@@ -8447,6 +8574,56 @@ def old_rate_answer(worker_id):
     return redirect(url_for('old_rates') if rates_changed_before() else url_for('notifications'))
 
 
+#: Each costs the whole account of a worker, twice over. The rest come up as
+#: these are answered.
+HALF_DAYS_SHOWN = 20
+
+
+@app.route('/payroll/half-days')
+@admin_required
+def half_days():
+    """Half a day that stayed at half of an old rate: what is owed now, and what
+    is owed with it put right."""
+    left, rows = half_days_left(), []
+    for worker, older in left[:HALF_DAYS_SHOWN]:
+        plan = half_day_plan(worker, older)
+        now = worker_ledger(worker)['outstanding']
+        terms.suppose(worker, [(until or date.max, held) for _, until, held, _ in plan.spells], instead=True)
+        rows.append({'worker': worker, 'plan': plan, 'now': now, 'then': worker_ledger(worker)['outstanding']})
+        terms.forget()
+    return render_template('half_days.html', rows=rows, more=len(left) - len(rows))
+
+
+@app.route('/worker/<int:worker_id>/half-day-rate', methods=['POST'])
+@admin_required
+def half_day_answer(worker_id):
+    worker = tenant_get_or_404(Worker, worker_id)
+    one_at_a_time()
+    db.session.refresh(worker)
+    older = next((rates for w, rates in half_days_left() if w.id == worker.id), None)
+    plan = older and half_day_plan(worker, older)
+    answer = request.form.get('answer')
+    if not plan:
+        flash('This has been answered already.', 'info')
+    elif request.form.get('shown') != plan.mark or answer not in ('half', 'keep'):
+        flash('The rate was changed meanwhile. Look again.', 'warning')
+    elif answer == 'half':
+        terms.mend(worker, plan.spells, by=current_user.id)
+        for day, half in plan.halves:
+            _half_day_written(worker, plan.half, half, day)
+        worker.updated_at = now_ist()
+        db.session.commit()
+        flash(f'{worker.full_name}: half a day is half of the rate from {plan.begins.strftime("%d %b %Y")}: {plan.right}. '
+              f'Still owed: {money.money(worker_ledger(worker)["outstanding"])}.', 'success')
+    else:
+        db.session.add(WorkerModification(
+            worker_id=worker.id, mod_type='other', field_name=HALF_SEEN, new_value=str(plan.half),
+            description=f'Half a day stays {money.money(plan.half)}', effective_date=today_ist(), created_by=current_user.id))
+        db.session.commit()
+        flash(f'{worker.full_name}: half a day stays {money.money(plan.half)}.', 'success')
+    return redirect(url_for('half_days') if half_days_left() else url_for('notifications'))
+
+
 @app.route('/worker/<int:worker_id>/modify', methods=['POST'])
 @admin_required
 def worker_modify(worker_id):
@@ -10968,7 +11145,7 @@ def _lmod(change):
     field = change.field_name or ''
 
     def said(value):
-        if value is None or value == '':
+        if value is None or value == '' or field == HALF_SEEN:       # the note says it
             return None
         if field in LOGGED and LOGGED[field] in terms.TIMES:
             return value[:5]
@@ -10992,7 +11169,7 @@ def _lmod(change):
         if note == 'Assigned to ' + (change.new_value or '').replace(' / site ', ' and site '):
             note = i18n.say_place(note, lang)
         new = i18n.say_place(change.new_value, lang)
-    elif change.mod_type == WRITTEN_DOWN:
+    elif change.mod_type == WRITTEN_DOWN or field == HALF_SEEN:
         note = i18n.translate_note(note, lang)
     # What a field is called on the screens, where it was written down otherwise.
     named = {'Worker Category': 'Worker Type'}.get(field, field)
@@ -11010,7 +11187,7 @@ MOD_KINDS = {
     'other': 'Other Note', WRITTEN_DOWN: 'New worker',
 }
 RUPEE_FIELDS = ('Daily Rate', 'Monthly Salary', 'Hourly Rate', 'Project Rate', 'Overtime Rate',
-                'Late Fine Rate', 'Old Balance')
+                'Late Fine Rate', 'Old Balance', HALF_PAY)
 
 
 @app.template_filter('ldept')

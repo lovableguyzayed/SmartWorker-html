@@ -45,7 +45,7 @@ with app.app_context():
     A = R.create_owner('Zz Malik', '9811101801', 'Zz Crusher', None, 'malik12345').account_id
     site = m.Site(account_id=A, name='Khadan')
     db.session.add_all([site, m.ClosureDay(account_id=A, date=T - timedelta(days=2), reason='Diwali', type='holiday')])
-    for n, pay in enumerate((dict(pay_type='monthly', monthly_salary=15000), dict(pay_type='daily', daily_rate=500))):
+    for n, pay in enumerate((dict(pay_type='monthly', monthly_salary=15000), dict(pay_type='daily', daily_rate=500, half_day_rate=225))):
         w = m.Worker(account_id=A, worker_id='TS%d' % n, full_name='Zz Mazdoor %d' % n, phone='981110055%d' % n, department='Crushing',
                      position='Helper', employee_type='Full Time', status='active', join_date=T - timedelta(days=70), **pay)
         db.session.add(w)
@@ -59,6 +59,7 @@ with app.app_context():
     db.session.add_all([
         m.ProjectAssignment(account_id=A, worker_id=W, site_id=site.id, start_date=T - timedelta(days=30), status='active'),
         m.WorkerModification(account_id=A, worker_id=W, mod_type='salary_change', field_name='Monthly Salary', old_value='1', new_value='2'),
+        m.WorkerModification(account_id=A, worker_id=w.id, mod_type='salary_change', field_name='Daily Rate', old_value='450.0', new_value='500.0'),
         m.PayrollRecord(account_id=A, worker_id=W, month=T.month, year=T.year, total_days=4, present_days=3, gross_pay=15000,
                         deductions=500, net_pay=14500, status='pending')])
     for name, phone, role, who in (('munshi', '9811101802', 'attendance', None), ('mazdoor', '9811101803', 'worker', W)):
@@ -86,7 +87,7 @@ SCREENS = {
     '9811101801': ['/dashboard', '/workers', '/attendance', '/attendance?date=%s' % (T - timedelta(days=1)), '/scan', '/payroll', '/dues',
                    '/transactions', '/assignments', '/closures', '/settings', '/settings/absence', '/profile', '/notifications', '/reminders',
                    '/add_worker', '/worker/%d' % W, '/edit_worker/%d' % W, '/worker_attendance/%d' % W, '/worker/%d/account' % W,
-                   '/worker/%d/report' % W, '/payroll/slip/%d' % W, '/payroll/preview', '/payroll/twice', '/id_card/%d' % W, '/no-such-page'],
+                   '/worker/%d/report' % W, '/payroll/slip/%d' % W, '/payroll/preview', '/payroll/twice', '/payroll/half-days', '/id_card/%d' % W, '/no-such-page'],
     '9811101802': ['/dashboard', '/attendance', '/scan', '/workers', '/profile', '/notifications'],
     '9811101803': ['/me', '/me/payslip', '/profile', '/notifications'],
 }
