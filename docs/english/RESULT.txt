@@ -2,22 +2,22 @@ PASS the owner signs in
 PASS to English, with the button on the Profile screen
 PASS the bar at the foot says it in English at once
 PASS and on the next screen
-PASS usual letters, 30 screens: nothing broken
-PASS usual letters, 30 screens: nothing out
-PASS usual letters, 30 screens: nothing over
-PASS usual letters, 30 screens: nothing under
-PASS usual letters, 30 screens: nothing cut
-PASS usual letters, 30 screens: nothing half
-PASS usual letters, 30 screens: nothing aside
+PASS usual letters, 31 screens: nothing broken
+PASS usual letters, 31 screens: nothing out
+PASS usual letters, 31 screens: nothing over
+PASS usual letters, 31 screens: nothing under
+PASS usual letters, 31 screens: nothing cut
+PASS usual letters, 31 screens: nothing half
+PASS usual letters, 31 screens: nothing aside
 PASS usual letters: on Home every name of the day is whole, and the status in its column
 PASS usual letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions
-PASS bigger letters, 30 screens: nothing broken
-PASS bigger letters, 30 screens: nothing out
-PASS bigger letters, 30 screens: nothing over
-PASS bigger letters, 30 screens: nothing under
-PASS bigger letters, 30 screens: nothing cut
-PASS bigger letters, 30 screens: nothing half
-PASS bigger letters, 30 screens: nothing aside
+PASS bigger letters, 31 screens: nothing broken
+PASS bigger letters, 31 screens: nothing out
+PASS bigger letters, 31 screens: nothing over
+PASS bigger letters, 31 screens: nothing under
+PASS bigger letters, 31 screens: nothing cut
+PASS bigger letters, 31 screens: nothing half
+PASS bigger letters, 31 screens: nothing aside
 PASS bigger letters: on Home every name of the day is whole, and the status under it
 PASS bigger letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions
 PASS it stays in its place, and the page is as wide as the phone
@@ -35,6 +35,9 @@ PASS   and a no is a no
 PASS with no internet it is on the phone
 PASS and goes by itself when there is some, once
 PASS Back puts the box away, and not the screen
+PASS from the bell to the screen
+PASS one of the two is cancelled with a finger, and it says what is owed then
+PASS nothing new is written, and nothing is asked any more
 PASS nobody may, until the owner says so
 PASS the owner turns it on with one press
 PASS the munshi signs in
