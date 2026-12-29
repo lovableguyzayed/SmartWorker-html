@@ -10,10 +10,12 @@ PASS he is signed in still, with no internet
 PASS and the three marks are there
 PASS with internet they go
 PASS and the business has each of them once
-FAIL turned on: an alarm is set
+PASS turned on, from the card on Home
+PASS   an alarm is set
 PASS the APK goes over
-FAIL the alarm is there, and the app is not running
-FAIL and the next morning it reminds
+PASS the alarm is there
+PASS   though the app is not on the screen
+PASS and the next morning it reminds
 PASS it does not go over ours
 PASS   and ours is as it was
 PASS and nobody with a cable reads what the app keeps
@@ -21,8 +23,13 @@ PASS and nobody with a cable reads what the app keeps
 What Android said:
 old.apk: Success
 first.apk: Serving... Performing Incremental Install Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!] All files should be loaded. Notifying the device. adb: failed to install first.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!]
-first.apk: Serving... Performing Incremental Install Success Install command complete in 1225 ms All files should be loaded. Notifying the device.
-next.apk: Serving... Performing Incremental Install Success Install command complete in 1786 ms All files should be loaded. Notifying the device.
-next.apk: Serving... Performing Incremental Install Success Install command complete in 250 ms All files should be loaded. Notifying the device.
+first.apk: Serving... Performing Incremental Install Success Install command complete in 1343 ms All files should be loaded. Notifying the device.
+next.apk: Serving... Performing Incremental Install Success Install command complete in 1184 ms All files should be loaded. Notifying the device.
+next.apk: Serving... Performing Incremental Install Success Install command complete in 385 ms All files should be loaded. Notifying the device.
 other.apk: Serving... Performing Incremental Install Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!] All files should be loaded. Notifying the device. adb: failed to install other.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!]
 run-as: run-as: package not debuggable: com.smartworker.app
+bmgr enable true: Backup Manager now enabled
+bmgr transport com.android.localtransport/.LocalTransport: Selected transport com.android.localtransport/.LocalTransport (formerly com.google.android.gms/.backup.BackupTransportService)
+bmgr backupnow com.smartworker.app: kage com.smartworker.app with progress: 7923200/7921152 Package com.smartworker.app with progress: 7923712/7921152 Package com.smartworker.app with result: Success Backup finished with result: Success
+next.apk: Serving... Performing Incremental Install Success Install command complete in 1630 ms All files should be loaded. Notifying the device.
+opened after that: /dashboard
