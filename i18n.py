@@ -1886,6 +1886,8 @@ TRANSLATIONS = {
         # On the payslip itself, which is the sheet the worker keeps. The
         # figure beside "Net Payable" is what the month is worth now; this
         # says what was actually handed over, and the gap.
+        '%(paid)s was handed over for this month. %(owed)s is still owed.':
+            'इस महीने के लिए %(paid)s दिए गए। %(owed)s अभी बाक़ी है।',
         '%(paid)s was handed over for this month. %(owed)s is still owed, because the attendance changed after payment.':
             'इस महीने के लिए %(paid)s दिए गए थे। %(owed)s अभी बाक़ी है, '
             'क्योंकि पैसा देने के बाद हाज़िरी बदली।',

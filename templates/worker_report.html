@@ -452,9 +452,9 @@
         <div class="report-wide"><table class="report-table">
             <thead><tr><th>{{ _('Period') }}</th><th class="num">{{ _('Days') }}</th><th class="num">{{ _('Gross') }}</th><th class="num">{{ _('Deductions') }}</th><th class="num">{{ _('Net') }}</th></tr></thead>
             <tbody>
-                {% for p in payroll_history %}
+                {% for p, word in payroll_history %}
                 <tr>
-                    <td class="r-what">{{ _(month_names[p.month - 1]) }} {{ p.year }}<br>{{ p.status|lterm }}</td>
+                    <td class="r-what">{{ _(month_names[p.month - 1]) }} {{ p.year }}<br>{{ _(word) }}</td>
                     <td data-l="{{ _('Days') }}" class="num">{{ p.present_days }}/{{ p.total_days }}</td>
                     <td data-l="{{ _('Gross') }}" class="num">{{ p.gross_pay|money }}</td>
                     <td data-l="{{ _('Deductions') }}" class="num">{{ p.deductions|money }}</td>

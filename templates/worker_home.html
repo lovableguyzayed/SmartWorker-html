@@ -52,15 +52,10 @@
         <div class="text-xs text-gray-500 uppercase tracking-wider">{{ _('Net Payable') }}</div>
         <div class="text-3xl font-bold text-gray-900 mt-1">{{ pay_summary.estimated_pay|money }}</div>
         <div class="text-xs text-gray-500 mt-1">{{ _(month_name) }} {{ year }}</div>
-        {% if payroll_record and payroll_record.status == 'paid' %}
-        <span class="inline-block mt-3 bg-green-100 text-green-800 px-3 py-1 rounded-full text-xs font-semibold">
-            {{ _('Paid') }}
+        {# The same word as on the payslip, from the money given. #}
+        <span class="inline-block mt-3 {{ 'bg-green-100 text-green-800' if slip_state == 'paid' else 'bg-yellow-100 text-yellow-800' }} px-3 py-1 rounded-full text-xs font-semibold">
+            {{ _(slip_word) }}
         </span>
-        {% else %}
-        <span class="inline-block mt-3 bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-xs font-semibold">
-            {{ _('Pending') }}
-        </span>
-        {% endif %}
         {# One month's wage is above. What a man asks is what is his in all. #}
         <a href="{{ url_for('worker_account', worker_id=worker.id) }}" style="min-height:44px"
            class="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100">

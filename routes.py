@@ -5843,7 +5843,11 @@ def _build_payroll_rows(month, year):
         # A finalised month shows what was actually paid, not what today's
         # rules would produce. Without this, changing a salary policy
         # rewrote the figures on months that had already been settled.
-        frozen = record_status == 'paid' and existing_record is not None
+        #
+        # For as long as the money is there: a payment inside the mark can be
+        # cancelled afterwards, and the month is then open again.
+        frozen = (existing_record is not None and record_status == 'paid' and payment_state_for(
+            record_settled + wages_on_account, existing_record.net_pay) == 'paid')
         if frozen:
             gross_pay = float(existing_record.gross_pay or 0)
             deductions = float(existing_record.deductions or 0)
@@ -5872,9 +5876,13 @@ def _build_payroll_rows(month, year):
         # saved row stays 'unsaved', which is the honest word for it: no
         # payroll has been generated, and there is nothing to freeze, badge
         # or toggle.
+        #
+        # And always against the figure shown. With no payment on the account
+        # the badge was left as the saved figure had it, so an advance above
+        # the month's earnings read "Pending" beside -₹300 until somebody
+        # pressed Generate again, while his payslip said "Already drawn".
         txn_paid = wages_on_account
-        if existing_record is not None and (
-                txn_paid > 0.005 or existing_record.paid_on_account):
+        if existing_record is not None:
             record_settled = round(record_settled + txn_paid, 2)
             record_status = payment_state_for(record_settled, net_pay)
 
@@ -6374,6 +6382,37 @@ def handed_over(record):
         record.worker_id, record.month, record.year), 2)
 
 
+#: What a month is called on the screens, for payment_state_for's answer.
+PAYMENT_STATE_WORDS = {'paid': 'Paid', 'partial': 'Part Paid',
+                       'pending': 'Pending', 'drawn': 'Already drawn'}
+
+
+def wage_received(record, worth, on_account):
+    """What he has had of one month's wage, and the word for it: (rupees,
+    'paid', 'partial', 'pending' or 'drawn').
+
+    `worth` is the month at today's figures; `on_account` is what the
+    Transactions screen holds as wages paid in it. The payroll screen counted
+    that money. The payslip, the worker's own screen and his report read the
+    Paid mark alone, and told a man with his whole wage in his hand that it was
+    pending.
+
+    More on the account than the month is worth is for an older month, and the
+    payslip does not say that this month's was overpaid."""
+    marked = held = 0.0
+    if record is not None:
+        # Not a payment inside the mark that was cancelled afterwards.
+        held = min(float(record.paid_on_account or 0), on_account)
+        marked = record.own_settled + held
+    beside = on_account - held
+    # Marked paid, a month stays paid at the figure it was paid at.
+    state = (payment_state_for(marked + beside, record.net_pay)
+             if record is not None and record.payment_state == 'paid' else None)
+    if state != 'paid':
+        state = payment_state_for(marked + beside, worth)
+    return round(marked + min(beside, max(worth - marked, 0.0)), 2), state
+
+
 def reopen_month(record):
     """Take the mark off. What is on his account stays there."""
     record.paid_amount = 0.0
@@ -6570,6 +6609,8 @@ def _worker_slip_context(worker, month, year):
     # Hoisted out of the dict below so it has a name to be read by.
     payroll = PayrollRecord.query.filter_by(
         worker_id=worker.id, month=month, year=year).first()
+    slip_paid, slip_state = wage_received(
+        payroll, pay_summary['estimated_pay'], pay_summary['transaction_settlements'])
     return dict(
         worker=terms.on(worker, end_date), month=month, year=year,
         month_name=MONTH_NAMES[month - 1],
@@ -6581,13 +6622,8 @@ def _worker_slip_context(worker, month, year):
             (pay_summary.get('salary_breakdown') or {}).get('salary_basis', 'fixed'),
             'Fixed days'),
         payroll_record=payroll,
-        # What he has been given for the month. The marked total, unless a
-        # payment inside that total has since been cancelled.
-        slip_paid=(None if payroll is None else payroll.settled_amount
-                   if payroll.paid_on_account is None else round(
-                       payroll.own_settled + min(
-                           payroll.paid_on_account,
-                           wage_paid_by_transactions(worker.id, month, year)), 2)),
+        slip_paid=slip_paid, slip_state=slip_state,
+        slip_word=PAYMENT_STATE_WORDS[slip_state],
         # The money taken and added during the month, itemised. The slip
         # used to show a single "transaction deductions" figure, which
         # answers how much but never what for — and "what was that ₹20,000"
@@ -9862,9 +9898,18 @@ def worker_report(worker_id):
         worker_id=worker.id
     ).order_by(WorkerTransaction.date.desc()).all()
 
-    payroll_history = PayrollRecord.query.filter_by(
-        worker_id=worker.id
-    ).order_by(PayrollRecord.year.desc(), PayrollRecord.month.desc()).limit(12).all()
+    # Each saved month and the word for it. The wages given on his account are
+    # in the list above already, so the twelve months ask for nothing more.
+    on_account = {}
+    for t in _since_account_start(worker, all_transactions):
+        if t.is_settlement and t.status == 'active':
+            counts = pay_month(worker, t.date)
+            on_account[counts] = on_account.get(counts, 0.0) + float(t.amount or 0)
+    payroll_history = [
+        (p, PAYMENT_STATE_WORDS[wage_received(
+            p, float(p.net_pay or 0), on_account.get(date(p.year, p.month, 1), 0.0))[1]])
+        for p in PayrollRecord.query.filter_by(worker_id=worker.id).order_by(
+            PayrollRecord.year.desc(), PayrollRecord.month.desc()).limit(12)]
 
     # Salary policy and this month's derived figures. Only meaningful for a
     # fixed monthly salary — a daily or hourly worker has no derived daily

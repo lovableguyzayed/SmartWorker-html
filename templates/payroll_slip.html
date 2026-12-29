@@ -345,11 +345,14 @@
                     <div class="text-xs opacity-90">{{ worker.position }} · {{ worker.department|ldept }}</div>
                     <div class="text-xs opacity-70 mt-0.5">{{ _('ID') }}: {{ worker.worker_id }} · {{ worker.pay_type|lterm }}</div>
                 </div>
+                {# Here and in the box below the word is wage_received()'s, which
+                   counts the wages given on the Transactions screen. The Paid
+                   mark alone left "Pending" on the slip of a paid man. #}
                 {% if payroll_record %}
-                    {% if payroll_record.status == 'paid' %}
+                    {% if slip_state == 'paid' %}
                     <span class="bg-green-400/30 border border-green-300/40 text-white text-xs font-bold px-2 py-1 rounded-lg whitespace-nowrap">✓ {{ _('PAID') }}</span>
                     {% else %}
-                    <span class="bg-yellow-400/30 border border-yellow-300/40 text-white text-xs font-bold px-2 py-1 rounded-lg whitespace-nowrap">{{ _('PENDING') }}</span>
+                    <span class="bg-yellow-400/30 border border-yellow-300/40 text-white text-xs font-bold px-2 py-1 rounded-lg whitespace-nowrap uppercase">{{ _(slip_word) }}</span>
                     {% endif %}
                 {% else %}
                 {# Was "Not Saved": app jargon for "payroll not generated yet",
@@ -751,9 +754,9 @@
                         <div class="text-xs opacity-90 uppercase tracking-wider">{{ _('Net Payable') }}</div>
                         <div class="text-2xl font-bold mt-0.5 leading-snug">{{ pay_summary.estimated_pay|money2 }}</div>
                     </div>
-                    {% if payroll_record and payroll_record.status == 'paid' %}
+                    {% if slip_state == 'paid' %}
                     {# The figure on the left is what the month is worth NOW,
-                       computed fresh. The tick comes from the saved record. So
+                       computed fresh. The tick comes from the money given. So
                        when attendance is corrected after the money changed
                        hands, this box used to read "Net Payable Rs 9,000" with
                        a green Paid tick beside it while Rs 6,000 had actually
@@ -771,12 +774,13 @@
                              month, which is what the worker actually received.
                              A wage payment on his account is inside that sum
                              and not on top of it. #}
-                        <div class="text-[0.65rem] opacity-90">{{ slip_paid|money0 }}</div>
+                        {% if slip_paid > 0.005 %}<div class="text-[0.65rem] opacity-90">{{ slip_paid|money0 }}</div>{% endif %}
                     </div>
                     {% else %}
                     <div class="text-right">
-                        <i class="fa-solid fa-clock text-yellow-300 text-3xl"></i>
-                        <div class="text-xs opacity-90 mt-1">{{ _('Pending') }}</div>
+                        <i class="fa-solid {{ {'partial': 'fa-adjust', 'drawn': 'fa-indian-rupee-sign'}.get(slip_state, 'fa-clock') }} text-yellow-300 text-3xl"></i>
+                        <div class="text-xs opacity-90 mt-1">{{ _(slip_word) }}</div>
+                        {% if slip_state == 'partial' %}<div class="text-[0.65rem] opacity-90">{{ slip_paid|money0 }}</div>{% endif %}
                     </div>
                     {% endif %}
                 </div>
@@ -785,8 +789,12 @@
                    a phone should not have to subtract two figures himself. Two
                    sentences rather than one with the direction in a slot: still
                    owed and paid in excess are opposite facts. #}
-                {% if payroll_record and payroll_record.status == 'paid' %}
                 {% set slip_gap = (pay_summary.estimated_pay - slip_paid)|round(2) %}
+                {% if slip_state == 'partial' %}
+                <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2 mt-2" data-pdf-block>
+                    {{ _('%(paid)s was handed over for this month. %(owed)s is still owed.') % {'paid': slip_paid|money0, 'owed': slip_gap|money0} }}
+                </p>
+                {% elif slip_state == 'paid' %}
                 {% if slip_gap > 0.005 %}
                 <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2 mt-2" data-pdf-block>
                     {{ _('%(paid)s was handed over for this month. %(owed)s is still owed, because the attendance changed after payment.') % {'paid': slip_paid|money0, 'owed': slip_gap|money0} }}
@@ -863,7 +871,10 @@
                             'subject': _('Payslip'),
                             'author': company.name if company else 'SmartWorker',
                             'creator': 'SmartWorker'} %}
-{% set payslip_share_text = _('Payslip') ~ ' — ' ~ worker.full_name ~ ', ' ~ _(month_name) ~ ' ' ~ year|string ~ '\n' ~ _('Net Payable') ~ ': ' ~ (pay_summary.estimated_pay|money2) ~ '\n' ~ (company.name if company else 'SmartWorker') %}
+{% set payslip_share_text = _('Payslip') ~ ' — ' ~ worker.full_name ~ ', ' ~ _(month_name) ~ ' ' ~ year|string ~ '\n' ~ _('Net Payable') ~ ': ' ~ (pay_summary.estimated_pay|money2) ~ '\n' ~
+    ((_('Paid') ~ ': ' ~ (slip_paid|money2) ~ '\n') if slip_paid > 0.005 else '') ~
+    ((_('Still owed') ~ ': ' ~ ((pay_summary.estimated_pay - slip_paid)|money2) ~ '\n') if slip_paid > 0.005 and pay_summary.estimated_pay - slip_paid > 0.005 else '') ~
+    (company.name if company else 'SmartWorker') %}
 <script nonce="{{ csp_nonce }}">
 /* ------------------------------------------------------------------ *
  * PDF export
