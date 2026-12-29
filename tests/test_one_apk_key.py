@@ -195,6 +195,15 @@ if yaml:
     check('a release build: a debug one lets whoever has a cable read the wages on the phone',
           (len(made), '--release' in made[0], '--debug' in made[0]), (1, True, False))
 
+with open(os.path.join(ROOT, 'config.xml'), encoding='utf-8') as fh:
+    CONFIG = fh.read()
+told = re.search(r'<edit-config file="AndroidManifest.xml" target="/manifest/application" mode="merge">\s*<application ([^>]*)/>', CONFIG)
+check('what the app keeps stays out of Android\'s own backup, which one key would put back into the next APK',
+      bool(told) and 'android:allowBackup="false"' in told.group(1))
+check('and the build looks whether that is really in it', 'grep -q \'android:allowBackup="false"\'' in texts['build-apk.yml'])
+check('one number for the APK, in both places', re.search(r'<widget id="com\.smartworker\.app" version="([\d.]+)"', CONFIG).group(1),
+      json.load(open(os.path.join(ROOT, 'package.json')))['version'])
+
 print('\n== the repository, which anybody can read ==')
 FAR = {'.git', 'node_modules', 'platforms', 'plugins', '__pycache__', '_printed', '.venv', 'venv', '.local'}
 PICTURES = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.woff', '.woff2', '.ttf', '.pdf', '.ico', '.pyc')

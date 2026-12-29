@@ -1,13 +1,19 @@
 """A new APK over the one on the phone: what goes in, what does not, and what stays.
 
 Run by .github/workflows/apk-over-apk.yml on an emulator, with serve.py behind
-it and four APKs beside it:
+it and six APKs beside it:
 
-    old.apk     1.4.2, signed as every APK was until now
+    old.apk     1.4.2, a debug build, signed as every APK was until now
     first.apk   1.5.0, the one key
     next.apk    1.5.1, the one key
     other.apk   1.5.1 to the letter, somebody else's key
+    old-false.apk, new-false.apk    a debug and a release build whose server is
+                the false one at the end of this file
 """
+import http.server
+import ssl
+import threading
+
 from phone import *  # noqa: F401,F403
 
 NO = 'INSTALL_FAILED_UPDATE_INCOMPATIBLE'
@@ -103,9 +109,10 @@ ran = subprocess.run(['adb', 'shell', 'run-as', PKG, 'ls'], capture_output=True,
 said.append('run-as: ' + ' '.join((ran.stdout + ran.stderr).split()))
 check('and nobody with a cable reads what the app keeps', 'not debuggable' in said[-1])
 
-print('\n== removed, and put on again: what Android\'s own backup brings back ==', flush=True)
-# Not a check: with one key Android can do this from one APK to another, and it
-# is worth knowing what it does. The backup is on this emulator only.
+print('\n== removed, and put on again ==', flush=True)
+# With one key Android could put back, from its own backup of the phone, what the
+# app kept: it did, and the app opened without a password. The backup is on this
+# emulator only.
 launch()
 until(lambda: js(HERE, 2) == '/dashboard', 60)
 time.sleep(35)                      # until who is signed in has been written down
@@ -116,9 +123,50 @@ adb('uninstall', PKG)
 put('next.apk')
 time.sleep(5)
 launch()
-said.append('opened after that: %s' % until(lambda: js(HERE, 2), 60))
-print('    ' + '\n    '.join(said[-5:]), flush=True)
+check('no login comes back with it from Android\'s backup', until(lambda: js(HERE, 2), 60), 'sign in')
+print('    ' + '\n    '.join(said[-4:]), flush=True)
 photo('04-removed-and-put-on-again')
+
+print('\n== a server that only says it is ours ==', flush=True)
+# The right name, and a certificate nobody vouches for: what stands between the
+# phone and the real one on a stranger's Wi-Fi.
+asked = []
+
+
+class Stranger(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        asked.append(self.path)
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/html')
+        self.end_headers()
+        self.wfile.write(b'<title>stranger</title><body style="font-size:60px">Give me your password')
+
+    def log_message(self, *args):
+        pass
+
+
+subprocess.run('openssl req -x509 -newkey rsa:2048 -nodes -keyout false.pem -out false.crt -days 30 -subj /CN=localhost '
+               '-addext subjectAltName=DNS:localhost', shell=True, check=True, capture_output=True)
+server = http.server.ThreadingHTTPServer(('127.0.0.1', 5443), Stranger)
+papers = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+papers.load_cert_chain('false.crt', 'false.pem')
+server.socket = papers.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+server.handle_error = lambda *args: None        # a phone that hangs up is no error here
+threading.Thread(target=server.serve_forever, daemon=True).start()
+clock(datetime.now(IST))                # today again, or no certificate of today is good
+adb('reverse', 'tcp:5443', 'tcp:5443')
+for apk, let_in, words in (('old-false.apk', True, 'every APK until now took it for ours'), ('new-false.apk', False, 'the new one does not')):
+    adb('uninstall', PKG, ok=True)
+    asked.clear()
+    if put(apk) != 'Success':
+        check(apk + ' goes on', False)
+    launch()
+    until(lambda: asked, 30)
+    time.sleep(3)
+    check(words, bool(asked), let_in)
+    said.append('%s: asked the stranger for %s, and shows %r' % (apk, asked, js('document.title + " | " + document.body.innerText.slice(0, 160)', 4)))
+    print('    ' + said[-1], flush=True)
+    photo('05-' + apk[:-4])
 
 bad = [label for label, good in results if not good]
 with open(os.path.join(OUT, 'RESULT.txt'), 'w', encoding='utf-8') as fh:

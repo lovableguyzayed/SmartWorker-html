@@ -68,9 +68,14 @@
             <service android:name="com.smartworker.bridge.ReminderJob" android:exported="false"
                      android:permission="android.permission.BIND_JOB_SERVICE" />
         </config-file>
-        <!-- GPU rendering + large heap for html2canvas/jsPDF capture buffers -->
+        <!-- GPU rendering + large heap for html2canvas/jsPDF capture buffers.
+             allowBackup: Android copies what an app keeps into the phone's Google
+             backup unless it is told not to, and puts it back when the app is
+             installed again with the same key. Tried on an emulator, that was the
+             login and all the lists: removed, put on again, and open with no
+             password. Up to Android 11 a cable could fetch the same copy. -->
         <edit-config file="AndroidManifest.xml" target="/manifest/application" mode="merge">
-            <application android:hardwareAccelerated="true" android:largeHeap="true" />
+            <application android:hardwareAccelerated="true" android:largeHeap="true" android:allowBackup="false" />
         </edit-config>
     </platform>
 

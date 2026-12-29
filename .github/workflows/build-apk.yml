@@ -136,6 +136,7 @@ jobs:
           # Cordova once left these out without a word, and no reminder came.
           grep -q ReminderReceiver platforms/android/app/src/main/AndroidManifest.xml
           grep -q ReminderJob platforms/android/app/src/main/AndroidManifest.xml
+          grep -q 'android:allowBackup="false"' platforms/android/app/src/main/AndroidManifest.xml
           cp "$(find platforms/android -name '*-unsigned.apk' | head -1)" unsigned.apk
 
       - name: Hand it to the job that signs

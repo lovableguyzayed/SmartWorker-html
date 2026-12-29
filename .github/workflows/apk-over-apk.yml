@@ -40,10 +40,14 @@ jobs:
         with: { gradle-version: '8.14.2' }
       - run: npm install -g cordova@13
       - run: pip install -r requirements.txt websocket-client
-      - name: Build three, for the server on this machine
+      - name: Build them, for the server on this machine
         # On this runner only: plain http to localhost, which the real app never uses.
         run: |
-          sed -i 's~https://smartworker.onrender.com~http://localhost:5000~g' config.xml www/index.html
+          address() {
+            sed -i "s~$1~$2~g" config.xml www/index.html
+            grep -c "$2" config.xml www/index.html
+          }
+          address https://smartworker.onrender.com http://localhost:5000
           sed -i 's~<application android:hardwareAccelerated="true"~<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"~' config.xml
           grep -n "localhost:5000\|usesCleartext" config.xml www/index.html
           version() {
@@ -60,15 +64,23 @@ jobs:
           for v in 1.5.0 1.5.1; do
             version $v
             cordova build android --release --no-telemetry -- --packageType=apk
+            grep -q 'android:allowBackup="false"' platforms/android/app/src/main/AndroidManifest.xml
             cp $made/release/app-release-unsigned.apk $v.apk
           done
+          # And one of each kind for a server that only says it is ours.
+          address http://localhost:5000 https://localhost:5443
+          cordova build android --debug --no-telemetry
+          cp $made/debug/app-debug.apk old-false.apk
+          cordova build android --release --no-telemetry -- --packageType=apk
+          cp $made/release/app-release-unsigned.apk false.apk
           git checkout config.xml www/index.html
-      - name: Sign two with one key, and one of them with another
+      - name: Sign them, one of them with two keys
         run: |
           for k in one two; do python tests/throwaway_key.py > $k.key; done
           python tests/throwaway_key.py one.key 1.5.0.apk first.apk
           python tests/throwaway_key.py one.key 1.5.1.apk next.apk
           python tests/throwaway_key.py two.key 1.5.1.apk other.apk
+          python tests/throwaway_key.py one.key false.apk new-false.apk
       - name: Let the emulator use the processor
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
