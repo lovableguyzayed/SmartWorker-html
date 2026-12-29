@@ -242,7 +242,7 @@
              data-find-text="{{ worker.full_name }} {{ worker.worker_id }}" data-find-state="{{ 'paid' if row.status in ('paid', 'drawn') else 'open' }}"
              data-ms-item="{{ worker.id }}" data-ms-label="{{ worker.full_name }}">
             <!-- Worker header row -->
-            <div class="flex items-center justify-between">
+            <div class="who-line flex items-center justify-between">
                 <a href="{{ url_for('payroll_slip', worker_id=worker.id, month=month, year=year) }}"
                    class="flex items-center space-x-3 flex-1 min-w-0">
                     {% if worker.profile_image %}
@@ -305,23 +305,23 @@
             </div>
 
             <!-- Mini stats -->
-            <div class="grid grid-cols-3 gap-2 mt-4 text-center">
-                <div class="bg-gray-50 rounded-xl py-2">
+            <div class="tiles tiles-foot gap-2 mt-4 text-center">
+                <div class="bg-gray-50 rounded-xl py-2 px-1">
                     <div class="text-xs text-gray-500">{{ _('Paid Days') }}</div>
                     <div class="font-semibold text-gray-800">{{ pay.paid_days }}</div>
                 </div>
-                <div class="bg-gray-50 rounded-xl py-2">
+                <div class="bg-gray-50 rounded-xl py-2 px-1">
                     <div class="text-xs text-gray-500">{{ _('Gross') }}</div>
                     <div class="font-semibold text-gray-800">{{ row.gross_pay|money0 }}</div>
                 </div>
-                <div class="bg-gray-50 rounded-xl py-2">
+                <div class="bg-gray-50 rounded-xl py-2 px-1">
                     <div class="text-xs text-gray-500">{{ _('Deduct.') }}</div>
                     <div class="font-semibold text-red-700">{{ row.deductions|money0 }}</div>
                 </div>
             </div>
 
             <!-- Net payable + action -->
-            <div class="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100">
+            <div class="who-line flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100">
                 <div>
                     <div class="text-xs text-gray-500">{{ _('Net Payable') }}</div>
                     <div class="text-lg font-bold text-accent whitespace-nowrap">{{ row.net_pay|money }}</div>

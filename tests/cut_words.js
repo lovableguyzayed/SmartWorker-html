@@ -3,6 +3,7 @@
  *   broken  a word with its beginning on one line and its end on the next
  *   out     words that stand out of the button, tile or pill they are in
  *   over    words that lie on other words, touch them, or lie under a coloured dot
+ *   under   words that a button or a pill beside them has come to lie on
  *   cut     what a list box can say, what an empty box asks for, or the
  *           number, date or hour that stands in one, does not fit in it
  *   half    a line of which only the upper half can be seen
@@ -14,7 +15,7 @@
  * Used by test_words_fit.py in a browser and by android/english.py on a phone.
  */
 (typed) => {
-    const found = { broken: [], out: [], over: [], cut: [], half: [], aside: [] };
+    const found = { broken: [], out: [], over: [], under: [], cut: [], half: [], aside: [] };
     // What is below the screen is not laid out until it is scrolled to; here it is.
     const drawn = new CSSStyleSheet();
     drawn.replaceSync('* { content-visibility: visible !important; }');
@@ -27,7 +28,7 @@
     const boxOf = (e) => up(e, (n, s) => (s.display === 'inline' ? null : (s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth) > 0) && n));
     const box = (e) => up(e, (n, s) => s.display !== 'inline' && n);
     const slides = (e) => up(e, (n, s) => s.overflowX === 'auto' || s.overflowX === 'scroll');
-    const lidOf = (e) => up(e, (n, s) => s.overflowY === 'hidden' && n);
+    const lidOf = (e) => up(e, (n, s) => ['hidden', 'clip'].includes(s.overflowY) && n);
     const where = (e) => { const c = e.closest('[id]'); return (c ? '#' + c.id + ' ' : '') + e.tagName.toLowerCase() + '.' + String(e.className.baseVal ?? e.className).split(' ').slice(0, 3).join('.'); };
     const short = (t) => t.trim().replace(/\s+/g, ' ').slice(0, 44);
     const lines = (rects) => new Set(rects.map((r) => Math.round(r.top / 4))).size;
@@ -77,6 +78,19 @@
             if (x > 1.5 && y > Math.min(a.tall, b.tall)) found.over.push('"' + a.t + '" and "' + b.t + '" ' + where(a.e));
             // Two boxes with nothing between their words read as one word.
             else if (x > -2 && y > 6 && a.tall !== 2 && b.tall !== 2 && box(a.e) !== box(b.e) && !box(a.e).contains(box(b.e)) && !box(b.e).contains(box(a.e))) found.over.push('"' + a.t + '" touches "' + b.t + '" ' + where(a.e));
+        }
+    }
+    // A button that has no room beside a sum is drawn over it. What lies on
+    // something on purpose, a camera on a photo or a rupee sign in a box, was put
+    // there (absolute), and through a tint one can read.
+    const put = (e) => up(e, (n, s) => s.position === 'absolute');
+    const solid = (s) => s.backgroundImage !== 'none' || Number((s.backgroundColor.match(/[\d.]+/g) || [])[3] ?? 1) > 0.5;
+    const covers = [...document.querySelectorAll('button, a, [class*=rounded]')].filter((e) => boxOf(e) === e && solid(getComputedStyle(e)) && !hidden(e) && !floats(e) && !slides(e) && !put(e)).map((e) => ({ e, q: e.getBoundingClientRect() }));
+    for (const a of seen) {
+        if (a.tall === 2 || put(a.e)) continue;
+        for (const b of covers) {
+            const x = Math.min(a.q.right, b.q.right) - Math.max(a.q.left, b.q.left), y = Math.min(a.q.bottom, b.q.bottom) - Math.max(a.q.top, b.q.top);
+            if (x > 2 && y > 5 && a.e.compareDocumentPosition(b.e) === Node.DOCUMENT_POSITION_FOLLOWING) found.under.push('"' + a.t + '" by ' + x.toFixed(0) + 'x' + y.toFixed(0) + 'px, ' + where(b.e));
         }
     }
     // Every choice of a list box, not only the one that is made now, laid out

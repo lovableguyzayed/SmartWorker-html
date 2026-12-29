@@ -76,7 +76,8 @@
     <section class="bg-white rounded-3xl shadow border border-gray-100 p-4"
              data-find-text="{{ worker.full_name }} {{ worker.worker_id }}" data-kept-group="{{ 'assigned' if assignment else 'unassigned' }}"
              data-ms-item="{{ worker.id }}" data-ms-label="{{ worker.full_name }}">
-        <div class="flex items-center space-x-3">
+        <div class="who-line flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
             <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-bold overflow-hidden shrink-0">
                 {% if worker.profile_image %}
                     <img loading="lazy" decoding="async" src="{{ worker.profile_image }}" class="w-full h-full object-cover">
@@ -98,7 +99,8 @@
                 <div class="text-xs text-amber-700 font-medium mt-0.5"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ _('Not assigned') }}</div>
                 {% endif %}
             </div>
-            <div class="flex flex-col gap-1.5 shrink-0">
+            </div>
+            <div class="who-does">
                 <button data-act="openAssignModal" data-act-args='[{{ worker.id }}, {{ worker.full_name|tojson }}, {{ (assignment.site_id if assignment else 0) or 0 }}, {{ (assignment.project_id if assignment else 0) or 0 }}, {{ (assignment.task_id if assignment else 0) or 0 }}]'
                         class="tap-target px-3 py-3 bg-accent text-white rounded-xl text-xs font-semibold hover:bg-primary transition-colors">
                     <i class="fa-solid fa-{{ 'shuffle' if assignment else 'plus' }} mr-1"></i>{{ _('Transfer') if assignment else _('Assign') }}

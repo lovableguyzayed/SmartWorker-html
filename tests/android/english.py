@@ -6,6 +6,9 @@ phone with tests/cut_words.js, the way tests/test_words_fit.py does it at a desk
 
 Run by .github/workflows/reminders.yml on an emulator of its own, beside run.py.
 """
+import io
+
+from PIL import Image, ImageChops
 from phone import *  # noqa: F401,F403
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +59,52 @@ def read(paths, shots, name):
     return found
 
 
+#: Names whose end hangs lower than any Latin letter. As the app shows them; with the
+#: rule it had before; and with nothing cut off, to lay the other two beside.
+TAILS = """((css) => { const s = new CSSStyleSheet(); s.replaceSync('* { transition: none !important; animation: none !important; content-visibility: visible !important; }' + css); document.adoptedStyleSheets = [s];
+    const all = [...document.querySelectorAll('.name-wrap')].filter((e) => e.offsetHeight); all.forEach((e, n) => { e.textContent = ['गुड्डू', 'बिट्टू', 'लट्टू'][n %% 3]; }); all[0].scrollIntoView({ block: 'center' }); return all.length; })('%s')"""
+AS_BEFORE = '.name-wrap { overflow: hidden !important; } .att-name { line-height: 1.3 !important; }'
+
+
+def glass(rule):
+    """What is on the phone's screen under this rule. A screen that was kept is drawn a
+    second time when the server has answered: then the names are the old ones again."""
+    for _ in range(6):
+        js(TAILS % rule)
+        time.sleep(.7)
+        seen = Image.open(io.BytesIO(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)).convert('RGB')
+        if js("[...document.querySelectorAll('.name-wrap')].filter((e) => e.offsetHeight)[0].textContent") == 'गुड्डू':
+            return seen
+    raise RuntimeError('the names did not stay on ' + str(where()))
+
+
+def tails(path, name):
+    """How many px of a name are cut off at its foot: now, and with the rule as it was."""
+    visit(path)
+    ratio, cut = js('devicePixelRatio'), []
+    for rule in ('', AS_BEFORE):
+        shown = glass(rule)
+        # Without the phone's own bars above and below.
+        inside = (0, 200, shown.width, shown.height - 200)
+        differ = ImageChops.difference(shown.crop(inside), glass(rule + ' .name-wrap { overflow: visible !important; }').crop(inside)).convert('L').point(lambda v: 255 if v > 70 else 0)
+        rows = [differ.crop((0, y, differ.width, y + 1)).getbbox() is not None for y in range(differ.height)]
+        most = run = 0
+        for one in rows:
+            run = run + 1 if one else 0
+            most = max(most, run)
+        cut.append(round(most / ratio, 1))
+        if path == '/dashboard':
+            shown.save(os.path.join(OUT, '07-names-%s-%s.png' % (name, 'before' if rule else 'now')))
+    return cut
+
+
+#: How low the bar at the foot is while another screen arrives, and how wide the page gets.
+SINKS = """(async () => { const bar = () => document.querySelector('.app-bottom-nav').getBoundingClientRect().bottom, was = bar(), wide = innerWidth; let low = was, most = wide, n = 0;
+    document.querySelector('.app-bottom-nav a[href="/workers"]').click(); const end = performance.now() + 2500;
+    while (performance.now() < end) { await new Promise(requestAnimationFrame); if (bar() > was + 1) n++; low = Math.max(low, bar()); most = Math.max(most, innerWidth); }
+    return JSON.stringify({ bar: Math.round(was), lowest: Math.round(low), frames: n, wide, widest: most, still: matchMedia('(prefers-reduced-motion: reduce)').matches }); })()"""
+
+
 sh('settings put global hide_error_dialogs 1')
 sh('settings put system font_scale 1.0')
 in_india()
@@ -103,12 +152,36 @@ for number, (scale, name) in enumerate(((1.0, 'usual'), (1.3, 'bigger')), 2):
     until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
     print('    letters and boxes:', js(LETTERS), flush=True)
     found = read(SCREENS, SHOTS, '%02d-%s' % (number, name))
-    for kind in ('broken', 'out', 'over', 'cut', 'half', 'aside'):
+    for kind in ('broken', 'out', 'over', 'under', 'cut', 'half', 'aside'):
         items = found.get(kind, [])
         check('%s letters, %d screens: nothing %s' % (name, len(SCREENS), kind), len(items), 0)
         for item in items[:30]:
             print('      ', item[:200], flush=True)
+    visit('/profile')
+    language('hi')
+    cut = {path: tails(path, name) for path in ('/dashboard', '/payroll', '/assignments', '/transactions')}
+    print('    of a name in Hindi, px cut off at the foot, now and before:', cut, flush=True)
+    check('%s letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions' % name, [path for path, (now, _) in cut.items() if now > .5], [])
+    visit('/payroll')
+    photo('%02d-%s-payroll-hindi' % (number, name))
+    visit('/assignments')
+    photo('%02d-%s-assignments-hindi' % (number, name))
+    visit('/profile')
+    language('en')
 sh('settings put system font_scale 1.0')
+# Found in Step 63 and not put right yet (docs/CHANGE_HISTORY.md): while a screen comes in from
+# the side the page is wider than the phone, and the bar at the foot sinks. Told, not judged.
+# This emulator has its animations off; a phone has them on.
+for scale in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
+    sh('settings put global %s 1' % scale)
+closed()
+launch()
+until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
+visit('/dashboard')
+time.sleep(3)
+print('    the bar at the foot while a screen arrives:', js(SINKS), flush=True)
+for scale in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
+    sh('settings put global %s 0' % scale)
 closed()
 launch()
 

@@ -12,6 +12,13 @@ munshi, a worker, the head of a gang, a business with nobody in it yet, and
 nobody signed in; with the boxes that open on a press; in both languages; on a
 narrow phone, a usual one and a wide one, and with the phone's letters bigger.
 
+Names were let off, since one may be wider than any column. They need not be on
+the three screens where a name and a sum stand on one card: "Dharmendr / a
+Singh" on Assignments, and with bigger letters "Rames / h". There a name is
+whole too, and so is a sum of a lakh and more: 1,52,250 stood out of its box on
+Payroll, and what was to be paid lay under the button beside it. And the end of
+a name like गुड्डू, which hangs lower than any Latin letter, is not cut off.
+
 The day is held at the 30th of September, a Wednesday: the longest names a day
 and a month have. In May everything would fit.
 
@@ -20,11 +27,15 @@ and a month have. In May everything would fit.
 
 Runs on a database of its own, made here and thrown away.
 """
+import base64
+import io
 import os
+import re
 import sys
 import tempfile
 import threading
 import time as clock
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -56,6 +67,7 @@ import full_business  # noqa: E402
 import models as m  # noqa: E402
 import routes as R  # noqa: E402
 from app import app, db  # noqa: E402
+from PIL import Image, ImageChops  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
 
@@ -63,7 +75,13 @@ logging.disable(logging.CRITICAL)
 TODAY = timeutil.today_ist()
 OWNER, MUNSHI, WORKER, HEAD, NEW = '9811105301', '9811105302', '9811105303', '9811105304', '9811105305'
 READ = open(os.path.join(HERE, 'cut_words.js'), encoding='utf-8').read()
-KINDS = ('broken', 'out', 'over', 'cut', 'half', 'aside')
+KINDS = ('broken', 'out', 'over', 'under', 'cut', 'half', 'aside')
+#: Two on big pay whose last month is saved. The first has had a part of it.
+BIG = (('Raghuvendra Pratap', 152250, 60000), ('Dharmendra Singh', 100000, None))
+NAMES = {w for person in full_business.PEOPLE + list(BIG) for w in person[0].split()}
+TYPED = sorted(NAMES | set(full_business.TYPED))
+#: The screens where names are not let off.
+NAMES_WHOLE = ('/assignments', '/payroll', '/transactions')
 fails = []
 
 
@@ -105,6 +123,19 @@ with app.app_context():
                         gross_pay=14000, net_pay=14000, paid_amount=14000, status='paid')])
     db.session.add_all([m.AttendanceRecord(account_id=munshi.account_id, worker_id=old.id, date=TODAY - timedelta(days=n), status='present', leave_type='half')
                         for n in range(1, 65)])
+    for n, (name, pay, had) in enumerate(BIG):
+        one = m.Worker(account_id=munshi.account_id, worker_id='HS09%d' % (n + 5), full_name=name, phone='981110539%d' % (n + 5), overtime_enabled=False,
+                       department='Construction', position='Worker', employee_type='Full Time', status='active', join_date=TODAY - timedelta(days=75),
+                       pay_type='monthly', monthly_salary=pay, created_at=datetime.combine(TODAY - timedelta(days=75), datetime.min.time()))
+        db.session.add(one)
+        db.session.flush()
+        db.session.add_all([m.AttendanceRecord(account_id=munshi.account_id, worker_id=one.id, date=TODAY - timedelta(days=d), status='present') for d in range(1, 65)])
+        db.session.add_all([
+            m.PayrollRecord(account_id=munshi.account_id, worker_id=one.id, month=before.month, year=before.year, total_days=before.day, present_days=before.day,
+                            gross_pay=pay, net_pay=pay, paid_amount=had, status='partial' if had else 'pending'),
+            m.WorkerTransaction(account_id=munshi.account_id, worker_id=one.id, txn_type='advance', amount=pay / 2, date=TODAY - timedelta(days=2)),
+            m.ProjectAssignment(account_id=munshi.account_id, worker_id=one.id, start_date=TODAY - timedelta(days=9),
+                                site_id=m.Site.query.filter_by(account_id=munshi.account_id).first().id)])
     db.session.commit()
     FRESH = new.id
 authguard.reset_for_tests()
@@ -178,8 +209,8 @@ BIGGER = """(k) => { const still = new CSSStyleSheet(); still.replaceSync('* { t
 SIZES = ((360, 1), (320, 1), (393, 1))
 
 
-def open_phone(browser, who, lang):
-    tab = browser.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True, service_workers='block').new_page()
+def open_phone(browser, who, lang, fine=1):
+    tab = browser.new_context(viewport={'width': 360, 'height': 740}, device_scale_factor=fine, is_mobile=True, has_touch=True, service_workers='block').new_page()
     tab.on('dialog', lambda d: d.accept())
     tab.goto(BASE + '/login')
     tab.request.post(BASE + '/language/' + lang, form={'csrf_token': tab.evaluate("document.querySelector('meta[name=csrf-token]').content")})
@@ -193,18 +224,121 @@ def open_phone(browser, who, lang):
 
 
 def read(tab, found, lang, where, sizes=SIZES, big=(360, 1.3)):
+    names_too = re.split('[?,]', where)[0] in NAMES_WHOLE
+    typed = [w for w in TYPED if not (names_too and w in NAMES)]
+
+    def note(size):
+        for kind, items in tab.evaluate(READ, typed).items():
+            # A list box shows one line, and a name in it may be longer than that.
+            items = [x for x in items if kind != 'cut' or not NAMES & set(re.split(r'\W+', x))]
+            found.setdefault((lang,) + size, {}).setdefault(kind, []).extend('%s: %s' % (where, x) for x in items)
+
     for width, letters in sizes:
         tab.set_viewport_size({'width': width, 'height': 740})
         tab.wait_for_timeout(60)
-        for kind, items in tab.evaluate(READ, full_business.TYPED).items():
-            found.setdefault((lang, width, letters), {}).setdefault(kind, []).extend('%s: %s' % (where, x) for x in items)
+        note((width, letters))
     if big:
         tab.set_viewport_size({'width': big[0], 'height': 740})
         tab.evaluate(BIGGER, big[1])
         tab.wait_for_timeout(60)
-        for kind, items in tab.evaluate(READ, full_business.TYPED).items():
-            found.setdefault((lang,) + big, {}).setdefault(kind, []).extend('%s: %s' % (where, x) for x in items)
+        note(big)
     tab.set_viewport_size({'width': 360, 'height': 740})
+
+
+#: Names whose end hangs lower than any other, and one that asks for more than two lines.
+LOW = ['गुड्डू', 'बिट्टू', 'लट्टू']
+LONG = 'चौधरी श्रीं ' * 9
+#: They are written with the letters an Android phone has (Noto Sans Devanagari, a
+#: few glyphs of it, under the SIL Open Font License), and with this machine's own.
+LETTERS = base64.b64encode(open(os.path.join(HERE, 'phone-letters.woff2'), 'rb').read()).decode()
+NAMED = """async ([names, letters, show]) => {
+    if (letters) { const f = new FontFace('Noto Sans Devanagari', Uint8Array.from(atob(letters), (c) => c.charCodeAt(0))); document.fonts.add(await f.load()); }
+    const rule = new CSSStyleSheet(), rest = [];
+    rule.replaceSync('* { transition: none !important; animation: none !important; content-visibility: visible !important; } ::highlight(rest) { color: #f00; }' + (show ? '.name-wrap { overflow: ' + show + ' !important; }' : ''));
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, rule];
+    const all = [...document.querySelectorAll('.name-wrap')].filter((e) => e.offsetHeight);
+    if (names) all.forEach((e, n) => { e.textContent = names[n % names.length]; });
+    for (const e of names ? all : []) {                      // what begins on a third line is red
+        const line = parseFloat(getComputedStyle(e).lineHeight), top = e.getBoundingClientRect().top + parseFloat(getComputedStyle(e).borderTopWidth), t = e.firstChild, r = document.createRange();
+        for (let i = 0; i < t.length; i++) { r.setStart(t, i); r.setEnd(t, i + 1); if (r.getBoundingClientRect().top > top + 1.5 * line) { r.setEnd(t, t.length); rest.push(r); break; } }
+    }
+    CSS.highlights.set('rest', new Highlight(...rest));
+    if (names) all[0]?.scrollIntoView({ block: 'center' });
+    return all.map((e) => e.getBoundingClientRect()).filter((q) => q.top > 90 && q.bottom < innerHeight - 90).map((q) => [q.left, q.top, q.right, q.bottom]); }"""
+
+
+def feet(letters, screens=('/dashboard', '/payroll', '/assignments', '/transactions')):
+    """({screen: names looked at}, {screen: px of a name hidden at its foot}, {screen: a third line that shows}), from pictures."""
+    looked, hidden, third, k = {}, {}, {}, 3
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('UX_CHROME') or None)
+        tab = open_phone(browser, OWNER, 'hi', k)
+        tab.set_viewport_size({'width': 360, 'height': 1200})
+        photo = lambda: Image.open(io.BytesIO(tab.screenshot())).convert('RGB')
+        cut = lambda picture, at, above, below: [picture.crop((int(left * k), int(top * k) - above, int(right * k), int(bottom * k) + below)) for left, top, right, bottom in at]
+        for path in screens:
+            for size in (1, 1.3):
+                tab.goto(BASE + path)
+                tab.wait_for_timeout(120)
+                if size != 1:
+                    tab.evaluate(BIGGER, size)
+                at, as_is = tab.evaluate(NAMED, [LOW, letters, '']), photo()
+                looked[path] = looked.get(path, 0) + len(at)
+                tab.evaluate(NAMED, [None, None, 'visible'])
+                gone = [x.getbbox() for x in cut(ImageChops.difference(as_is, photo()).convert('L').point(lambda v: 255 if v > 70 else 0), at, 9, 24)]
+                hidden[path] = max([hidden.get(path, 0)] + [round((x[3] - x[1]) / k, 1) for x in gone if x])
+                tab.goto(BASE + path)
+                tab.wait_for_timeout(120)
+                if size != 1:
+                    tab.evaluate(BIGGER, size)
+                at, long = tab.evaluate(NAMED, [[LONG], letters, '']), photo()
+                third[path] = third.get(path, 0) + sum(n for x in cut(long, at, 0, 15) for n, (r, g, b) in x.getcolors(1 << 20) if r > 150 and g < 120 and b < 120)
+        browser.close()
+    return looked, hidden, third
+
+
+#: What stands beside a name, or under it: at the right edge of its card and not out of
+#: it, two buttons as high as each other, and the figures of a month in one row.
+SHAPE = """() => { const bad = [], at = (e) => e.getBoundingClientRect(), said = (e) => e.textContent.trim().replace(/\\s+/g, ' ').slice(0, 30), all = (sel, of) => [...(of || document).querySelectorAll(sel)].filter((e) => e.offsetHeight);
+    const lines = all('.who-line'), under = { under: 0, beside: 0 };
+    for (const line of lines) {
+        const [a, b] = [line.firstElementChild, line.lastElementChild].map(at), edge = at(line), below = b.top >= a.bottom;
+        under[below ? 'under' : 'beside']++;
+        if (Math.abs(b.right - edge.right) > 1 || b.left < edge.left - 1 || a.left < edge.left - 1 || a.right > edge.right + 1) bad.push('not at the edge of its card: ' + said(line));
+        if (all('.name-wrap', line).some((e) => e.scrollWidth > e.clientWidth + 1)) bad.push('a name runs out of its box: ' + said(line));
+        const two = line.lastElementChild.matches('.who-does') ? all('button', line.lastElementChild).map(at) : [];
+        if (two.length > 1 && (below ? two[0].top !== two[1].top || two[0].height !== two[1].height || two[0].left > edge.left + 1 : two[1].top < two[0].bottom || two[0].width !== two[1].width)) bad.push('its buttons: ' + said(line));
+    }
+    for (const row of all('.tiles-foot')) {
+        const figures = [...row.children].map((e) => [at(e).top, at(e.lastElementChild).top]);
+        if (figures.some(([box, figure]) => figures.some(([other, its]) => box === other && Math.abs(figure - its) > 0.5))) bad.push('figures not in a row: ' + said(row));
+    }
+    return [lines.length, under, bad]; }"""
+
+
+def shapes():
+    """({screen: rows looked at}, {(screen, size): what goes under the name and what stays}, what is wrong), and the buttons of a card while several are chosen."""
+    looked, where, wrong = {}, {}, []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.environ.get('UX_CHROME') or None)
+        tab = open_phone(browser, OWNER, 'en')
+        for path in ('/assignments', '/payroll?month=8&year=2026', '/transactions'):
+            for size in ((360, 1), (360, 1.3), (320, 1.6)):
+                tab.set_viewport_size({'width': size[0], 'height': 740})
+                tab.goto(BASE + path)
+                tab.wait_for_timeout(120)
+                tab.evaluate(BIGGER, size[1])
+                looked[path], where[path, size], bad = tab.evaluate(SHAPE)
+                wrong += ['%s %dx%s %s' % (path, *size, x) for x in bad]
+                tab.evaluate("() => document.querySelectorAll('.who-line .name-wrap').forEach((e) => { e.textContent = 'Raghuvendra'.repeat(5); })")
+                wrong += ['%s %dx%s, a name of one endless word: %s' % (path, *size, x) for x in tab.evaluate(SHAPE)[2]]
+        tab.goto(BASE + '/assignments')
+        tab.wait_for_timeout(120)
+        own = "() => [...document.querySelectorAll('.who-does')].filter((e) => e.offsetHeight).length"
+        buttons = [tab.evaluate(own), tab.evaluate("() => { window.MultiSelect.enter('assignments'); window.MultiSelect.selectAll(); }"), tab.evaluate(own),
+                   tab.evaluate('() => window.MultiSelect.exit()'), tab.evaluate(own)][::2]
+        browser.close()
+    return looked, where, wrong, buttons
 
 
 OPENED = {}
@@ -227,11 +361,16 @@ def look(lang, found, only=None):
                 if only and path != only:
                     continue
                 tab.goto(BASE + path)
-                tab.wait_for_timeout(120)
-                try:
-                    tab.evaluate(act)
-                except Exception as why:
-                    print('  %s %s: %s did not open: %s' % (lang, path, name, str(why)[:120]))
+                why = ''
+                for _ in range(25):                         # a past day is asked for when its screen is there
+                    tab.wait_for_timeout(120)
+                    try:
+                        tab.evaluate(act)
+                        break
+                    except Exception as error:
+                        why = str(error)
+                else:
+                    print('  %s %s: %s did not open: %s' % (lang, path, name, why[:120]))
                     continue
                 tab.wait_for_timeout(250)
                 read(tab, found, lang, '%s, %s' % (path, name))
@@ -271,6 +410,23 @@ check('all %d of them, in both languages, in four sizes' % ALL, [OPENED, sorted(
 for size in sorted(got):
     for kind in KINDS:
         check('%s, %dpx, letters x%s: nothing %s' % (*size, kind), [x[:200] for x in got[size].get(kind, [])], [])
+
+print('== what stands beside a name, and what goes under it ==')
+with ThreadPoolExecutor(3) as hands:                        # a browser for each
+    rows, *names = [hands.submit(*one) for one in ((shapes,), (feet, LETTERS), (feet, None, ('/payroll', '/assignments', '/transactions')))]
+looked, where, wrong, buttons = rows.result()
+check('rows with a name were looked at on the three screens', {path: n > 9 for path, n in looked.items()}, dict.fromkeys(looked, True))
+check('each is at the edge of its card, buttons as high as each other, figures in a row', wrong, [])
+check('at the usual size all of them stay beside the name', sum(n['under'] for (path, size), n in where.items() if size == (360, 1)), 0)
+check('and with the biggest letters on the smallest phone many go under it', all(n['under'] > 2 for (path, size), n in where.items() if size == (320, 1.6)), True)
+check("while several are chosen a card's own buttons are away, and then back", [buttons[0] > 9, buttons[1], buttons[2] == buttons[0]], [True, 0, True])
+
+print('== the foot of a name ==')
+for whose, screens, one in (('a phone', 4, names[0]), ('this machine', 3, names[1])):
+    looked, hidden, third = one.result()
+    check('names with a tail were looked at on %d screens, in the letters of %s' % (screens, whose), [n > 3 for n in looked.values()], [True] * screens)
+    check('nothing of them is cut off at the foot', {path: px for path, px in hidden.items() if px > 0.5}, {})
+    check('and of a name of three lines nothing shows of the third', {path: n for path, n in third.items() if n}, {})
 
 print('\n%d failed' % len(fails) if fails else '\nAll good')
 sys.exit(1 if fails else 0)
