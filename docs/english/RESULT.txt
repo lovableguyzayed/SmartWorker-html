@@ -27,6 +27,11 @@ PASS the box opens under a finger
 PASS a sum and the last button: it is written, once
 PASS with the phone's keyboard up, the sum and the button are in sight
 PASS a sum that was typed
+PASS the same 500 once more: it is asked, in the phone's own window
+PASS no: nothing is written, and the box is as it was
+PASS yes: it is written, once
+PASS in Hindi too
+PASS   and a no is a no
 PASS with no internet it is on the phone
 PASS and goes by itself when there is some, once
 PASS Back puts the box away, and not the screen
