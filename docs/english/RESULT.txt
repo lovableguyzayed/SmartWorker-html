@@ -18,6 +18,9 @@ PASS bigger letters, 30 screens: nothing cut
 PASS bigger letters, 30 screens: nothing half
 PASS bigger letters, 30 screens: nothing aside
 PASS bigger letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions
+PASS it stays in its place, and the page is as wide as the phone
+PASS a press on the picture of Attendance just then opens Attendance
+PASS this phone can show the fault: with the line as it was, the bar sinks and the press is lost
 PASS the box opens under a finger
 PASS a sum and the last button: it is written, once
 PASS with the phone's keyboard up, the sum and the button are in sight
