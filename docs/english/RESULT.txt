@@ -5,15 +5,19 @@ PASS and on the next screen
 PASS usual letters, 30 screens: nothing broken
 PASS usual letters, 30 screens: nothing out
 PASS usual letters, 30 screens: nothing over
+PASS usual letters, 30 screens: nothing under
 PASS usual letters, 30 screens: nothing cut
 PASS usual letters, 30 screens: nothing half
 PASS usual letters, 30 screens: nothing aside
+PASS usual letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions
 PASS bigger letters, 30 screens: nothing broken
 PASS bigger letters, 30 screens: nothing out
 PASS bigger letters, 30 screens: nothing over
+PASS bigger letters, 30 screens: nothing under
 PASS bigger letters, 30 screens: nothing cut
 PASS bigger letters, 30 screens: nothing half
 PASS bigger letters, 30 screens: nothing aside
+PASS bigger letters: a name in Hindi is whole on Home, Payroll, Assignments and Transactions
 PASS the box opens under a finger
 PASS a sum and the last button: it is written, once
 PASS with the phone's keyboard up, the sum and the button are in sight
