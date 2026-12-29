@@ -19,17 +19,23 @@ PASS and the next morning it reminds
 PASS it does not go over ours
 PASS   and ours is as it was
 PASS and nobody with a cable reads what the app keeps
+PASS it opens on "Welcome", and no login has come back from Android's backup
+PASS every APK until now took it for ours
+PASS the new one does not
 
 What Android said:
 old.apk: Success
 first.apk: Serving... Performing Incremental Install Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!] All files should be loaded. Notifying the device. adb: failed to install first.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!]
-first.apk: Serving... Performing Incremental Install Success Install command complete in 1343 ms All files should be loaded. Notifying the device.
-next.apk: Serving... Performing Incremental Install Success Install command complete in 1184 ms All files should be loaded. Notifying the device.
-next.apk: Serving... Performing Incremental Install Success Install command complete in 385 ms All files should be loaded. Notifying the device.
+first.apk: Serving... Performing Incremental Install Success Install command complete in 1412 ms All files should be loaded. Notifying the device.
+next.apk: Serving... Performing Incremental Install Success Install command complete in 778 ms All files should be loaded. Notifying the device.
+next.apk: Serving... Performing Incremental Install Success Install command complete in 245 ms All files should be loaded. Notifying the device.
 other.apk: Serving... Performing Incremental Install Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!] All files should be loaded. Notifying the device. adb: failed to install other.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package com.smartworker.app signatures do not match newer version; ignoring!]
 run-as: run-as: package not debuggable: com.smartworker.app
 bmgr enable true: Backup Manager now enabled
 bmgr transport com.android.localtransport/.LocalTransport: Selected transport com.android.localtransport/.LocalTransport (formerly com.google.android.gms/.backup.BackupTransportService)
-bmgr backupnow com.smartworker.app: kage com.smartworker.app with progress: 7923200/7921152 Package com.smartworker.app with progress: 7923712/7921152 Package com.smartworker.app with result: Success Backup finished with result: Success
-next.apk: Serving... Performing Incremental Install Success Install command complete in 1630 ms All files should be loaded. Notifying the device.
-opened after that: /dashboard
+bmgr backupnow com.smartworker.app: Running incremental backup for 1 requested packages. Package com.smartworker.app with result: Backup is not allowed Backup finished with result: Success
+next.apk: Serving... Performing Incremental Install Success Install command complete in 480 ms All files should be loaded. Notifying the device.
+old-false.apk: Success
+old-false.apk: asked the stranger for ['/', '/favicon.ico'], and shows 'stranger | Give me your password'
+new-false.apk: Serving... Performing Incremental Install Success Install command complete in 340 ms All files should be loaded. Notifying the device.
+new-false.apk: asked the stranger for [], and shows 'SmartWorker | SmartWorker\n\nProfessional Attendance Management'
