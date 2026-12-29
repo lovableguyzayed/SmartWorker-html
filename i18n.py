@@ -2541,6 +2541,28 @@ def translate_policy(text, lang):
     return translate(text, lang)
 
 
+#: Where a worker was put to work, as the list of changes keeps it: "project
+#: Sadak / site Khadaan" and "Assigned to project Sadak and site Khadaan".
+_PLACES = {'hi': [(re.compile(pattern), said) for pattern, said in (
+    (r'^project (.+?) / site (.+)$', r'प्रोजेक्ट \1 / साइट \2'),
+    (r'^project (.+)$', r'प्रोजेक्ट \1'),
+    (r'^site (.+)$', r'साइट \1'),
+    (r'^Assigned to project (.+?) and site (.+)$', r'प्रोजेक्ट \1 और साइट \2 पर लगाया'),
+    (r'^Assigned to project (.+)$', r'प्रोजेक्ट \1 पर लगाया'),
+    (r'^Assigned to site (.+)$', r'साइट \1 पर लगाया'),
+)]}
+
+
+def say_place(text, lang):
+    """One of those two in the reader's language. The names in it are the
+    owner's and stay as they were typed, so this is asked only of what the app
+    wrote: "site supervisor" is a job, and nobody's place."""
+    for pattern, said in _PLACES.get(lang, ()):
+        if text and pattern.match(text):
+            return pattern.sub(said, text)
+    return text
+
+
 def _known_note(text, lang):
     """One generated note in this language, or None for a shape not known."""
     for pattern, repl in _NOTE_PATTERNS.get(lang, ()):
