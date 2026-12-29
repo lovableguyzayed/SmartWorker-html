@@ -2,18 +2,25 @@ PASS the owner signs in
 PASS to English, with the button on the Profile screen
 PASS the bar at the foot says it in English at once
 PASS and on the next screen
-PASS usual letters, 29 screens: nothing broken
-PASS usual letters, 29 screens: nothing out
-PASS usual letters, 29 screens: nothing over
-PASS usual letters, 29 screens: nothing cut
-PASS usual letters, 29 screens: nothing half
-PASS usual letters, 29 screens: nothing aside
-PASS bigger letters, 29 screens: nothing broken
-PASS bigger letters, 29 screens: nothing out
-PASS bigger letters, 29 screens: nothing over
-PASS bigger letters, 29 screens: nothing cut
-PASS bigger letters, 29 screens: nothing half
-PASS bigger letters, 29 screens: nothing aside
+PASS usual letters, 30 screens: nothing broken
+PASS usual letters, 30 screens: nothing out
+PASS usual letters, 30 screens: nothing over
+PASS usual letters, 30 screens: nothing cut
+PASS usual letters, 30 screens: nothing half
+PASS usual letters, 30 screens: nothing aside
+PASS bigger letters, 30 screens: nothing broken
+PASS bigger letters, 30 screens: nothing out
+PASS bigger letters, 30 screens: nothing over
+PASS bigger letters, 30 screens: nothing cut
+PASS bigger letters, 30 screens: nothing half
+PASS bigger letters, 30 screens: nothing aside
+PASS the box opens under a finger
+PASS a sum and the last button: it is written, once
+PASS with the phone's keyboard up, the sum and the button are in sight
+PASS a sum that was typed
+PASS with no internet it is on the phone
+PASS and goes by itself when there is some, once
+PASS Back puts the box away, and not the screen
 PASS the munshi signs in
 PASS he is not told off for what he did not do
 PASS the worker signs in
