@@ -57,7 +57,7 @@ with app.app_context():
                         m.ClosureDay(account_id=A, date=T + timedelta(days=5), reason='होली', type='holiday', allow_attendance=False)])
     db.session.flush()
     W = []
-    for n, (kind, pay) in enumerate((('Full Time', dict(pay_type='monthly', monthly_salary=15000)), ('Daily Wage', dict(pay_type='daily', daily_rate=500)),
+    for n, (kind, pay) in enumerate((('Full Time', dict(pay_type='monthly', monthly_salary=15000)), ('Daily Wage', dict(pay_type='daily', daily_rate=500, half_day_rate=225)),
                                      ('Contract', dict(pay_type='project', project_rate=40000)), ('Part Time', dict(pay_type='hourly', hourly_rate=70)))):
         w = m.Worker(account_id=A, worker_id='NE%d' % n, full_name='मज़दूर %d' % n, phone='981110055%d' % n, department='Maintenance',
                      position='हेल्पर', employee_type=kind, status='active', join_date=T - timedelta(days=70),
@@ -128,7 +128,7 @@ SCREENS = {
     '9811101901': ['/dashboard', '/workers', '/attendance', '/attendance?date=' + Y, '/scan', '/payroll', '/dues', '/transactions', '/assignments',
                    '/assignments?search=zzz', '/closures', '/settings', '/settings/absence', '/profile', '/notifications', '/reminders', '/add_worker',
                    '/worker/%d' % W[0], '/worker/%d' % W[1], '/edit_worker/%d' % W[0], '/worker_attendance/%d' % W[1], '/worker/%d/account' % W[0],
-                   '/worker/%d/report' % W[0], '/payroll/slip/%d' % W[0], '/payroll/slip/%d' % W[1], '/payroll/preview', '/payroll/twice', '/payroll/old-rates',
+                   '/worker/%d/report' % W[0], '/payroll/slip/%d' % W[0], '/payroll/slip/%d' % W[1], '/payroll/preview', '/payroll/twice', '/payroll/old-rates', '/payroll/half-days',
                    '/id_card/%d' % W[0], '/settings/restore', '/account/delete', '/no-such-page'],
     '9811101902': ['/dashboard', '/attendance', '/workers', '/scan', '/settings', '/profile'],
     '9811101903': ['/me', '/me/payslip', '/profile'],

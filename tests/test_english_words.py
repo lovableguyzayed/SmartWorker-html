@@ -190,6 +190,11 @@ with app.app_context():
     first = m.Worker.query.execution_options(include_all_tenants=True).filter_by(account_id=A).order_by(m.Worker.id).first()
     for field, new in (('Worker Category', 'Contract'), ('Leave Balance', '+1 day(s)')):
         db.session.add(m.WorkerModification(account_id=A, worker_id=first.id, mod_type='other', field_name=field, new_value=new, effective_date=TODAY))
+    # Raised once, and half a day was not: the question at /payroll/half-days.
+    raised = m.Worker.query.execution_options(include_all_tenants=True).filter_by(account_id=A, pay_type='daily', status='active').order_by(m.Worker.id).first()
+    raised.half_day_rate = raised.daily_rate / 2 - 50
+    db.session.add(m.WorkerModification(account_id=A, worker_id=raised.id, mod_type='salary_change', field_name='Daily Rate', old_value=str(raised.daily_rate - 100),
+                                        new_value=str(raised.daily_rate), description='Daily Rate changed', effective_date=TODAY - timedelta(days=40)))
     db.session.commit()
 I = full_business.months(app, m, TODAY, OWNER)
 authguard.reset_for_tests()
@@ -197,7 +202,7 @@ PAST = (TODAY - timedelta(days=4)).isoformat()
 SEEN = {
     None: ['/login', '/register', '/forgot-password', '/privacy', '/nothing-here'],
     OWNER: ['/dashboard', '/workers', '/workers?left=1', '/add_worker', '/scan', '/attendance', '/attendance?date=' + PAST, '/payroll', '/payroll/preview',
-            '/payroll/old-rates', '/payroll/twice', '/dues', '/transactions', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence',
+            '/payroll/old-rates', '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence',
             '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete', '/api/reminders', '/api/worker_lookup?code=',
             *[shape % I[n] for shape in ('/worker/%d', '/worker/%d/account', '/worker/%d/report', '/worker_attendance/%d', '/id_card/%d', '/edit_worker/%d', '/payroll/slip/%d')
               for n in range(10)], '/worker/%d/login/powers' % I[3]],

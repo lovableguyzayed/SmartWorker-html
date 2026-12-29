@@ -91,6 +91,20 @@ with app.app_context():
     db.session.flush()
     db.session.add(m.WorkerModification(account_id=munshi.account_id, worker_id=new.id, mod_type='added', description='Added by ' + munshi.full_name,
                                         effective_date=new.join_date, created_by=munshi.id))
+    # And one who was raised while half a day was not, with a month paid since.
+    old = m.Worker(account_id=munshi.account_id, worker_id='HS097', full_name='Raju Lal', phone='9811105397', overtime_enabled=False,
+                   department='Construction', position='Worker', employee_type='Daily Wage', status='active', join_date=TODAY - timedelta(days=75),
+                   pay_type='daily', daily_rate=1250, half_day_rate=525, created_at=datetime.combine(TODAY - timedelta(days=75), datetime.min.time()))
+    db.session.add(old)
+    db.session.flush()
+    before = TODAY.replace(day=1) - timedelta(days=1)
+    db.session.add_all([
+        m.WorkerModification(account_id=munshi.account_id, worker_id=old.id, mod_type='salary_change', field_name='Daily Rate', old_value='1050.0',
+                             new_value='1250.0', description='Daily Rate changed', effective_date=TODAY - timedelta(days=70)),
+        m.PayrollRecord(account_id=munshi.account_id, worker_id=old.id, month=before.month, year=before.year, total_days=30, present_days=20,
+                        gross_pay=14000, net_pay=14000, paid_amount=14000, status='paid')])
+    db.session.add_all([m.AttendanceRecord(account_id=munshi.account_id, worker_id=old.id, date=TODAY - timedelta(days=n), status='present', leave_type='half')
+                        for n in range(1, 65)])
     db.session.commit()
     FRESH = new.id
 authguard.reset_for_tests()
@@ -111,7 +125,7 @@ SCREENS = {
             '/edit_worker/%d' % I[0], '/edit_worker/%d' % I[3], '/edit_worker/%d' % I[5], '/edit_worker/%d' % FRESH, '/worker/%d/login/powers' % I[3],
             '/attendance', '/attendance?date=' + PAST, '/scan', '/payroll', '/payroll?month=8&year=2026', '/payroll/preview',
             '/payroll/slip/%d' % I[0], '/payroll/slip/%d' % I[3], '/payroll/slip/%d?month=8&year=2026' % I[0], '/payroll/old-rates',
-            '/payroll/twice', '/dues', '/transactions', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence',
+            '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence',
             '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete'],
     MUNSHI: ['/dashboard', '/attendance', '/attendance?search=xyz', '/workers', '/add_worker', '/scan', '/profile', '/worker/%d' % I[0]],
     WORKER: ['/me', '/me/payslip', '/worker/%d/account' % I[0], '/reminders'],

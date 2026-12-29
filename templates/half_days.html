@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Half-day rates') }}{% endblock %}
+
+{# Half a day that stayed at half of an old rate (half_days_left in routes.py).
+   One question for each worker, and both answers in rupees, as in
+   old_rates.html. Nothing moves until one is given. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('notifications') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <h1 class="text-xl font-semibold min-w-0">{{ _('Half-day rates') }}</h1>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    {% if rows %}
+    <p class="text-sm text-gray-700">{{ _('The rate of these workers was changed, but half a day stayed at half of the old rate. Say for each what is right. Nothing changes until you press. A month that is already paid stays as it is.') }}</p>
+    {% for row in rows %}
+    {% set plan = row.plan %}
+    <section data-half-day="{{ row.worker.id }}" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        {# Whole, on as many lines as it takes: .name-wrap cuts what hangs below a letter, as in गुड्डू. #}
+        <h2 class="text-base font-semibold text-gray-800 break-words">{{ row.worker.full_name }}</h2>
+        <p class="text-sm text-gray-800 mt-1">{{ _('Rate %(rate)s, half a day %(half)s') % {'rate': row.worker.daily_rate|money, 'half': plan.half|money} }}</p>
+        {% if plan.was %}<p class="text-sm text-gray-600 mt-1">{{ _('That is half of the old rate, %(old)s.') % {'old': plan.was|money} }}</p>{% endif %}
+        <p class="text-sm text-gray-600 mt-1">{{ _('Half days still to be paid: %(n)s') % {'n': plan.days} }}</p>
+        {% if plan.paid_days and plan.paid_less >= 0.5 %}<p class="text-sm text-gray-600 mt-1">{{ _('Half days in months already paid: %(n)s, %(sum)s less in all') % {'n': plan.paid_days, 'sum': plan.paid_less|money} }}</p>{% endif %}
+        <form method="POST" action="{{ url_for('half_day_answer', worker_id=row.worker.id) }}" class="mt-3 space-y-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="shown" value="{{ plan.mark }}">
+            <button type="submit" name="answer" value="half" class="tap-target w-full text-left border-2 border-accent rounded-xl p-3">
+                <span class="block text-sm font-semibold text-accent">{{ _('Half of the rate: %(sum)s') % {'sum': plan.right} }}</span>
+                <span class="block text-sm text-gray-700">{{ _('From %(day)s') % {'day': plan.begins|ldate('%d %b %Y')} }} · {{ _('Still owed: %(sum)s') % {'sum': row.then|money} }}</span>
+            </button>
+            <button type="submit" name="answer" value="keep" class="tap-target w-full text-left border border-lightGray rounded-xl p-3">
+                <span class="block text-sm font-semibold text-gray-800">{{ _('Keep %(sum)s') % {'sum': plan.half|money} }}</span>
+                <span class="block text-sm text-gray-700">{{ _('Still owed: %(sum)s') % {'sum': row.now|money} }}</span>
+            </button>
+        </form>
+    </section>
+    {% endfor %}
+    {% if more %}<p class="text-sm text-gray-600 text-center">{{ _('and %n more')|replace('%n', more) }}</p>{% endif %}
+    {% else %}
+    <p class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 text-sm text-gray-700">{{ _('Nothing to answer here.') }}</p>
+    {% endif %}
+</main>
+{% endblock %}

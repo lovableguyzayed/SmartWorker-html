@@ -377,6 +377,10 @@ def stuck_work(p):
     if no_rate:
         found.append((p.say('No pay rate: %(who)s', who=p.names([w.full_name for w in no_rate], 2)),
                       '/edit_worker/%d' % no_rate[0].id))
+    halves = R.half_days_left()
+    if halves:
+        found.append((p.say('Half a day at the old rate: %(who)s', who=p.names([w.full_name for w, _ in halves], 2)),
+                      '/payroll/half-days'))
     over = [r for r in p.owed if r['owed'] < -0.5]
     if over:
         found.append((p.say('Took more than earned: %(who)s', who=p.names([r['name'] for r in over], 2)),
@@ -691,7 +695,7 @@ DECIDED = {
     'workers.account_from': _RULE, 'workers.opening_balance': 'all_dues', 'workers.left_on': 'stuck_work',
     'workers.start_time': 'no: attendance has one hour for all', 'workers.end_time': 'still_here',
     'workers.daily_rate': 'stuck_work', 'workers.monthly_salary': 'stuck_work', 'workers.hourly_rate': 'stuck_work',
-    'workers.project_rate': 'stuck_work', 'workers.overtime_rate': _RATE, 'workers.half_day_rate': _RATE,
+    'workers.project_rate': 'stuck_work', 'workers.overtime_rate': _RATE, 'workers.half_day_rate': 'stuck_work',
     'workers.late_deduction_per_day': _RATE, 'workers.leave_deduction_per_day': _RATE,
     'workers.status': 'stuck_work', 'workers.created_at': 'new_men', 'workers.updated_at': _SET,
 }
