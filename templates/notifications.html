@@ -16,7 +16,7 @@
         </div>
         <form method="POST" action="{{ url_for('notifications_mark_read') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="icon-btn bg-white/10 backdrop-blur-sm" title="{{ _('Mark all read') }}">
+            <button class="icon-btn bg-white/10 backdrop-blur-sm" title="{{ _('Mark all read') }}" data-wait="{{ _('Marking as read…') }}">
                 <i class="fa-solid fa-check-double text-lg"></i>
             </button>
         </form>

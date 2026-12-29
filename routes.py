@@ -2271,11 +2271,33 @@ def bell_notices():
                 Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active').first() is not None)}
 
 
+#: What the owner has marked as read of the cards above: a note for each, which is
+#: in no list, with how much there was of it. They stay where they are until they
+#: are done. The bell counts one again when there is something new in it, or
+#: after so many days.
+SEEN, SEEN_DAYS = 'seen:', 7
+
+
+def _newest(due):
+    """A number that is higher when there is something new in a card: the newest
+    of a list, or how many. A card that is only there or not is one."""
+    if isinstance(due, list):
+        return max(entry.id for one in due for entry in getattr(one, 'entries', [one]))
+    return due if type(due) is int else 1
+
+
+def cards_to_read():
+    """{card: how much there is of it} for those the owner has not marked as read."""
+    seen = {note.category: parse_int(note.body, 0) for note in Notification.query.filter(
+        Notification.category.startswith(SEEN), Notification.created_at > now_ist() - timedelta(days=SEEN_DAYS))}
+    due = {card: _newest(what) for card, what in bell_notices().items() if what}
+    return {card: much for card, much in due.items() if much > seen.get(SEEN + card, 0)}
+
+
 def waiting_behind_the_bell():
     if not current_user.is_admin:
         return 0
-    return (listed_notes().filter_by(is_read=False).count()
-            + sum(1 for due in bell_notices().values() if due))
+    return listed_notes().filter_by(is_read=False).count() + len(cards_to_read())
 
 
 @app.route('/dashboard')
@@ -9062,7 +9084,8 @@ def phone_pages():
     own = {w.id: stamp(shared, [getattr(w, c.name) for c in Worker.__table__.columns if c.name != 'qr_code'],
                        his.get(w.id)) for w in workers}
     whole = stamp(shared, today, sorted(own.items()),
-                  Notification.query.count(), Notification.query.filter_by(is_read=False).count())
+                  db.session.query(func.count(Notification.id), func.max(Notification.id)).one()[:],
+                  Notification.query.filter_by(is_read=False).count())
     if request.args.get('have') == whole:
         return '', 204
 
@@ -10189,8 +10212,10 @@ def marks_of(same):
 
 
 def listed_notes():
-    """The notes that are lines in the list. The rest are cards over it."""
-    return Notification.query.filter(db.not_(func.coalesce(Notification.category, '').startswith(TWICE)))
+    """The notes that are lines in the list. The rest are cards over it, or say
+    that a card was marked as read."""
+    kind = func.coalesce(Notification.category, '')
+    return Notification.query.filter(db.not_(kind.startswith(TWICE)), db.not_(kind.startswith(SEEN)))
 
 
 def money_lately():
@@ -10543,7 +10568,14 @@ def notifications_mark_read():
     # question is (tenancy.py). It marked those of every other owner as read.
     for note in listed_notes().filter_by(is_read=False):
         note.is_read = True
+    # The cards stay, but the number on the bell goes. A new note each time: by
+    # that a phone knows that the Home it keeps is an old one (phone_pages).
+    for card, much in cards_to_read().items():
+        for note in Notification.query.filter_by(category=SEEN + card):
+            db.session.delete(note)
+        db.session.add(Notification(title='Marked as read', body=str(much), category=SEEN + card, is_read=True))
     db.session.commit()
+    flash('Marked as read.', 'success')
     return redirect(url_for('notifications'))
 
 # ============================================================

@@ -607,14 +607,16 @@ const NativeShell = {
      * the note above initAndroidBack), and most are here at once, off the
      * phone. On a weak line one that is not took eight seconds, in which
      * nothing at all changed: it was pressed again, or given up. So the button
-     * itself dims soon, and a wait of more than a second is put in words. */
+     * itself dims soon, and a wait of more than a second is put in words: the
+     * button's own, if it has any. */
     waiting(button, saving) {
         const soon = setTimeout(() => { if (button) button.setAttribute('aria-busy', 'true'); }, 300);
         const later = setTimeout(() => {
             const pill = document.createElement('div');
             pill.className = 'wait-pill';
             pill.setAttribute('role', 'status');
-            pill.textContent = saving ? syncText('saving', 'Saving…') : syncText('opening', 'Opening…');
+            pill.textContent = (button && button.dataset.wait)
+                || (saving ? syncText('saving', 'Saving…') : syncText('opening', 'Opening…'));
             document.body.appendChild(pill);
         }, 1200);
         return () => {
