@@ -219,7 +219,9 @@ def press_as_it_comes(line=''):
     time.sleep(2)
     picture = spot('.app-bottom-nav a[href="/attendance"]', 0, .2)
     seen = json.loads(js(COMING))
+    time.sleep(1.5)     # the glass is a moment behind the page
     photo('08-coming-in-' + ('before' if line else 'now'))
+    print('    a finger at %d, %d' % picture, flush=True)
     sh('input tap %d %d' % picture)
     met = json.loads(until(lambda: js('met && JSON.stringify(met)', 2), 10) or 'null')
     return seen, met, bool(until(lambda: where() == '/attendance', 8))
