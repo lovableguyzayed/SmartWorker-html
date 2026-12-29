@@ -33,8 +33,10 @@
 /* 0.75rem rather than 0.8rem: at 0.8rem "Lakshmi Narayanan" did not fit the
    113px name column on one line, so every long name spilled to a third line
    and got clipped. The drop is small enough to stay comfortably readable and
-   large enough that the longest names in the data now fit two lines. */
-.att-name { font-size: 0.875rem; font-weight: 500; color: #1f2937; line-height: 1.3; }
+   large enough that the longest names in the data now fit two lines.
+   At a line height of 1.3 a third line began where the tail of the second
+   ends, as in गुड्डू, and one could not be shown without the other. */
+.att-name { font-size: 0.875rem; font-weight: 500; color: #1f2937; line-height: 1.4; }
 .att-id   { font-size: 0.875rem; color: #6b7280; line-height: 1.2; }
 /* The whole row opens a profile, and a 2rem avatar beside a one-line name
    comes to 32px — under the tap floor, but only for workers whose name does

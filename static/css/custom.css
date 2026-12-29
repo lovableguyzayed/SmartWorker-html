@@ -526,9 +526,6 @@ input:checked + .toggle-slider:before {
     overflow-wrap: anywhere;
     white-space: normal;
 }
-/* On Home the lines of a name were so close that a third one began where the
-   tail of the second ends. */
-.att-name.name-wrap { line-height: 1.4; }
 
 /* Minimum tap target, on touch screens only so a mouse keeps the compact
    icon buttons the design intends. 44px is what both Apple's and Google's
