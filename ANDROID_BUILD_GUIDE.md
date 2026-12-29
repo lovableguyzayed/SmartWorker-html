@@ -1,5 +1,11 @@
 # SmartWorker — Android APK Build Guide (Cordova)
 
+> **The APK people install is not made by hand.** GitHub builds it
+> (`.github/workflows/build-apk.yml`) and signs it with the one key, the secret
+> `APK_KEY` (`tools/sign_apk.py`), so a new one goes over the old one. One built
+> on a PC, as below, has another key: Android will not put it over that app and
+> asks for the app to be removed first.
+
 ## How It Works
 - Your Flask app runs on Replit's servers (online)
 - The Android app wraps it in a native shell via **Apache Cordova**
@@ -124,7 +130,7 @@ Forms that support offline saving:
 ## Tips
 - The APK requires internet to first load — after that, pages are cached
 - If you redeploy with a new Replit URL, update `config.xml` and `www/index.html` and rebuild
-- For Play Store publishing, use `cordova build android --release` and sign the APK
+- For Play Store publishing, use `cordova build android --release` and sign it with the owner's key, not a new one
 
 ---
 

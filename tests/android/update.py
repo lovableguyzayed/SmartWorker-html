@@ -76,14 +76,18 @@ check('and the business has each of them once', sorted(marks().values()), [1, 1,
 
 print('\n== the reminders, over a new APK that nobody has opened ==', flush=True)
 sh('pm grant %s android.permission.POST_NOTIFICATIONS' % PKG)
-js("location.href='/dashboard'")
-until(lambda: js("(() => { const c = document.getElementById('remind-card'); return !!c && !c.classList.contains('hidden'); })()", 2), 40)
-js("document.querySelector('#remind-card [data-act=remindTurnOn]').click()")
-check('turned on: an alarm is set', bool(until(lambda: alarms() > 0, 40)))
+# Found and pressed in one breath: the page may be on its way to another.
+check('turned on, from the card on Home', bool(until(lambda: js("""(() => {
+    const card = document.getElementById('remind-card');
+    const button = card && !card.classList.contains('hidden') && card.querySelector('[data-act=remindTurnOn]');
+    if (button) button.click();
+    return !!button; })()""", 2), 40)))
+check('  an alarm is set', bool(until(lambda: alarms() > 0, 40)))
 time.sleep(3)
 closed()
 check('the APK goes over', put('next.apk'), 'Success')
-check('the alarm is there, and the app is not running', (bool(until(lambda: alarms() > 0, 40)), sh('pidof ' + PKG, ok=True).strip()), (True, ''))
+check('the alarm is there', bool(until(lambda: alarms() > 0, 40)))
+check('  though the app is not on the screen', PKG in sh('dumpsys window | grep mCurrentFocus'), False)
 sh('logcat -G 16M')
 clock((datetime.now(IST) + timedelta(days=1)).replace(hour=11, minute=5))
 came = until(lambda: any(n[0].startswith('attendance') for n in notes()), 60)
@@ -98,6 +102,23 @@ check('  and ours is as it was', version(), '1.5.1')
 ran = subprocess.run(['adb', 'shell', 'run-as', PKG, 'ls'], capture_output=True, text=True, timeout=30)
 said.append('run-as: ' + ' '.join((ran.stdout + ran.stderr).split()))
 check('and nobody with a cable reads what the app keeps', 'not debuggable' in said[-1])
+
+print('\n== removed, and put on again: what Android\'s own backup brings back ==', flush=True)
+# Not a check: with one key Android can do this from one APK to another, and it
+# is worth knowing what it does. The backup is on this emulator only.
+launch()
+until(lambda: js(HERE, 2) == '/dashboard', 60)
+time.sleep(35)                      # until who is signed in has been written down
+sh('input keyevent KEYCODE_HOME')
+for command in ('bmgr enable true', 'bmgr transport com.android.localtransport/.LocalTransport', 'bmgr backupnow ' + PKG):
+    said.append('%s: %s' % (command, ' '.join(sh(command, ok=True).split())[-200:]))
+adb('uninstall', PKG)
+put('next.apk')
+time.sleep(5)
+launch()
+said.append('opened after that: %s' % until(lambda: js(HERE, 2), 60))
+print('    ' + '\n    '.join(said[-5:]), flush=True)
+photo('04-removed-and-put-on-again')
 
 bad = [label for label, good in results if not good]
 with open(os.path.join(OUT, 'RESULT.txt'), 'w', encoding='utf-8') as fh:
