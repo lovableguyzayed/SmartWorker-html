@@ -74,17 +74,21 @@ with app.app_context():
     db.session.add(munshi)
     db.session.commit()
 
-SLOW = {'s': 0.0}
+#: Seconds an answer is on its way. It says what was so when it was asked for.
+SLOW = {'/workers': 0.0, '/api/worker_transaction': 0.0}
+ASKED = {'/workers': 0}
 as_it_is = app.wsgi_app
 
 
-def slow_list(environ, start):
-    if environ['PATH_INFO'] == '/workers':
-        time.sleep(SLOW['s'])
-    return as_it_is(environ, start)
+def slow_line(environ, start):
+    answer = as_it_is(environ, start)
+    if environ['PATH_INFO'] in ASKED:
+        ASKED[environ['PATH_INFO']] += 1
+    time.sleep(SLOW.get(environ['PATH_INFO'], 0))
+    return answer
 
 
-app.wsgi_app = slow_list
+app.wsgi_app = slow_line
 server = make_server('127.0.0.1', 0, app, threaded=True)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 B = 'http://localhost:%d' % server.server_port
@@ -194,7 +198,11 @@ with sync_playwright() as p:
     check('it is written, once, today', (until(lambda: not opened()), written()), (True, [(RAMU, 'advance', 500.0, 0)]))
     check('  in four presses', taps[0], 4)
     check('  and said', [x in said() for x in ('Zz Ramu', '₹500')], [True, True])
-    check('  and the list is where it was', (where > 0, abs(pg.evaluate('scrollY') - where) < 3, pg.url), (True, True, B + '/workers'))
+    stayed = []
+    for _ in range(12):                     # the server's own list comes meanwhile
+        stayed.append(abs(pg.evaluate('scrollY') - where) < 3)
+        pg.wait_for_timeout(150)
+    check('  and the list is where it was, and stays there', (where > 0, all(stayed), pg.url), (True, True, B + '/workers'))
     money_of(RAMU)
     check('opened again, it has been counted', had(), ('Zz Ramu', '₹1,500'))
     with app.app_context():
@@ -247,6 +255,8 @@ with sync_playwright() as p:
 
     print('\n== the copy on the phone ==')
     check('the list that is kept has the new sums too', (until(lambda: kept_had(SALIM) == '1200.0', 6), kept_had(RAMU)), (True, '51500.0'))
+    kept_money = lambda: pg.evaluate("caches.match('/transactions', {ignoreVary: true}).then((r) => r ? r.text() : '')")
+    check('  and so has Transactions, opened or not', until(lambda: '₹52,700' in kept_money(), 6))
 
     print('\n== the whole form ==')
     money_of(SALIM)
@@ -288,6 +298,16 @@ with sync_playwright() as p:
     until(lambda: got.extend(written()) or got)
     pg.wait_for_timeout(500)
     check('with a signal it goes by itself, once', got + written(), [(SALIM, 'advance', 500.0, 0)])
+    ASKED['/workers'] = 0
+    pg.goto(B + '/dashboard')
+    until(lambda: ASKED['/workers'] > 0)        # Home fetches the main screens ahead; that is over
+    pg.wait_for_timeout(1500)
+    ctx.set_offline(True)
+    pg.evaluate("""([who, day]) => fetch('/api/worker_transaction', {method: 'POST', body: new URLSearchParams({worker_id: who, txn_type: 'advance', amount: 300, date: day})})""", [W[SALIM], TODAY.isoformat()])
+    ctx.set_offline(False)
+    pg.evaluate("() => window.dispatchEvent(new Event('online'))")
+    check('  and from another screen too the kept list hears of it', until(lambda: kept_had(SALIM) == '2000.0'), True)
+    written()
 
     print('\n== the answer is lost on its way ==')
     quiet()
@@ -339,7 +359,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(500)
     change(m.Worker, W[RAMU], position='Zforeman')
     quiet()
-    SLOW['s'] = 1.0
+    SLOW['/workers'] = 1.0
     pg.goto(B + '/workers')
     money_of(RAMU)
     tap('[data-sum="500"]')
@@ -347,10 +367,56 @@ with sync_playwright() as p:
     check('a newer list does not take it away', (opened(), had()[0], save_says()[0], 'Zforeman' in pg.inner_text(CARD % W[RAMU])), (True, 'Zz Ramu', '₹500 पेशगी लिखें', False))
     tap('[data-act=quickClose]')
     check('  and is shown when it is put away', until(lambda: 'Zforeman' in pg.inner_text(CARD % W[RAMU])))
-    SLOW['s'] = 0.0
+    in_words = lambda sum_: '₹{:,.0f}'.format(float(sum_))
+    on_card = lambda n: pg.get_attribute(CARD % W[n] + ' [data-act=quickMoney]', 'data-had')
+    quiet()
+    pg.goto(B + '/workers')
+    pg.wait_for_timeout(700)
+    before = on_card(RAMU)
+    SLOW['/workers'] = 3.0                  # the list with it will be a while
     money_of(RAMU)
+    tap('[data-sum="500"]')
+    tap(SAVE)
+    until(lambda: not opened())
+    money_of(RAMU)
+    check('what was just written is counted at once', had()[1], in_words(float(before) + 500))
+    tap('[data-kind=wage_payment]')
+    tap('[data-sum="200"]')
+    tap(SAVE)
+    until(lambda: not opened())
+    money_of(RAMU)
+    check('  and wages are not', (had()[1], written()), (in_words(float(before) + 500), [(RAMU, 'advance', 500.0, 0), (RAMU, 'wage_payment', 200.0, 0)]))
+    tap('[data-act=quickClose]')
+    SLOW['/workers'] = 0.0
+    pg.goto(B + '/workers')
+    until(lambda: float(on_card(RAMU)) == float(before) + 500)
+    before = on_card(RAMU)
+    change(m.Worker, W[RAMU], position='Zhelper')
+    quiet()
+    SLOW['/workers'] = 2.0
+    pg.goto(B + '/workers')
+    money_of(RAMU)
+    tap('[data-sum="500"]')
+    tap(SAVE)
+    until(lambda: not opened())
+    check('written while the list is still on its way', written(), [(RAMU, 'advance', 500.0, 0)])
+    pg.wait_for_timeout(7000)
+    money_of(RAMU)
+    check('  that list does not say that they had less', had()[1], in_words(float(before) + 500))
+    SLOW['/workers'] = 0.0
     pg.keyboard.press('Escape')
     check('Escape puts it away', opened(), False)
+    SLOW['/api/worker_transaction'] = 1.5
+    money_of(SALIM)
+    tap('[data-sum="200"]')
+    tap(SAVE)
+    tap('[data-act=quickClose]')
+    money_of(RAMU)
+    pg.fill('#quick-money [name=amount]', '750')
+    pg.wait_for_timeout(2500)
+    check('the answer about one leaves the box of the next open', (written(), opened(), had()[0], save_says()), ([(SALIM, 'advance', 200.0, 0)], True, 'Zz Ramu', ('₹750 पेशगी लिखें', True)))
+    SLOW['/api/worker_transaction'] = 0.0
+    tap('[data-act=quickClose]')
     pg.evaluate("() => MultiSelect.enter('workers')")
     pg.locator(CARD % W[RAMU]).evaluate("(card) => card.scrollIntoView({ block: 'center' })")
     pg.wait_for_timeout(400)

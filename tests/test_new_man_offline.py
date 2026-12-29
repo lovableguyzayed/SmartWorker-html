@@ -20,7 +20,7 @@ import sys
 import tempfile
 import threading
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT)
@@ -30,6 +30,22 @@ os.environ['ADMIN_DEFAULT_PASSWORD'] = 'seed-pass-123'
 os.environ.pop('SMS_PROVIDER', None)
 
 import logging  # noqa: E402
+import timeutil  # noqa: E402
+
+# It is eight in the morning. From ten past nine until ten somebody marked present
+# off a list is written down as late, which is right, and this stopped every day
+# at that hour.
+AHEAD = timeutil.now_ist().replace(hour=8, minute=0) - timeutil.now_ist()
+
+
+class Clock(datetime):
+    @staticmethod
+    def now(tz=None):
+        return datetime.now(tz) + AHEAD
+
+
+timeutil.datetime = Clock
+
 import main  # noqa: E402,F401
 import authguard  # noqa: E402
 import models as m  # noqa: E402

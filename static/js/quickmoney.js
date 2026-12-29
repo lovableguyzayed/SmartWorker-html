@@ -95,17 +95,19 @@
         } catch (e) { /* it is opened with the + there */ }
     };
 
-    /* The list on the phone still says what they had before this. It is asked
-     * for again once the writing pauses, and nothing moves on the screen. */
+    /* The list as the server has it now. One asked for before this was written
+     * may still be on its way, and would say that they had less: somebody would
+     * write it again. Once the writing pauses, the other screens on the phone
+     * that show the money (onphone.js, waiting.js). */
     var later = null;
-    function keepList() {
-        var lists = ['/workers', location.pathname + location.search];
+    function freshen() {
+        window.refreshScreen();
         clearTimeout(later);
         later = setTimeout(function () {
             if (!navigator.onLine || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
-            lists.forEach(function (list, i) {
-                if (lists.indexOf(list) !== i) return;
-                fetch(list, { credentials: 'same-origin', headers: { 'Accept': 'text/html', 'X-For-Phone': '1' } }).catch(function () {});
+            ['/workers', '/transactions', '/dashboard'].forEach(function (screen) {
+                if (screen === location.pathname + location.search) return;
+                fetch(screen, { credentials: 'same-origin', headers: { 'Accept': 'text/html', 'X-For-Phone': '1' } }).catch(function () {});
             });
         }, 3000);
     }
@@ -133,8 +135,8 @@
         } catch (why) { /* no answer, or not one of the app's */ }
         sending = false;
         answered();
+        look();
         if (!said) {
-            look();
             showSyncToast(syncText('noAnswer', 'No answer from the server. Press the button '
                 + 'again — it will not be recorded twice.'), 'error');
             return;
@@ -142,10 +144,10 @@
         if (said.success) {
             // What is kept on the phone is counted from there (waiting.js).
             if (advance) of.dataset.had = Number(of.dataset.had) + sum;
-            keepList();
+            freshen();
         }
-        if (said.success || said.queued) window.quickClose();
-        else look();
+        // On a slow line the box may be open for the next one already.
+        if ((said.success || said.queued) && pressed === of) window.quickClose();
         if (!said.queued) tell(said);       // of that one it has been said
     }, true);
 
