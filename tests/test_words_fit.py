@@ -361,11 +361,16 @@ def look(lang, found, only=None):
                 if only and path != only:
                     continue
                 tab.goto(BASE + path)
-                tab.wait_for_timeout(120)
-                try:
-                    tab.evaluate(act)
-                except Exception as why:
-                    print('  %s %s: %s did not open: %s' % (lang, path, name, str(why)[:120]))
+                why = ''
+                for _ in range(25):                         # a past day is asked for when its screen is there
+                    tab.wait_for_timeout(120)
+                    try:
+                        tab.evaluate(act)
+                        break
+                    except Exception as error:
+                        why = str(error)
+                else:
+                    print('  %s %s: %s did not open: %s' % (lang, path, name, why[:120]))
                     continue
                 tab.wait_for_timeout(250)
                 read(tab, found, lang, '%s, %s' % (path, name))
