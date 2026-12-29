@@ -6,7 +6,11 @@
        HyperOS) and other force-dark modes from inverting it into
        unreadable colours. #}
     <meta name="color-scheme" content="light only">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    {# minimum-scale: a screen comes in from the side, and for that moment the page is
+       wider than the phone. The phone made room for it, and the bar at the foot sank
+       by 29px and came back: a press on it just then met nothing. One can still make
+       the page bigger with two fingers. #}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, viewport-fit=cover">
     <title>{% block title %}SmartWorker{% endblock %}</title>
     {# Two files on purpose. logo.png keeps the original framing, margin and
        all, because the dashboard shows it inline. An app icon is cropped to

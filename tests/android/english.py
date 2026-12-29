@@ -98,11 +98,20 @@ def tails(path, name):
     return cut
 
 
-#: How low the bar at the foot is while another screen arrives, and how wide the page gets.
-SINKS = """(async () => { const bar = () => document.querySelector('.app-bottom-nav').getBoundingClientRect().bottom, was = bar(), wide = innerWidth; let low = was, most = wide, n = 0;
-    document.querySelector('.app-bottom-nav a[href="/workers"]').click(); const end = performance.now() + 2500;
-    while (performance.now() < end) { await new Promise(requestAnimationFrame); if (bar() > was + 1) n++; low = Math.max(low, bar()); most = Math.max(most, innerWidth); }
-    return JSON.stringify({ bar: Math.round(was), lowest: Math.round(low), frames: n, wide, widest: most, still: matchMedia('(prefers-reduced-motion: reduce)').matches }); })()"""
+#: Home is pressed, and stopped as it comes in from the side: how far the bar at the foot has
+#: sunk, how much wider than the phone the page is, and whether it was coming in at all. The
+#: newer Home, from the server, waits as it does while somebody marks a list. What the next
+#: finger meets is written down.
+COMING = """(async () => { const bar = () => document.querySelector('.app-bottom-nav').getBoundingClientRect().bottom, was = bar(), wide = innerWidth;
+    window.met = null; addEventListener('touchstart', (e) => { const a = e.target.closest('.app-bottom-nav a'); met = [a && a.getAttribute('href'), way() !== undefined]; }, { once: true, capture: true, passive: true });
+    const way = () => document.getAnimations().find((a) => a.animationName === 'screenPush'), frame = () => new Promise(requestAnimationFrame), end = performance.now() + 9000;
+    document.querySelector('.app-bottom-nav a[href="/dashboard"]').click();
+    while (!way() && performance.now() < end) await frame();
+    const it = way(); if (it) { it.pause(); it.currentTime = 5; markedAt = Date.now(); }
+    for (let n = 0; n < 6; n++) await frame();
+    return JSON.stringify([Math.round(bar() - was), innerWidth - wide, !!it]); })()"""
+#: As the page told the phone before Step 64 (templates/base.html).
+LINE_BEFORE = 'width=device-width, initial-scale=1.0, viewport-fit=cover'
 
 
 sh('settings put global hide_error_dialogs 1')
@@ -169,31 +178,64 @@ for number, (scale, name) in enumerate(((1.0, 'usual'), (1.3, 'bigger')), 2):
     visit('/profile')
     language('en')
 sh('settings put system font_scale 1.0')
-# Found in Step 63 and not put right yet (docs/CHANGE_HISTORY.md): while a screen comes in from
-# the side the page is wider than the phone, and the bar at the foot sinks. Told, not judged.
-# This emulator has its animations off; a phone has them on.
-for scale in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
-    sh('settings put global %s 1' % scale)
-closed()
-launch()
-until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
-visit('/dashboard')
-time.sleep(3)
-print('    the bar at the foot while a screen arrives:', js(SINKS), flush=True)
-for scale in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
-    sh('settings put global %s 0' % scale)
-closed()
-launch()
 
-print('\n== an advance, with a finger on the glass ==', flush=True)
-until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
+
+def animations(on):
+    """The emulator has them off; a phone has them on."""
+    for scale in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
+        sh('settings put global %s %d' % (scale, on))
+    closed()
+    launch()
+    until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
+
+
+def lies():
+    """Where the page lies on the glass: it is touched once, and says where it felt it."""
+    js("window.felt = null; addEventListener('touchstart', (e) => { felt = [e.touches[0].clientX, e.touches[0].clientY]; }, { once: true, capture: true, passive: true })")
+    sh('input tap 400 200')
+    felt = json.loads(until(lambda: js('felt && JSON.stringify([...felt, devicePixelRatio])', 2), 10) or '[0, 0, 0]')
+    print('    the page lies at', felt, flush=True)
+    return (400 / felt[2] - felt[0], 200 / felt[2] - felt[1]) if felt[2] else (0, 0)
+
+
+def spot(sel, n=0, down=.5):
+    """Where it is on the phone's own screen: its middle, and so far down it."""
+    at = json.loads(js("(() => { const e = document.querySelectorAll('%s')[%d].getBoundingClientRect(); return JSON.stringify([e.left + e.width / 2, e.top + e.height * %s, devicePixelRatio]); })()" % (sel, n, down)))
+    return (at[0] + LIES[0]) * at[2], (at[1] + LIES[1]) * at[2]
 
 
 def finger(sel, n=0):
-    """Press it where it is on the phone's own screen."""
-    at = json.loads(js("(() => { const e = document.querySelectorAll('%s')[%d].getBoundingClientRect(); return JSON.stringify([e.left + e.width / 2, e.top + e.height / 2, devicePixelRatio]); })()" % (sel, n)))
-    sh('input tap %d %d' % ((at[0] + LIES[0]) * at[2], (at[1] + LIES[1]) * at[2]))
+    """Press it there."""
+    sh('input tap %d %d' % spot(sel, n))
     time.sleep(.7)
+
+
+def press_as_it_comes(line=''):
+    """The picture of Attendance is pressed, where it always is, while Home is still on its way in."""
+    visit('/workers')
+    if line:
+        js("document.querySelector('meta[name=viewport]').content = '%s'" % line)
+    time.sleep(2)
+    picture = spot('.app-bottom-nav a[href="/attendance"]', 0, .2)
+    seen = json.loads(js(COMING))
+    photo('08-coming-in-' + ('before' if line else 'now'))
+    sh('input tap %d %d' % picture)
+    met = json.loads(until(lambda: js('met && JSON.stringify(met)', 2), 10) or 'null')
+    return seen, met, bool(until(lambda: where() == '/attendance', 8))
+
+
+print('\n== the bar at the foot, while a screen comes in ==', flush=True)
+animations(True)
+visit('/workers')
+LIES = lies()
+now, before = press_as_it_comes(), press_as_it_comes(LINE_BEFORE)
+print('    [sunk by, wider by, coming in], [the finger met, still coming in], opened. Now: %s. As it was: %s' % (now, before), flush=True)
+check('it stays in its place, and the page is as wide as the phone', now[0], [0, 0, True])
+check('a press on the picture of Attendance just then opens Attendance', now[1:], (['/attendance', True], True))
+check('this phone can show the fault: with the line as it was, the bar sinks and the press is lost', [before[0][0] > 5, before[0][1] > 5, before[1:]], [True, True, ([None, True], False)])
+animations(False)
+
+print('\n== an advance, with a finger on the glass ==', flush=True)
 
 
 def money(after=0):
@@ -202,13 +244,6 @@ def money(after=0):
 
 BOX = "!document.getElementById('quick-money-modal').classList.contains('hidden')"
 visit('/workers')
-# Where the page lies on the glass: it is touched once, and says where it felt it.
-js("window.felt = null; addEventListener('touchstart', (e) => { felt = [e.touches[0].clientX, e.touches[0].clientY]; }, { once: true, capture: true, passive: true })")
-sh('input tap 400 200')
-touched = until(lambda: js('felt && JSON.stringify([...felt, devicePixelRatio])', 2), 10)
-felt = json.loads(touched or '[0, 0, 1]')
-LIES = (400 / felt[2] - felt[0], 200 / felt[2] - felt[1]) if touched else (0, 0)
-print('    the page lies at', LIES, 'of', felt[2], flush=True)
 last, today = max([row[0] for row in money()] or [0]), js("document.querySelector('#quick-money [name=date]').value")
 who = js("(() => { const b = document.querySelectorAll('[data-act=quickMoney]')[2]; b.scrollIntoView({ block: 'center' }); return +b.closest('[data-ms-item]').dataset.msItem; })()")
 time.sleep(1)
