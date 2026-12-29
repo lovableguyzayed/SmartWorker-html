@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT)
@@ -70,7 +71,29 @@ app.config['WTF_CSRF_ENABLED'] = True
 print('\n== a screen kept from before, opened in the app ==')
 from playwright.sync_api import sync_playwright  # noqa: E402
 from werkzeug.serving import make_server  # noqa: E402
+from werkzeug.wsgi import ClosingIterator  # noqa: E402
 
+# The kept screen is asked for twice as it opens: by the service worker, before
+# the page has said that it is the app, and then by the page. A busy machine may
+# answer the second first. Then the older answer is the one that is kept, and
+# this stopped one time in five. What is tried here is what the page does, not
+# how busy the machine is: they are answered in the order they are asked in.
+unmarked_done, in_order, held = threading.Event(), threading.Event(), []
+as_it_is = app.wsgi_app
+
+
+def one_after_the_other(environ, start):
+    if not in_order.is_set() or environ['PATH_INFO'] != '/dashboard':
+        return as_it_is(environ, start)
+    if 'sw_app=1' not in environ.get('HTTP_COOKIE', ''):
+        return ClosingIterator(as_it_is(environ, start), [unmarked_done.set])
+    if not held:
+        held.append(unmarked_done.wait(10))
+        time.sleep(1)
+    return as_it_is(environ, start)
+
+
+app.wsgi_app = one_after_the_other
 server = make_server('127.0.0.1', 0, app, threaded=True)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 BASE = 'http://127.0.0.1:%d' % server.server_port
@@ -101,22 +124,28 @@ with sync_playwright() as p:
     tab.evaluate("document.getElementById('signin-form').requestSubmit()")
     tab.wait_for_url('**/dashboard')
     until(tab, '!!navigator.serviceWorker.controller')
+    # For 15 seconds after something is sent, and the login was, the server is
+    # asked first. A kept screen is shown at once only after that.
+    phone.service_workers[0].evaluate('() => { lastMutationAt = 0; }')
     # Two screens are kept before the app is known. Which others are, fetched ahead,
     # depends on how busy the machine is.
-    tab.goto(BASE + '/workers')
-    until(tab, "caches.match('/workers').then((kept) => !!kept)")
-    tab.goto(BASE + '/dashboard')
-    until(tab, "caches.match('/dashboard').then((kept) => !!kept)")
+    kept = []
+    for screen in ('/workers', '/dashboard'):
+        tab.goto(BASE + screen)
+        kept.append(until(tab, "caches.match('%s', {ignoreVary: true}).then((kept) => !!kept)" % screen))
+    check('two screens are kept', kept, [True, True])
     tab.reload()
     tab.wait_for_timeout(1500)
     check('kept without cordova.js', tab.evaluate('typeof window.cordova'), 'undefined')
     phone.add_init_script("Object.defineProperty(navigator, 'userAgent', {get: () => '%s'})" % MARKED)
     loads = []
     tab.on('load', lambda _: loads.append(tab.url))
+    in_order.set()
     tab.reload()
     check('opened in the app it is fetched again, with it', until(tab, '!!window.cordova'))
     tab.wait_for_timeout(2500)
     check('once, not over and over', len(loads) <= 2)
+    check('the first answer was for a browser, and came first', held, [True])
     tab.goto(BASE + '/workers')
     check('so is the next screen that was kept without it', until(tab, '!!window.cordova'))
     tab.goto(BASE + '/workers?search=nobody')

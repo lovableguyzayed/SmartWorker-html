@@ -1,4 +1,4 @@
-"""One line in the list of a worker's changes was in English on a Hindi screen.
+"""Two lines in the list of a worker's changes read as the app keeps them.
 
 The report and the page of a worker list what was changed and when: a new rate,
 a promotion, a corrected day. All of it is in Hindi but where the worker was put
@@ -10,6 +10,10 @@ and showed it so. "project" and "site" are the app's words and Sadak and Khadaan
 are the owner's, so the first are said in the reader's language now and the names
 stay as they were typed. So does a note the owner typed, and a post called "site
 supervisor", which is not a place anybody was put.
+
+And the day an account begins was shown as it is stored, 2026-11-19, beside a last
+day that read 19 Nov 2026. Both are said the same way now. A date somebody typed
+in a note is that person's.
 
 Every kind of change is made here through its own form and read back, on both
 screens and in both languages.
@@ -140,11 +144,12 @@ change(mod_type='other', description='Zz likha hua')
 change(mod_type='other')
 for kind in ('bonus', 'incentive', 'refreshment', 'extra_payment'):
     change(mod_type=kind, amount='100')
-owner.post('/edit_worker/%d' % CHANGED, data=dict(
+FORM = dict(
     full_name='Zzramu', phone='9000000003', department='Maintenance', position='Zzforeman', employee_type='Permanent',
     join_date=(TODAY - timedelta(days=50)).isoformat(), pay_type='daily', daily_rate='700', start_time='09:00', end_time='18:00', overtime_enabled='on',
     overtime_rate='70', overtime_type='hour', late_policy_enabled='on', late_deduction='5', late_deduction_type='minute', late_free_minutes='10',
-    no_work_no_pay='on', closure_extra_pay_enabled='on', closure_calculation_method='daily_percent', closure_extra_percentage='50'))
+    no_work_no_pay='on', closure_extra_pay_enabled='on', closure_calculation_method='daily_percent', closure_extra_percentage='50')
+owner.post('/edit_worker/%d' % CHANGED, data=FORM)
 owner.post('/worker/%d/deactivate' % CHANGED, data={'day': TODAY.isoformat()})
 said = report(CHANGED, 'hi')
 check('there are many kinds of them', len(said) > 15 and len({k for k, _, _ in said}) >= 9)
@@ -157,6 +162,30 @@ for line in said:
         text = text.replace(typed, '')
     left += [w for w in re.findall(r"[A-Za-z][A-Za-z'-]+", text) if not w.startswith('Zz') and w not in ('likha', 'hua')]
 check('and nothing else in English', left, [])
+
+print('\n== a day in it ==')
+SHORT = {'en': 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(),
+         'hi': 'जन फ़र मार्च अप्रै मई जून जुल अग सित अक्तू नव दिस'.split()}
+FIRST, NEXT = TODAY - timedelta(days=40), TODAY - timedelta(days=9)
+for begins in (FIRST.isoformat(), NEXT.isoformat(), ''):
+    owner.post('/edit_worker/%d' % PLACED, data=dict(FORM, phone='9000000001', account_from=begins))
+change(mod_type='other', description='Zz aaya 2026-11-19 ko')
+for lang, began, last in (('en', 'Account Starts', 'Last Day'), ('hi', 'हिसाब शुरू', 'आख़िरी दिन')):
+    said_as = lambda day: '%02d %s %d' % (day.day, SHORT[lang][day.month - 1], day.year)
+    first, then, now = said_as(FIRST), said_as(NEXT), said_as(TODAY)
+    lines = [c for _, c, _ in report(PLACED, lang)[::-1] if c.startswith(began)]
+    check('the day an account begins, as anybody writes a day (%s)' % lang, lines,
+          ['%s: — → %s' % (began, first), '%s: %s → %s' % (began, first, then), '%s: %s → —' % (began, then)])
+    check('  and so on the page of the worker', '%s : %s → —' % (began, then) in profile(PLACED, lang))
+    others = report(CHANGED, lang)
+    check('  the last day reads the same', [c for _, c, _ in others if c.startswith(last)], ['%s: — → %s' % (last, now)])
+    check('  a day in a note stays as it was typed', others[0][2], 'Zz aaya 2026-11-19 ko')
+    check('  and no other is as it is stored', re.findall(r'\d{4}-\d\d-\d\d', ' '.join(' '.join(x) for x in report(PLACED, lang) + others[1:])), [])
+with app.app_context():                 # "26" typed for the year, before that was looked at
+    db.session.add(m.WorkerModification(account_id=A, worker_id=PLACED, mod_type='profile_edit', field_name='Account Starts', new_value='0026-11-19',
+                                        effective_date=TODAY))
+    db.session.commit()
+check('what is no day of ours is shown as it was kept', report(PLACED, 'hi')[0][1], 'हिसाब शुरू: — → 0026-11-19')
 
 print('\n%s' % ('%d FAILED: %s' % (len(fails), fails) if fails else 'ALL PASS'))
 sys.exit(1 if fails else 0)

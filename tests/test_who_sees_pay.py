@@ -133,7 +133,9 @@ for who, name in ((MUNSHI, 'the munshi'), (OWNER, 'the owner')):
                            headers={'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
                            follow_redirects=True).get_data(as_text=True)
     if name == 'the munshi':
-        check('nothing of money to him', sorted(set(SUMS.findall(said))), [])
+        # Minutes are no money. At four past nine the overtime was 543 of them, and
+        # 543 is a daily rate here.
+        check('nothing of money to him', sorted(set(SUMS.findall(re.sub(r'Overtime: \d+ minutes', '', said)))), [])
         check('but he is told the overtime', bool(re.search(r'Overtime: \d+ minutes\.', said)))
     else:
         check('the owner is told what the overtime comes to', bool(re.search(r'Overtime: \d+ minutes \(₹', said)))
