@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..'))
 from full_business import PASSWORD, TYPED  # noqa: E402
 
-READ = open(os.path.join(HERE, '..', 'cut_words.js'), encoding='utf-8').read().strip().rstrip(';')
+READ, HOME_LIST = [open(os.path.join(HERE, '..', name), encoding='utf-8').read().strip().rstrip(';') for name in ('cut_words.js', 'home_list.js')]
 OWNER, MUNSHI, WORKER, HEAD = '9811101511', '9811101512', '9811101513', '9811101514'
 BAR = "[...document.querySelectorAll('nav.app-bottom-nav .app-nav-label')].map((e) => e.textContent.trim().replace(/\\u00ad/g, '')).join(' ')"
 LETTERS = """(() => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:10rem;font-size:1rem;line-height:1.5rem';
@@ -167,6 +167,13 @@ for number, (scale, name) in enumerate(((1.0, 'usual'), (1.3, 'bigger')), 2):
         check('%s letters, %d screens: nothing %s' % (name, len(SCREENS), kind), len(items), 0)
         for item in items[:30]:
             print('      ', item[:200], flush=True)
+    visit('/dashboard')
+    day = json.loads(js('JSON.stringify((%s)())' % HOME_LIST))
+    check('%s letters: on Home every name of the day is whole, and the status %s' % (name, 'under it' if name == 'bigger' else 'in its column'),
+          [len(day['says']) > 5, day['near'], day['heads'], day['wrong']], [True, name == 'bigger', 3 if name == 'bigger' else 4, []])
+    js("document.querySelector('.att-slide').scrollIntoView({ block: 'center' })")
+    time.sleep(.7)
+    photo('%02d-%s-home-list' % (number, name))
     visit('/profile')
     language('hi')
     cut = {path: tails(path, name) for path in ('/dashboard', '/payroll', '/assignments', '/transactions')}

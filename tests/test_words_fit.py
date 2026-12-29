@@ -16,8 +16,10 @@ Names were let off, since one may be wider than any column. They need not be on
 the three screens where a name and a sum stand on one card: "Dharmendr / a
 Singh" on Assignments, and with bigger letters "Rames / h". There a name is
 whole too, and so is a sum of a lakh and more: 1,52,250 stood out of its box on
-Payroll, and what was to be paid lay under the button beside it. And the end of
-a name like गुड्डू, which hangs lower than any Latin letter, is not cut off.
+Payroll, and what was to be paid lay under the button beside it. Nor on Home
+where the letters are big for the phone; with the usual ones it stays as its
+owner knows it, and there "Venkateshwara" has no room on a phone of 360. And the
+end of a name like गुड्डू, which hangs lower than any Latin letter, is not cut off.
 
 The day is held at the 30th of September, a Wednesday: the longest names a day
 and a month have. In May everything would fit.
@@ -203,9 +205,11 @@ OPENS = {OWNER: [
     HEAD: [('/me/team', 'money from the head of a gang', UNFOLD), ('/scan', 'somebody scanned', SCANNED % 'HS002')]}
 
 #: Letters as big as the phone's owner wants them. Android enlarges the letters and leaves the boxes.
+#: Home's list looks at them and lies otherwise a moment later (dashboard.html): that is waited for.
 BIGGER = """(k) => { const still = new CSSStyleSheet(); still.replaceSync('* { transition: none !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, still];
     const all = [...document.querySelectorAll('body, body *')].map((e) => [e, getComputedStyle(e)]).map(([e, s]) => [e, parseFloat(s.fontSize), parseFloat(s.lineHeight)]);
-    for (const [e, size, line] of all) { e.style.setProperty('font-size', size * k + 'px', 'important'); if (line) e.style.setProperty('line-height', line * k + 'px', 'important'); } }"""
+    for (const [e, size, line] of all) { e.style.setProperty('font-size', size * k + 'px', 'important'); if (line) e.style.setProperty('line-height', line * k + 'px', 'important'); }
+    return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))); }"""
 SIZES = ((360, 1), (320, 1), (393, 1))
 
 
@@ -224,10 +228,11 @@ def open_phone(browser, who, lang, fine=1):
 
 
 def read(tab, found, lang, where, sizes=SIZES, big=(360, 1.3)):
-    names_too = re.split('[?,]', where)[0] in NAMES_WHOLE
-    typed = [w for w in TYPED if not (names_too and w in NAMES)]
+    path = re.split('[?,]', where)[0]
 
     def note(size):
+        names_too = path in NAMES_WHOLE or (path == '/dashboard' and size != (360, 1))
+        typed = [w for w in TYPED if not (names_too and w in NAMES)]
         for kind, items in tab.evaluate(READ, typed).items():
             # A list box shows one line, and a name in it may be longer than that.
             items = [x for x in items if kind != 'cut' or not NAMES & set(re.split(r'\W+', x))]
@@ -245,7 +250,7 @@ def read(tab, found, lang, where, sizes=SIZES, big=(360, 1.3)):
     tab.set_viewport_size({'width': 360, 'height': 740})
 
 
-#: Names whose end hangs lower than any other, and one that asks for more than two lines.
+#: Names whose end hangs lower than any other, and one that asks for more lines than a name may have.
 LOW = ['गुड्डू', 'बिट्टू', 'लट्टू']
 LONG = 'चौधरी श्रीं ' * 9
 #: They are written with the letters an Android phone has (Noto Sans Devanagari, a
@@ -254,13 +259,13 @@ LETTERS = base64.b64encode(open(os.path.join(HERE, 'phone-letters.woff2'), 'rb')
 NAMED = """async ([names, letters, show]) => {
     if (letters) { const f = new FontFace('Noto Sans Devanagari', Uint8Array.from(atob(letters), (c) => c.charCodeAt(0))); document.fonts.add(await f.load()); }
     const rule = new CSSStyleSheet(), rest = [];
-    rule.replaceSync('* { transition: none !important; animation: none !important; content-visibility: visible !important; } ::highlight(rest) { color: #f00; }' + (show ? '.name-wrap { overflow: ' + show + ' !important; }' : ''));
+    rule.replaceSync('* { transition: none !important; animation: none !important; content-visibility: visible !important; } ::highlight(rest) { color: #f0f; }' + (show ? '.name-wrap { overflow: ' + show + ' !important; }' : ''));
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, rule];
     const all = [...document.querySelectorAll('.name-wrap')].filter((e) => e.offsetHeight);
     if (names) all.forEach((e, n) => { e.textContent = names[n % names.length]; });
-    for (const e of names ? all : []) {                      // what begins on a third line is red
-        const line = parseFloat(getComputedStyle(e).lineHeight), top = e.getBoundingClientRect().top + parseFloat(getComputedStyle(e).borderTopWidth), t = e.firstChild, r = document.createRange();
-        for (let i = 0; i < t.length; i++) { r.setStart(t, i); r.setEnd(t, i + 1); if (r.getBoundingClientRect().top > top + 1.5 * line) { r.setEnd(t, t.length); rest.push(r); break; } }
+    for (const e of names ? all : []) {                      // what begins on a line too many is pink; red is somebody absent
+        const most = getComputedStyle(e).webkitLineClamp, line = parseFloat(getComputedStyle(e).lineHeight), top = e.getBoundingClientRect().top + parseFloat(getComputedStyle(e).borderTopWidth), t = e.firstChild, r = document.createRange();
+        for (let i = 0; i < t.length; i++) { r.setStart(t, i); r.setEnd(t, i + 1); if (r.getBoundingClientRect().top > top + (most - 0.5) * line) { r.setEnd(t, t.length); rest.push(r); break; } }
     }
     CSS.highlights.set('rest', new Highlight(...rest));
     if (names) all[0]?.scrollIntoView({ block: 'center' });
@@ -268,7 +273,7 @@ NAMED = """async ([names, letters, show]) => {
 
 
 def feet(letters, screens=('/dashboard', '/payroll', '/assignments', '/transactions')):
-    """({screen: names looked at}, {screen: px of a name hidden at its foot}, {screen: a third line that shows}), from pictures."""
+    """({screen: names looked at}, {screen: px of a name hidden at its foot}, {screen: a line too many that shows}), from pictures."""
     looked, hidden, third, k = {}, {}, {}, 3
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get('UX_CHROME') or None)
@@ -292,7 +297,7 @@ def feet(letters, screens=('/dashboard', '/payroll', '/assignments', '/transacti
                 if size != 1:
                     tab.evaluate(BIGGER, size)
                 at, long = tab.evaluate(NAMED, [[LONG], letters, '']), photo()
-                third[path] = third.get(path, 0) + sum(n for x in cut(long, at, 0, 15) for n, (r, g, b) in x.getcolors(1 << 20) if r > 150 and g < 120 and b < 120)
+                third[path] = third.get(path, 0) + sum(n for x in cut(long, at, 0, 15) for n, (r, g, b) in x.getcolors(1 << 20) if r > 150 and g < 120 and b > 150)
         browser.close()
     return looked, hidden, third
 
@@ -426,7 +431,7 @@ for whose, screens, one in (('a phone', 4, names[0]), ('this machine', 3, names[
     looked, hidden, third = one.result()
     check('names with a tail were looked at on %d screens, in the letters of %s' % (screens, whose), [n > 3 for n in looked.values()], [True] * screens)
     check('nothing of them is cut off at the foot', {path: px for path, px in hidden.items() if px > 0.5}, {})
-    check('and of a name of three lines nothing shows of the third', {path: n for path, n in third.items() if n}, {})
+    check('and of a name with more lines than it may have nothing shows of the next', {path: n for path, n in third.items() if n}, {})
 
 print('\n%d failed' % len(fails) if fails else '\nAll good')
 sys.exit(1 if fails else 0)

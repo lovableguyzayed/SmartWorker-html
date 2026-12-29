@@ -75,6 +75,15 @@
     font-size: 0.875rem; font-weight: 500; white-space: nowrap;
 }
 .att-dot { width: 0.4rem; height: 0.4rem; border-radius: 9999px; flex-shrink: 0; }
+/* With the phone's letters made bigger, and on the smallest phone (the script
+   under the list): the status stands under the name, beside the number, and the
+   name has the room. A name of three words has a line for each. */
+.att-near .att-row > :last-child { display: none; }
+.att-near .att-row > :first-child { padding-right: 0; }
+.att-near .att-row > :nth-child(3) { padding-right: 0.75rem; }
+.att-near .att-worker-link > :last-child { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.375rem; }
+.att-near .att-name { flex: 1 0 100%; -webkit-line-clamp: 3; }
+.att-near .att-id { white-space: normal; overflow-wrap: anywhere; }
 </style>
 {% endblock %}
 
@@ -338,6 +347,31 @@
             </div>
             {% endfor %}
         </div></div>
+        {# With the phone's letters made bigger a name had no room left beside the times and
+           the status: "Ramswar / up", "Sures / h...". Then the status goes under the name.
+           The size of the letters decides, and not the names of the day, so that the list
+           looks the same every morning; with the usual letters it is as it always was.
+           84px and 14.4 letters are what the times, the status and a name like Gyaneshwar
+           take. Android makes the letters bigger and leaves the boxes, so no width in rem
+           could tell: the letters are asked. #}
+        <script nonce="{{ csp_nonce }}">
+        (function () {
+            var place = document.querySelector('.att-slide'), seen;
+            function fit() {
+                var letters = parseFloat(getComputedStyle(place).fontSize), now = place.clientWidth + ' ' + letters;
+                if (now === seen) return;
+                seen = now;
+                var near = place.clientWidth < 84 + 14.4 * letters;
+                place.querySelectorAll('.att-status').forEach(function (status) {
+                    var row = status.closest('.att-row');
+                    (near ? row.querySelector('.att-id').parentNode : row.lastElementChild).append(status);
+                });
+                place.firstElementChild.classList.toggle('att-near', near);
+            }
+            fit();
+            if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(fit); }).observe(place);
+        })();
+        </script>
     </section>
     {% endif %}
 
