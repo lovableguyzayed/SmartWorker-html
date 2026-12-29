@@ -71,7 +71,7 @@
         {% for txn in transactions %}
         <div class="bg-white rounded-3xl shadow border border-gray-100 p-4 {{ 'opacity-50' if txn.status == 'cancelled' else '' }}"
              data-ms-item="{{ txn.id }}" data-ms-label="{{ txn.worker.full_name }}">
-            <div class="flex items-center justify-between">
+            <div class="who-line flex items-center justify-between gap-2">
                 <div class="flex items-center space-x-3 flex-1 min-w-0">
                     <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0
                         {{ 'bg-green-100 text-green-700' if txn.is_earning else 'bg-red-100 text-red-700' }}">
@@ -94,7 +94,7 @@
                         {% endif %}
                     </div>
                 </div>
-                <div class="text-right ml-2 shrink-0">
+                <div class="text-right shrink-0">
                     <div class="font-bold {{ 'text-green-700' if txn.is_earning else 'text-red-700' }}">
                         {{ '+' if txn.is_earning else '−' }}{{ txn.amount|money }}
                     </div>

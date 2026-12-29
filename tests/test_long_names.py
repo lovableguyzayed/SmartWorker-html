@@ -226,7 +226,10 @@ try:
             check('and it stays inside the screen',
                   shape['withinViewport'], True)
             check('by the two-line clamp', shape['clamp'], '2')
-            check('and breaking anywhere it must', shape['wrap'], 'anywhere')
+            # On this screen a word is broken only when it is wider than the
+            # whole card, and the sum goes under the name before that. An
+            # endless word is tried in tests/test_words_fit.py.
+            check('and breaking a word only where it must', shape['wrap'], 'break-word')
 
         print('\n--- the one-word name is fine too ---')
         solo = pg.evaluate("""(needle) => {

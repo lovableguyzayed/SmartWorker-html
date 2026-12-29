@@ -23,7 +23,7 @@
     {% for row in rows %}
     {% set plan = row.plan %}
     <section data-half-day="{{ row.worker.id }}" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
-        {# Whole, on as many lines as it takes: .name-wrap cuts what hangs below a letter, as in गुड्डू. #}
+        {# Whole, on as many lines as it takes. #}
         <h2 class="text-base font-semibold text-gray-800 break-words">{{ row.worker.full_name }}</h2>
         <p class="text-sm text-gray-800 mt-1">{{ _('Rate %(rate)s, half a day %(half)s') % {'rate': row.worker.daily_rate|money, 'half': plan.half|money} }}</p>
         {% if plan.was %}<p class="text-sm text-gray-600 mt-1">{{ _('That is half of the old rate, %(old)s.') % {'old': plan.was|money} }}</p>{% endif %}
