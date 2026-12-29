@@ -2541,14 +2541,8 @@ def translate_policy(text, lang):
     return translate(text, lang)
 
 
-def translate_note(text, lang):
-    """Translate one generated salary note, or return it unchanged.
-
-    A note whose shape is not recognised — because the engine grew a new one —
-    comes back in English rather than being dropped or mangled.
-    """
-    if not text:
-        return text
+def _known_note(text, lang):
+    """One generated note in this language, or None for a shape not known."""
     for pattern, repl in _NOTE_PATTERNS.get(lang, ()):
         new, count = pattern.subn(repl, text.strip())
         if count and lang == DEFAULT_LANGUAGE:
@@ -2563,6 +2557,20 @@ def translate_note(text, lang):
             # the middle of a Hindi sentence.
             return _localise_keywords(
                 _localise_months(new.replace('₹₹', '₹'), lang), lang)
+    return None
+
+
+def translate_note(text, lang):
+    """Translate one generated salary note, or return it unchanged.
+
+    A note whose shape is not recognised — because the engine grew a new one —
+    comes back in English rather than being dropped or mangled.
+    """
+    if not text:
+        return text
+    said = _known_note(text, lang)
+    if said is not None:
+        return said
     return counted(text) if lang == DEFAULT_LANGUAGE else text
 
 
@@ -2574,7 +2582,19 @@ def translate_notes(text, lang):
     # split only where a full stop is followed by a space and a capital or a
     # digit — the shape every generated note starts with.
     parts = re.split(r'(?<=\.)\s+(?=[A-Z0-9])', text.strip())
-    return ' '.join(translate_note(p, lang) for p in parts)
+    said = []
+    while parts:
+        note, used = _known_note(parts[0], lang), 1
+        # A note can be two sentences: "Joined 10 Dec 2026. Paid for 4 attended
+        # day(s) from the joining date at ₹500/day." Cut in two there, neither
+        # half was a note any more, and a Hindi Payroll said both in English.
+        if note is None:
+            note, used = _known_note(' '.join(parts[:2]), lang), 2
+        if note is None:
+            note, used = translate_note(parts[0], lang), 1
+        said.append(note)
+        parts = parts[used:]
+    return ' '.join(said)
 
 
 

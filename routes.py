@@ -5724,6 +5724,20 @@ def mark_attendance():
 
     return redirect(redirect_target)
 
+def _paid_extra(first, last):
+    """Ids of the workers with a bonus, or other money added to their pay, that
+    counts in this month. Which month that is get_period_transactions says:
+    given before he joined it is in his first one, and from before his account
+    starts it is in the old balance already."""
+    return (db.session.query(WorkerTransaction.worker_id)
+            .join(Worker, Worker.id == WorkerTransaction.worker_id)
+            .filter(WorkerTransaction.status == 'active',
+                    WorkerTransaction.txn_type.in_(TRANSACTION_EARNING_TYPES),
+                    WorkerTransaction.date <= last,
+                    db.or_(WorkerTransaction.date >= first, Worker.join_date >= first),
+                    db.or_(Worker.account_from.is_(None), WorkerTransaction.date >= Worker.account_from)))
+
+
 def _build_payroll_rows(month, year):
     workers = roster_query().all()
     _, days_in_month = _cal.monthrange(year, month)
@@ -5739,7 +5753,8 @@ def _build_payroll_rows(month, year):
     #
     # Only the months he was actually part of: a worker who left in April
     # has no business cluttering December. Either he has attendance in this
-    # period, or a payroll row was already saved for it.
+    # period, or a payroll row was already saved for it, or there is something
+    # in it to be handed to him.
     on_roster = {w.id for w in workers}
     departed = (Worker.query
                 .filter(Worker.status != 'active')
@@ -5763,6 +5778,11 @@ def _build_payroll_rows(month, year):
                     db.and_(Worker.pay_type == 'project',
                             func.coalesce(Worker.account_from, Worker.join_date) >= start_date,
                             func.coalesce(Worker.account_from, Worker.join_date) <= end_date),
+                    # A bonus written after he had gone. His account and the
+                    # wages owed had it, and the screen it is paid from did not.
+                    # Money he took, or a wage handed over late, is nothing to
+                    # pay and does not bring him here.
+                    Worker.id.in_(_paid_extra(start_date, end_date)),
                 ))
                 .all())
     workers = workers + departed
@@ -5978,7 +5998,10 @@ def _build_payroll_rows(month, year):
             # ordinary month. In the first month of using this, when nobody
             # is marking attendance yet, every monthly worker draws a full
             # salary in silence.
-            'never_marked': not records and net_pay > 0.005,
+            #
+            # Of the pay for his days, then, not of a bonus: that is not paid
+            # for any day, and nobody has forgotten to mark one.
+            'never_marked': not records and net_pay > 0.005 and pay_summary['base_pay'] > 0.005,
             # He is off the active roster but this month is his, so
             # the screen says so rather than listing him as though
             # nothing had changed.
