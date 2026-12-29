@@ -189,7 +189,11 @@ def cut_off():
 
 
 def launch():
-    sh('monkey -p %s -c android.intent.category.LAUNCHER 1' % PKG)
+    # Once the emulator did not open it at all, and every screen was waited for in vain.
+    for _ in range(4):
+        sh('monkey -p %s -c android.intent.category.LAUNCHER 1' % PKG)
+        if until(lambda: sh('pidof ' + PKG, ok=True).strip(), 15):
+            return
 
 
 def internet(on):
