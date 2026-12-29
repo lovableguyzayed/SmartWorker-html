@@ -1,0 +1,265 @@
+<title>APK ki key</title>
+<meta name="claude:search" content="Makes the one signing key for the SmartWorker Android app inside the owner's own browser, so that a new APK goes over the old one. Four steps: make the key, save it as a file and have the saved file checked, put it into GitHub as a secret, and report its short code. A key and a tag with the code hang on a navy key board. Also called an APK keystore or app signing key generator.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Barlow:wght@400;500;600;700&amp;display=swap">
+<style>
+:root{color-scheme:light;--surface:#f3f5f8;--raised:#fff;--sunken:#e6ebf1;--line2:#8a9bb0;--ink:#0e1b2c;--muted:#4d5f75;--otext:#a64d00;--osoft:#fff0de;--good:#16753a;--goods:#e3f6ea;--bad:#b42323;--bads:#fde8e8;--band:#0e1b2c;--card:0 1px 2px #0e1b2c14,0 2px 8px #0e1b2c12;--ring:0 0 0 2px #fff,0 0 0 4px #a64d00}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--surface:#0e1b2c;--raised:#16283f;--sunken:#0a1522;--line2:#5d7ba0;--ink:#f2f5f9;--muted:#9fb0c4;--otext:#f7931e;--osoft:#3a2a14;--good:#4ade80;--goods:#123322;--bad:#ff7a7a;--bads:#3d1a1f;--band:#0a1522;--card:0 1px 0 #ffffff0a,0 2px 8px #0006;--ring:0 0 0 2px #0e1b2c,0 0 0 4px #f7931e}}
+:root[data-theme=dark]{color-scheme:dark;--surface:#0e1b2c;--raised:#16283f;--sunken:#0a1522;--line2:#5d7ba0;--ink:#f2f5f9;--muted:#9fb0c4;--otext:#f7931e;--osoft:#3a2a14;--good:#4ade80;--goods:#123322;--bad:#ff7a7a;--bads:#3d1a1f;--band:#0a1522;--card:0 1px 0 #ffffff0a,0 2px 8px #0006;--ring:0 0 0 2px #0e1b2c,0 0 0 4px #f7931e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--surface);color:var(--ink);font:400 17px/1.5 Barlow,"Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;overflow-wrap:break-word}
+h1,h2{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+p,ol,ul{margin:0;padding:0}
+.g{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1080px;margin:0 auto}
+.muted{color:var(--muted)}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:is(button,textarea,a,input):focus-visible{outline:0;box-shadow:var(--ring)}
+
+.band{background:var(--band);color:#f2f5f9;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 22px)}
+h1{font-size:clamp(42px,12vw,64px)}
+.lead{color:#c5d0dd;margin-top:6px;max-width:44ch}
+.board{display:block;width:100%;max-width:470px;height:auto;margin-top:10px}
+.board text{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-weight:700}
+main{padding-block:20px 56px}
+.cols{display:grid;gap:20px}
+.steps{list-style:none;display:grid;gap:12px;align-content:start}
+.steps li,.rules{background:var(--raised);border-radius:12px;box-shadow:var(--card);padding:16px}
+.steps li{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:12px;scroll-margin-top:12px}
+.n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;background:var(--sunken);color:var(--muted)}
+li[data-s=now] .n{background:#f7931e;color:#0e1b2c}
+li[data-s=done] .n{background:var(--good);color:var(--raised)}
+li[data-s=wait]{box-shadow:none;background:none;border:1.5px dashed var(--line2)}
+li[data-s=wait] h2{color:var(--muted)}
+h2{font-size:26px;line-height:36px}
+.steps li>div{grid-column:1/-1}
+.steps li>div>*,.rules>*+*{margin-top:14px}
+.say{font-weight:600}.say:empty{display:none}
+.say[data-t=good]{color:var(--good)}.say[data-t=bad]{color:var(--bad)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:10px 16px;border-radius:8px;border:1.5px solid var(--line2);font-size:18px;font-weight:600;line-height:1.2;text-align:center;color:inherit;text-decoration:none}
+.btn.go{background:#f7931e;border-color:#f7931e;color:#0e1b2c;font-weight:700}
+.btn:disabled{opacity:.55;cursor:default}
+label.btn{position:relative;overflow:hidden;cursor:pointer}
+label.btn input{position:absolute;inset:0;opacity:0;font-size:60px;cursor:pointer}
+label.btn:focus-within{box-shadow:var(--ring)}
+.txt{min-height:44px;padding:0;color:var(--otext);font-weight:600;text-decoration:underline;text-underline-offset:4px;text-align:left}
+textarea{display:block;width:100%;min-height:96px;padding:10px 12px;border-radius:6px;border:1.5px solid var(--line2);background:var(--surface);font-size:16px;resize:vertical}
+.k{background:var(--sunken);border-radius:4px;padding:1px 7px;font-weight:700;overflow-wrap:anywhere}
+.do{padding-left:1.25em}.do li{display:list-item;background:none;box-shadow:none;padding:5px 0;border-radius:0}
+.do li::marker{font-weight:700}.do .btn{margin-block:8px 6px}.do .say{display:block}.do .say:empty{display:none}
+.warn{background:var(--osoft);border-radius:8px;padding:12px}
+.quote{font-size:21px;font-weight:700;line-height:1.35;background:var(--sunken);border-radius:8px;padding:12px}
+.rules ul{padding-left:1.2em}.rules li{padding:5px 0}
+@media(min-width:860px){.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:end}.head>div{padding-bottom:28px}.board{margin:0 0 0 auto}.cols{grid-template-columns:minmax(0,7fr) minmax(0,4fr);align-items:start}main{padding-top:28px}}
+@media(prefers-reduced-motion:no-preference){#hung.new{animation:swing 1.5s ease-out;transform-origin:92px 30px}@keyframes swing{0%{transform:rotate(-13deg)}25%{transform:rotate(9deg)}50%{transform:rotate(-5deg)}75%{transform:rotate(2deg)}}html{scroll-behavior:smooth}}
+</style>
+
+<header class="band g"><div class="in head">
+ <div>
+  <h1>APK ki key</h1>
+  <p class="lead">SmartWorker ka har naya APK ab isi ek key se banega. Pehli baar purani app hatani padegi. Uske baad har naya APK seedhe upar lagega.</p>
+ </div>
+ <svg class="board" viewBox="0 0 340 178" role="img" aria-labelledby="pic"><title id="pic">Key tangne ka board</title>
+  <rect y="12" width="340" height="16" rx="3" fill="#1d3552"/><rect y="12" width="340" height="3" rx="1.5" fill="#33557f"/>
+  <g id="none" fill="none" stroke="#5d7ba0" stroke-width="2" stroke-dasharray="6 5"><circle cx="92" cy="66" r="24"/><circle cx="92" cy="66" r="11"/><path d="M87 90v78h10v-9h15v-11H97v-9h11v-11H97V90"/><rect x="150" y="62" width="176" height="66" rx="8"/></g>
+  <text id="nonesay" x="238" y="103" text-anchor="middle" font-size="24" fill="#9fb0c4">abhi nahi bani</text>
+  <g id="hung" hidden>
+   <path d="M100 48C140 34 158 60 167 95" fill="none" stroke="#c5d0dd" stroke-width="2.5"/>
+   <path fill="#a9b8c9" fill-rule="evenodd" d="M92 42a24 24 0 1 0 0 48a24 24 0 1 0 0-48m0 13a11 11 0 1 1 0 22a11 11 0 1 1 0-22"/><path fill="#a9b8c9" d="M87 88h10v40h11v11H97v9h15v11H97v9H87z"/>
+   <path fill="#f2f5f9" d="M87 88h4v80h-4z"/><path d="M71 66a21 21 0 0 1 21-21" fill="none" stroke="#f2f5f9" stroke-width="4" stroke-linecap="round"/><path fill="#7388a0" d="M108 128h2v11h-2zM112 148h2v11h-2z"/>
+   <rect x="150" y="66" width="176" height="66" rx="8" fill="#a85c06"/><rect x="150" y="62" width="176" height="66" rx="8" fill="#f7931e"/><path d="M158 64h160" stroke="#ffc27a" stroke-width="2.5" stroke-linecap="round"/><circle cx="167" cy="95" r="6" fill="#0a1522"/><path d="M161 95a6 6 0 0 1 12 0" fill="none" stroke="#a85c06" stroke-width="2"/>
+   <text id="tag" x="180" y="108" textLength="138" lengthAdjust="spacingAndGlyphs" font-size="36" fill="#0e1b2c"></text>
+  </g>
+  <path d="M92 16v16a10 10 0 0 0 20 0v-3" fill="none" stroke="#c5d0dd" stroke-width="5" stroke-linecap="round"/>
+ </svg>
+</div></header>
+
+<main class="g"><div class="in cols">
+<ol class="steps" id="steps">
+ <li id="s1"><span class="n" aria-hidden="true">1</span><h2 tabindex="-1">Key banao</h2>
+  <div id="fresh"><p>Key isi phone par banti hai. Ye page use kahin bhejta nahi, aur page band hote hi bhool jata hai.</p>
+   <button type="button" class="btn go" id="make">Key banao</button></div>
+  <div id="again"><p>Is phone par <b id="when"></b> ko ek key ban chuki hai: <b class="k" data-code></b></p>
+   <p><b>Dobara mat banao.</b> Apni save ki hui file kholo, kaam wahin se aage badhega.</p>
+   <label class="btn go">Meri file kholo<input type="file" id="f1" accept=".txt,text/plain"></label>
+   <button type="button" class="btn" id="put0">GitHub me daal chuka hoon</button>
+   <button type="button" class="txt" id="new">File kho gayi, nayi key banani hai</button>
+   <div class="warn" id="sure"><p><b>Key GitHub me daal di thi?</b> To nayi mat banao, purani wahan se chalti rahegi. Nayi tabhi banao jab file GitHub me daalne se pehle hi kho gayi ho.</p>
+    <p><button type="button" class="btn" id="yes">Haan, nayi key banao</button></p></div></div>
+  <p class="say" id="say1" role="status" style="grid-column:1/-1;margin-top:14px"></p></li>
+
+ <li id="s2"><span class="n" aria-hidden="true">2</span><h2 tabindex="-1">File save karo</h2>
+  <div><p>Poori key ek file me hai. Ye file aapke paas hamesha rehni chahiye. Dabane par <b>Save file</b> poochhe to use dabao.</p>
+   <button type="button" class="btn go" id="save">File save karo</button>
+   <p class="say" id="say2" role="status"></p>
+   <label class="btn" id="look">Save ki hui file jaancho<input type="file" id="f2" accept=".txt,text/plain"></label>
+   <button type="button" class="txt" id="nofile">File save nahi ho rahi?</button>
+   <div id="byhand"><button type="button" class="btn" id="copy2">Poori key copy karo</button>
+    <p style="margin-top:12px">Google Keep me naya note kholo, paste karo aur save karo. Phir us note se copy karke yahan paste karo, taaki jaanch ho jaye ki poori aayi.</p>
+    <textarea id="paste" aria-label="Note se copy ki hui key" placeholder="Yahan paste karo" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:12px"></textarea></div>
+   <p class="say" id="say2b" role="status"></p></div></li>
+
+ <li id="s3"><span class="n" aria-hidden="true">3</span><h2 tabindex="-1">GitHub me daalo</h2>
+  <div><p class="say" id="say3" role="status"></p>
+   <p class="warn" id="drive"><b>Pehle:</b> isi file ko Google Drive me bhi daal do. Drive kholo, <b>+</b>, <b>Upload</b>, phir <span class="k" data-file></span>. Phone kho jaye to bhi key bachi rahegi.</p>
+   <ol class="do">
+    <li>GitHub ka page kholo. Login maange to apne khaate <b>lovableguyzayed</b> se karo. Do khaane dikhenge: <b>Name</b> aur <b>Secret</b>.
+     <a class="btn" id="git" href="https://github.com/lovableguyzayed/SmartWorker-html/settings/secrets/actions/new">GitHub ka page kholo</a></li>
+    <li>Phir yahan wapas aao aur key copy karo.
+     <button type="button" class="btn go" id="copy3">Poori key copy karo</button>
+     <label class="btn go" id="open3">Key ke liye apni file kholo<input type="file" id="f3" accept=".txt,text/plain"></label>
+     <span class="say" id="say3c" role="status"></span></li>
+    <li>GitHub par <b>Name</b> me ye likho: <span class="k">APK_KEY</span></li>
+    <li><b>Secret</b> wale bade khaane me ungli daba kar rakho, phir <b>Paste</b>. Bahut lamba text aayega jo <b>SMARTWORKER-APK-KEY</b> se shuru hota hai. Kuch aur aaye to use mita kar yahan se dobara copy karo.</li>
+    <li>Neeche ka button <b>Add secret</b> dabao. List me <span class="k">APK_KEY</span> likha dikhega. Andar kya hai wo GitHub phir kabhi nahi dikhata, ye theek hai.</li></ol>
+   <button type="button" class="btn go" id="put">Ho gaya, APK_KEY dikh raha hai</button>
+   <p class="muted">404 dikhe to login nahi hua, ya khaata doosra hai. GitHub ki app khul jaye to Chrome me ye address kholo: github.com/lovableguyzayed/<wbr>SmartWorker-html/<wbr>settings/<wbr>secrets/<wbr>actions/<wbr>new</p></div></li>
+
+ <li id="s4"><span class="n" aria-hidden="true">4</span><h2 tabindex="-1">Chat me batao</h2>
+  <div><p>Claude ko chat me itna likh do:</p>
+   <p class="quote" id="msg"></p>
+   <button type="button" class="btn go" id="copy4">Ye message copy karo</button>
+   <p class="say" id="say4" role="status"></p>
+   <p>Ye code raaz nahi hai. Key raaz hai: use chat me mat daalna.</p>
+   <button type="button" class="txt" id="back">Wapas, GitHub wala kadam dekhna hai</button></div></li>
+</ol>
+
+<section class="rules"><h2>Is key ke 3 niyam</h2>
+ <ul><li><b>Kisi ko mat bhejo,</b> WhatsApp par bhi nahi. Jiske paas ye hai, wo aisi nakli SmartWorker bana sakta hai jo asli ke upar lag jaye.</li>
+  <li><b>File sambhal kar rakho.</b> GitHub key wapas nahi dikhata. Wahan se kabhi hat gayi aur file bhi na ho, to agla APK app hata kar hi lagega.</li>
+  <li><b>Ek hi baar banao.</b> Doosri key se bana APK purani app ke upar nahi lagta.</li></ul></section>
+</div></main>
+
+<script>{
+/* The key is made here, in this browser, and is sent nowhere. */
+const enc = new TextEncoder();
+const joined = (...parts) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+const der = (tag, ...parts) => { const body = joined(...parts), n = body.length, len = n < 128 ? [n] : n < 256 ? [129, n] : [130, n >> 8, n & 255]; return joined(Uint8Array.of(tag, ...len), body); };
+const seq = (...p) => der(0x30, ...p), b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 4096) s += String.fromCharCode(...u.subarray(i, i + 4096)); return btoa(s); };
+const hex = u => [...u].map(b => b.toString(16).padStart(2, '0')).join(''), sha = async u => new Uint8Array(await crypto.subtle.digest('SHA-256', u));
+const SHA256_RSA = Uint8Array.of(0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b, 0x05, 0x00);
+const NAME = seq(der(0x31, seq(Uint8Array.of(0x06, 0x03, 0x55, 0x04, 0x03), der(0x0c, enc.encode('SmartWorker')))));
+const day = d => d.toISOString().slice(0, 10).replaceAll('-', '') + '000000Z';
+const short = async cert => { const h = hex(await sha(cert)).toUpperCase(); return h.slice(0, 4) + '-' + h.slice(4, 8); };
+async function makeKey(now = new Date()) {
+  const pair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 4096, publicExponent: Uint8Array.of(1, 0, 1), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const key = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey)), pub = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
+  const serial = crypto.getRandomValues(new Uint8Array(16)); serial[0] = serial[0] & 0x7f | 0x40;
+  const from = new Date(now - 864e5), to = new Date(Date.UTC(from.getUTCFullYear() + 40, from.getUTCMonth(), 1));
+  /* A year before 2050 is written with two figures in a certificate, one after it with four. */
+  const about = seq(der(0x02, serial), SHA256_RSA, NAME, seq(der(0x17, enc.encode(day(from).slice(2))), der(0x18, enc.encode(day(to)))), NAME, pub);
+  const cert = seq(about, SHA256_RSA, der(0x03, Uint8Array.of(0), new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, about))));
+  const both = b64(key) + '.' + b64(cert);
+  return { text: 'SMARTWORKER-APK-KEY-1.' + both + '.' + hex(await sha(enc.encode(both))).slice(0, 8), code: await short(cert) };
+}
+/* The same reading as tools/sign_apk.py: spaces and line breaks do no harm, a lost letter does. */
+async function readKey(text) {
+  const t = text.replace(/[^!-~]+/g, '');
+  if (!t.includes('SMARTWORKER-APK-KEY-1')) throw 'Isme SmartWorker ki key nahi hai. Doosri file chuni gayi hai?';
+  const m = t.match(/SMARTWORKER-APK-KEY-1\.([A-Za-z0-9+/]+=*)\.([A-Za-z0-9+/]+=*)\.([0-9a-f]{8})(?![0-9a-f])/);
+  if (!m) throw 'Key adhoori hai, aakhri hissa nahi aaya. Phir se save ya copy karo.';
+  if (hex(await sha(enc.encode(m[1] + '.' + m[2]))).slice(0, 8) !== m[3]) throw 'Key beech me se bigad gayi hai. Phir se save ya copy karo.';
+  return { text: m[0], code: await short(Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))) };
+}
+
+const $ = id => document.getElementById(id), show = (id, yes) => { $(id).hidden = !yes; };
+const say = (id, text, tone = '') => { $(id).textContent = text; $(id).dataset.t = tone; };
+/* Only the code and the day are remembered, never the key. */
+const REMEMBER = 'apk-key-code';
+let was = null; try { was = JSON.parse(localStorage.getItem(REMEMBER)); } catch (_) {}
+if (!was || !/^[0-9A-F]{4}-[0-9A-F]{4}$/.test(was.code)) was = null;
+const remember = () => { was = { code: S.code, at: Date.now() }; try { localStorage.setItem(REMEMBER, JSON.stringify(was)); } catch (_) {} };
+const S = { key: null, code: '', saved: false, kept: false, put: false, how: '' };
+const step = () => S.put ? 4 : S.kept ? 3 : S.key ? 2 : 1;
+const fileName = () => 'smartworker-apk-key-' + S.code + '.txt';
+let last = 1;
+
+function draw(move) {
+  const now = step(), code = S.code || (was && was.code) || '';
+  for (let i = 1; i < 5; i++) {
+    const li = $('s' + i); li.dataset.s = i < now ? 'done' : i === now ? 'now' : 'wait'; li.setAttribute('aria-current', i === now ? 'step' : 'false');
+    li.querySelector('.n').textContent = i < now ? '\u2713' : i;
+    for (const part of li.querySelectorAll(':scope>div')) part.hidden = i !== now;
+  }
+  show('fresh', now === 1 && !was); show('again', now === 1 && !!was); show('say1', now === 1);
+  show('copy3', !!S.key); show('open3', !S.key); show('drive', S.how !== 'note');
+  $('save').classList.toggle('go', !S.saved); $('look').classList.toggle('go', S.saved);
+  document.querySelectorAll('[data-code]').forEach(e => { e.textContent = code; }); document.querySelectorAll('[data-file]').forEach(e => { e.textContent = fileName(); });
+  if (was) $('when').textContent = new Date(was.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  $('msg').textContent = 'Key daal di, code ' + code;
+  $('none').toggleAttribute('hidden', !!S.code); $('nonesay').toggleAttribute('hidden', !!S.code); $('hung').toggleAttribute('hidden', !S.code); $('tag').textContent = S.code; $('nonesay').textContent = was ? was.code : 'abhi nahi bani';
+  for (const id of ['none', 'nonesay', 'hung']) $(id).style.display = $(id).hasAttribute('hidden') ? 'none' : '';
+  $('pic').textContent = S.code ? 'Board par key tangi hai, tag par code ' + S.code : was ? 'Key tangne ka board, key ' + was.code + ' apni file me hai' : 'Key tangne ka board, key abhi nahi bani';
+  if (move && now !== last) { $('s' + now).scrollIntoView({ block: 'start' }); $('s' + now).querySelector('h2').focus({ preventScroll: true }); }
+  last = now;
+}
+
+async function make() {
+  if (!window.isSecureContext || !crypto.subtle) return say('say1', 'Is browser me key nahi ban sakti. Ye page Chrome me kholo.', 'bad');
+  for (const id of ['make', 'yes']) $(id).disabled = true;
+  say('say1', 'Ban rahi hai. Dheeme phone par 30 second tak lag sakte hain, page khula rakho.');
+  await new Promise(r => setTimeout(r, 60));
+  try {
+    const made = await makeKey(), read = await readKey(made.text);
+    if (read.code !== made.code) throw 0;
+    S.key = made; S.code = made.code; S.saved = S.kept = S.put = false; remember(); say('say1', '');
+    $('hung').classList.add('new'); draw(true);
+  } catch (_) { say('say1', 'Key nahi bani. Page dobara kholo aur phir koshish karo.', 'bad'); }
+  for (const id of ['make', 'yes']) $(id).disabled = false;
+}
+
+/* What comes back from the phone: the file, or the note. */
+async function back(text, where) {
+  let got; try { got = await readKey(text); } catch (why) { return say(where, typeof why === 'string' ? why : 'Ye file padhi nahi gayi.', 'bad'); }
+  if (S.key && got.code !== S.key.code) return say(where, 'Ye doosri key hai (' + got.code + '). Abhi wali ' + S.key.code + ' hai.', 'bad');
+  if (!S.key && was && got.code !== was.code && where !== 'say1') return say(where, 'Ye doosri key hai (' + got.code + '). Aapki ' + was.code + ' hai.', 'bad');
+  S.key = got; S.code = got.code; S.kept = true; S.how = where === 'say2b' && $('paste').value ? 'note' : 'file'; remember(); $('paste').value = '';
+  say(where, ''); draw(true); say('say3', 'Jaanch ho gayi: key poori aur sahi hai.', 'good');
+}
+for (const [id, where] of [['f1', 'say1'], ['f2', 'say2b'], ['f3', 'say3c']]) $(id).addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return;
+  if (file.size > 1e5) say(where, 'Ye wo file nahi hai. ' + (S.code ? fileName() : 'smartworker-apk-key') + ' chuno.', 'bad');
+  else await back(await file.text().catch(() => ''), where);
+  e.target.value = '';
+});
+$('paste').addEventListener('input', e => { if (e.target.value.trim()) back(e.target.value, 'say2b'); });
+
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} t.remove(); return ok;
+}
+const NOT = 'Copy nahi hua. Dobara dabao, ya ye page Chrome me kholo.';
+
+let downloads = null;
+(window.claude && claude.use ? claude.use('downloads') : Promise.resolve(null)).then(d => { downloads = d; }, () => {});
+const fileText = () => 'SmartWorker APK key  ' + S.code + '\r\n\r\nSmartWorker app ka har naya APK isi key se banta hai.\r\nIse kisi ko mat bhejo. Kho gayi to naya APK purani app ke upar nahi lagega.\r\nGitHub me iska naam APK_KEY hai. Neeche ki poori line wahan daalni hai.\r\n\r\n' + S.key.text + '\r\n';
+$('save').addEventListener('click', async () => {
+  const hand = why => { say('say2', why, 'bad'); show('byhand', true); };
+  if (!downloads) return hand('Yahan file save nahi ho sakti. Neeche se copy karke rakho.');
+  try {
+    await downloads.save({ filename: fileName(), data: fileText() });
+    S.saved = true; draw(); say('say2', fileName() + ' save hui. Phone ke Downloads me hogi. Ab neeche dabao aur wahi file chuno.', 'good');
+  } catch (e) {
+    if (e && e.code === 'declined') say('say2', 'File save nahi hui. Dobara dabao aur poochhe to haan karo.', 'bad');
+    else if (e && e.code === 'rate_limited') say('say2', 'Ek minute ruk kar dobara dabao.', 'bad');
+    else hand('Yahan file save nahi hui. Page Chrome me kholo, ya neeche se copy karke rakho.');
+  }
+});
+$('make').onclick = make; $('yes').onclick = make;
+$('new').onclick = () => { $('sure').hidden = !$('sure').hidden; };
+$('nofile').onclick = () => { $('byhand').hidden = !$('byhand').hidden; };
+$('copy2').onclick = async () => say('say2b', await copy(S.key.text) ? 'Copy ho gayi. Ab note me paste karo.' : NOT);
+$('copy3').onclick = async () => { const ok = await copy(S.key.text); say('say3c', ok ? 'Copy ho gayi. Ab GitHub par jakar paste karo.' : NOT, ok ? 'good' : 'bad'); };
+$('put').onclick = () => { S.put = true; draw(true); };
+$('put0').onclick = () => { S.code = was.code; S.kept = S.put = true; draw(true); };
+$('back').onclick = () => { S.put = false; say('say3', ''); say('say3c', ''); draw(true); };
+$('copy4').onclick = async () => {
+  const ok = await copy($('msg').textContent);
+  if (ok) S.key = null;                   /* and what was copied before, the key, is gone from the clipboard too */
+  say('say4', ok ? 'Copy ho gaya. Key is page se hat gayi. Ab chat me paste kar do.' : NOT, ok ? 'good' : 'bad');
+};
+$('sure').hidden = $('byhand').hidden = true;
+draw();
+}</script>

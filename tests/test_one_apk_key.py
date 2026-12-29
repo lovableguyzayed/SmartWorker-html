@@ -164,6 +164,36 @@ if shutil.which('apksigner') and shutil.which('zipalign'):
 else:
     print('  not tried: apksigner and zipalign are not on this machine')
 
+print('\n== the key as the owner\'s page makes it ==')
+# It cannot be changed once an APK is out with it, so it has to be right the first time.
+if shutil.which('node'):
+    made = subprocess.run(['node', os.path.join(ROOT, 'tests', 'page_key.mjs')], capture_output=True, text=True)
+    halves = read(made.stdout)
+    check('the script that signs reads it', isinstance(halves, tuple))
+    if isinstance(halves, tuple):
+        digest = hashlib.sha256(halves[1]).hexdigest()
+        check('the code on the page is the code here', made.stderr.strip(), S.code(digest))
+        at = os.path.join(room, 'page.crt')
+        with open(at, 'wb') as fh:
+            fh.write(halves[1])
+        about = subprocess.run(['openssl', 'x509', '-inform', 'DER', '-in', at, '-noout', '-text'], capture_output=True, text=True).stdout
+        check('a certificate for SmartWorker, 4096 bits', ('Subject: CN = SmartWorker' in about or 'Subject: CN=SmartWorker' in about, '(4096 bit)' in about), (True, True))
+        check('good for forty years, an app is updated for long', subprocess.run(
+            ['openssl', 'x509', '-inform', 'DER', '-in', at, '-noout', '-checkend', str(39 * 365 * 86400)], capture_output=True).returncode, 0)
+        pem = subprocess.run(['openssl', 'x509', '-inform', 'DER', '-in', at], capture_output=True).stdout
+        with open(at, 'wb') as fh:
+            fh.write(pem)
+        check('and signed by itself', subprocess.run(['openssl', 'verify', '-CAfile', at, at], capture_output=True).returncode, 0)
+        if shutil.which('apksigner') and shutil.which('zipalign'):
+            check('an APK is signed with it', signed(made.stdout, digest, 'page.apk'), (digest, True))
+else:
+    print('  not tried: node is not on this machine')
+with open(os.path.join(ROOT, 'tools', 'apk-ki-key.html'), encoding='utf-8') as fh:
+    page = fh.read()
+check('the page sends it nowhere and writes it down nowhere', re.findall(r'fetch\(|XMLHttpRequest|sendBeacon|WebSocket|sessionStorage|indexedDB|cookie', page) + [
+    kept for kept in re.findall(r'localStorage\.setItem\(([^)]*\)?)\)', page) if kept != 'REMEMBER, JSON.stringify(was)'], [])
+check('  but for its code and the day', 'was = { code: S.code, at: Date.now() };' in page)
+
 print('\n== the build ==')
 FLOWS = os.path.join(ROOT, '.github', 'workflows')
 texts = {name: open(os.path.join(FLOWS, name), encoding='utf-8').read() for name in os.listdir(FLOWS)}

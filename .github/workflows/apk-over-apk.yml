@@ -11,7 +11,9 @@ on:
     branches: ['claude/**']
     paths:
       - 'tools/sign_apk.py'
+      - 'tools/apk-ki-key.html'
       - 'tests/throwaway_key.py'
+      - 'tests/page_key.mjs'
       - 'tests/android/update.py'
       - '.github/workflows/apk-over-apk.yml'
   workflow_dispatch:
@@ -76,7 +78,9 @@ jobs:
           git checkout config.xml www/index.html
       - name: Sign them, one of them with two keys
         run: |
-          for k in one two; do python tests/throwaway_key.py > $k.key; done
+          # The one is made the way the owner's is, by the page's own code.
+          node tests/page_key.mjs > one.key
+          python tests/throwaway_key.py > two.key
           python tests/throwaway_key.py one.key 1.5.0.apk first.apk
           python tests/throwaway_key.py one.key 1.5.1.apk next.apk
           python tests/throwaway_key.py two.key 1.5.1.apk other.apk
