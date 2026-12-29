@@ -1,7 +1,13 @@
 name: Build Android APK
 
 # Builds the Cordova Android APK on GitHub's runners (which can reach the
-# Android SDK servers). Download the APK from the run's "Artifacts" section.
+# Android SDK servers), and signs it with the one key every APK is signed with,
+# so that a new one goes over the old one on the phone (tools/sign_apk.py).
+#
+# Two jobs on two machines. The first runs what others wrote, Cordova, Gradle
+# and their plugins, and has neither the key nor leave to write to this
+# repository. The second has both and runs nothing but GitHub's own actions,
+# Android's signing tool and our script.
 #
 # Optional input `app_url`: your deployed server URL (e.g.
 # https://smartworker-xyz.onrender.com). The APK is a thin shell that loads
@@ -39,10 +45,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Needed to publish the release at the end. The default token is
-    # read-only on a push, and `gh release create` fails without this.
     permissions:
-      contents: write
+      contents: read
     # Every successful build has taken under three minutes. GitHub's default
     # is six hours, and a job that is still running serves no logs at all —
     # so if one ever does wedge, the one thing needed to diagnose it only
@@ -124,25 +128,55 @@ jobs:
         # while it worked. It takes about 40 seconds.
         run: cordova platform add android@15 --no-telemetry --verbose
 
-      - name: Build debug APK
+      - name: Build the APK, unsigned
+        # A release build. The debug one it used to be let anybody with a cable
+        # read what the app keeps on the phone, wages among it.
         run: |
-          cordova build android --debug --no-telemetry
+          cordova build android --release --no-telemetry -- --packageType=apk
           # Cordova once left these out without a word, and no reminder came.
           grep -q ReminderReceiver platforms/android/app/src/main/AndroidManifest.xml
           grep -q ReminderJob platforms/android/app/src/main/AndroidManifest.xml
+          cp "$(find platforms/android -name '*-unsigned.apk' | head -1)" unsigned.apk
 
-      - name: Locate APK
-        id: apk
-        run: |
-          APK=$(find platforms/android -name "*.apk" | head -1)
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-          echo "Built: $APK"
+      - name: Hand it to the job that signs
+        uses: actions/upload-artifact@v5
+        with:
+          name: unsigned-apk
+          path: unsigned.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Needed to publish the release at the end. The default token is
+    # read-only on a push, and `gh release create` fails without this.
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: The APK from the first job
+        uses: actions/download-artifact@v5
+        with:
+          name: unsigned-apk
+
+      - name: Sign it with the one key
+        # The owner made the key and put it into the repository's Settings as
+        # the secret APK_KEY. This step alone is given it. With no key, or with
+        # another one, it stops here and nothing below is published.
+        id: signed
+        env:
+          APK_KEY: ${{ secrets.APK_KEY }}
+        run: python3 tools/sign_apk.py unsigned.apk SmartWorker.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v5
         with:
-          name: SmartWorker-debug-apk
-          path: ${{ steps.apk.outputs.path }}
+          name: SmartWorker-apk
+          path: SmartWorker.apk
           if-no-files-found: error
 
       - name: Publish the APK at one permanent link
@@ -162,24 +196,26 @@ jobs:
         #
         #   https://github.com/<owner>/<repo>/releases/latest/download/SmartWorker.apk
         #
-        # This is a debug build, signed with Android's debug key. It is for
-        # putting the app on a phone to try, not for the Play Store — that
-        # needs a release build signed with a key of your own.
         env:
           GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.signed.outputs.code }}
         run: |
           set -euo pipefail
-          cp "${{ steps.apk.outputs.path }}" SmartWorker.apk
           # || true because the first ever run has no release to delete, and
           # a missing one must not fail the build.
           gh release delete apk-latest --yes --cleanup-tag || true
           gh release create apk-latest SmartWorker.apk \
             --title "SmartWorker APK — latest" \
-            --notes "Debug build of $(git rev-parse --short HEAD), $(date -u +'%d %b %Y %H:%M UTC').
+            --notes "Build of $(git rev-parse --short HEAD), $(date -u +'%d %b %Y %H:%M UTC'), signed with key ${CODE}.
 
           Tap **SmartWorker.apk** below to install. Android will ask for
           permission to install from an unknown source — that is expected
           for an app that does not come from the Play Store.
+
+          If Android says **App not installed**, the SmartWorker on the phone
+          is from before this key. Open it with internet until nothing waits
+          on the phone, take a backup, remove it, and install this one. That
+          is once only: from now on a new APK goes over the old one.
 
           The app loads its data from the deployed server, so this file
           only needs replacing when the shell itself changes (the app URL,

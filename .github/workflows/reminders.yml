@@ -16,6 +16,7 @@ on:
       - 'reminders.py'
       - 'static/js/reminders.js'
       - 'tests/android/**'
+      - '!tests/android/update.py'      # apk-over-apk.yml
       - '.github/workflows/reminders.yml'
   workflow_dispatch:
     inputs:
@@ -59,11 +60,13 @@ jobs:
           sed -i 's~<application android:hardwareAccelerated="true"~<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"~' config.xml
           grep -n "localhost:5000\|usesCleartext" config.xml www/index.html
           cordova platform add android@15 --no-telemetry
-          cordova build android --debug --no-telemetry
+          # The same build people get, with a key that is forgotten afterwards.
+          cordova build android --release --no-telemetry -- --packageType=apk
           grep -q ReminderReceiver platforms/android/app/src/main/AndroidManifest.xml
           grep -q ReminderJob platforms/android/app/src/main/AndroidManifest.xml
-          cp $(find platforms/android -name "*.apk" | head -1) app.apk
           git checkout config.xml www/index.html
+          python tests/throwaway_key.py > trial.key
+          python tests/throwaway_key.py trial.key "$(find platforms/android -name '*-unsigned.apk' | head -1)" app.apk
       - name: Let the emulator use the processor
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

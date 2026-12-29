@@ -1,0 +1,95 @@
+name: A new APK over the old one
+
+# The one thing the key is for (tools/sign_apk.py), tried on an Android: a new
+# APK goes over one with the same key, and who was signed in, what waited on the
+# phone and the reminders are still there; it does not go over one with another
+# key. The two keys are made here and forgotten here. The real one is given to
+# nothing but the step that signs in build-apk.yml.
+
+on:
+  push:
+    branches: ['claude/**']
+    paths:
+      - 'tools/sign_apk.py'
+      - 'tests/throwaway_key.py'
+      - 'tests/android/update.py'
+      - '.github/workflows/apk-over-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      PICTURES: docs/apk-over-apk
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v5
+        with: { node-version: '22' }
+      - uses: actions/setup-python@v6
+        with: { python-version: '3.11' }
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with: { packages: 'platform-tools' }
+      - run: yes | sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.2' }
+      - run: npm install -g cordova@13
+      - run: pip install -r requirements.txt websocket-client
+      - name: Build three, for the server on this machine
+        # On this runner only: plain http to localhost, which the real app never uses.
+        run: |
+          sed -i 's~https://smartworker.onrender.com~http://localhost:5000~g' config.xml www/index.html
+          sed -i 's~<application android:hardwareAccelerated="true"~<application android:usesCleartextTraffic="true" android:hardwareAccelerated="true"~' config.xml
+          grep -n "localhost:5000\|usesCleartext" config.xml www/index.html
+          version() {
+            sed -i -E "s~(<widget id=\"com.smartworker.app\" version=\")[^\"]+~\1$1~" config.xml
+            grep "<widget id=\"com.smartworker.app\" version=\"$1\"" config.xml
+          }
+          made=platforms/android/app/build/outputs/apk
+          version 1.4.2
+          cordova platform add android@15 --no-telemetry
+          # The way every APK was made until now: a debug one, with a key Gradle
+          # makes up on whatever machine it is on.
+          cordova build android --debug --no-telemetry
+          cp $made/debug/app-debug.apk old.apk
+          for v in 1.5.0 1.5.1; do
+            version $v
+            cordova build android --release --no-telemetry -- --packageType=apk
+            cp $made/release/app-release-unsigned.apk $v.apk
+          done
+          git checkout config.xml www/index.html
+      - name: Sign two with one key, and one of them with another
+        run: |
+          for k in one two; do python tests/throwaway_key.py > $k.key; done
+          python tests/throwaway_key.py one.key 1.5.0.apk first.apk
+          python tests/throwaway_key.py one.key 1.5.1.apk next.apk
+          python tests/throwaway_key.py two.key 1.5.1.apk other.apk
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Put one over the other
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb root
+            (python tests/android/serve.py > server.log 2>&1 &)
+            sleep 8
+            python tests/android/update.py ${{ env.PICTURES }} 2>&1 | tee run.log; grep -q "passed" run.log && ! grep -q "  FAIL " run.log || touch failed
+      - name: Keep the pictures
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add $PICTURES && git commit -m "Pictures of a new APK over the old one [skip ci]"
+          for n in 1 2 3 4; do git pull --rebase --autostash origin ${GITHUB_REF_NAME} && git push origin HEAD:${GITHUB_REF_NAME} && break; sleep $((n * 5)); done
+          test ! -f failed

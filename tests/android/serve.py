@@ -101,6 +101,13 @@ def move(seconds):
     return timeutil.now_ist().isoformat()
 
 
+@app.route('/_test/marks')
+def marks():
+    """Today in the first business: {worker: how many marks}."""
+    return dict(db.session.execute(db.text('SELECT worker_id, COUNT(*) FROM attendance_records WHERE account_id = :a '
+                                           'AND date = :d GROUP BY worker_id'), {'a': A, 'd': today_ist().isoformat()}).all())
+
+
 @app.after_request
 def told(res):
     if res.mimetype == 'text/html':

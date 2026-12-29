@@ -50,3 +50,12 @@ cookies.txt
 *.zip
 *.db
 instance/
+
+# The key every APK is signed with. The owner keeps it; GitHub holds it as the
+# secret APK_KEY (tools/sign_apk.py).
+smartworker-apk-key*
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pk8
