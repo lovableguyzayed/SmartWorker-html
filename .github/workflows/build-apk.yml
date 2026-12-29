@@ -164,6 +164,11 @@ jobs:
         with:
           name: unsigned-apk
 
+      - name: Android's own signing tools
+        # They come with GitHub's machine. Seen to before the key is asked for,
+        # so that a machine without them does not look like a wrong key.
+        run: python3 tools/sign_apk.py --tools
+
       - name: Sign it with the one key
         # The owner made the key and put it into the repository's Settings as
         # the secret APK_KEY. This step alone is given it. With no key, or with
