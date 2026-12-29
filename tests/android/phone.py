@@ -189,11 +189,14 @@ def cut_off():
 
 
 def launch():
-    # Once the emulator did not open it at all, and every screen was waited for in vain.
-    for _ in range(4):
-        sh('monkey -p %s -c android.intent.category.LAUNCHER 1' % PKG)
+    """An emulator that has only just been turned on may need minutes for it. Twice it did
+    not open the app at all, and every screen was then waited for in vain, half an hour long."""
+    for n in range(20):
+        said = sh('monkey -p %s -c android.intent.category.LAUNCHER 1' % PKG, ok=True)
         if until(lambda: sh('pidof ' + PKG, ok=True).strip(), 15):
             return
+        print('    not open yet, %d: %s' % (n + 1, ' '.join(said.split())[-160:]), flush=True)
+    raise SystemExit('The app does not open on this emulator. Nothing was looked at.')
 
 
 def internet(on):
