@@ -18,7 +18,7 @@ import models as m  # noqa: E402
 import reminders  # noqa: E402
 import timeutil  # noqa: E402
 import routes as R  # noqa: E402
-from flask import request  # noqa: E402
+from flask import jsonify, request  # noqa: E402
 from app import app, db, in_native_shell  # noqa: E402
 from timeutil import now_ist, today_ist  # noqa: E402
 
@@ -99,6 +99,13 @@ def move(seconds):
     Clock.ahead = timedelta(seconds=seconds)
     reminders._KEPT.clear()
     return timeutil.now_ist().isoformat()
+
+
+@app.route('/_test/money/<int:after>')
+def written(after):
+    """What money was written after that number: [[number, worker, kind, sum, day]]"""
+    return jsonify([[t.id, t.worker_id, t.txn_type, t.amount, t.date.isoformat()] for t in m.WorkerTransaction.query.execution_options(
+        include_all_tenants=True).filter(m.WorkerTransaction.id > after).order_by(m.WorkerTransaction.id)])
 
 
 @app.after_request

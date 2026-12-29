@@ -291,5 +291,19 @@ function editTxn(id, workerId, type, amount, date, description, mode, reference)
     document.getElementById('txn-reference').value = reference || '';
     document.getElementById('txn-modal').classList.remove('hidden');
 }
+// "Another day or type", pressed in the small box over the list of workers
+// (quickmoney.js): the same worker, and what was chosen there, in this form.
+(function () {
+    var from = null;
+    try {
+        from = JSON.parse(sessionStorage.getItem('money-for'));
+        sessionStorage.removeItem('money-for');
+    } catch (e) { /* nothing is remembered: the + opens it, as always */ }
+    if (!from || Date.now() - from.at > 60 * 1000) return;
+    openTxnModal();
+    document.getElementById('txn-worker').value = from.worker;
+    document.getElementById('txn-type').value = from.type;
+    document.getElementById('txn-amount').value = from.amount;
+})();
 </script>
 {% endblock %}

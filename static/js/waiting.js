@@ -486,10 +486,10 @@
         arrived.push(item);
     };
 
-    /* Ask for this screen again, and for the two kept ones that show the
-     * entry, so that none of them says less than the phone just did. */
+    /* Ask for this screen again, and for the kept ones that show the entry, so
+     * that none of them says less than the phone just did. */
     window.askAgain = function () {
-        ['/dashboard', '/transactions', '/attendance'].concat(newMen(arrived).length ? ['/workers'] : []).forEach(function (path) {
+        ['/dashboard', '/transactions', '/attendance', '/workers'].forEach(function (path) {
             if (path !== location.pathname) {
                 fetch(path, { credentials: 'same-origin', headers: { Accept: 'text/html' } }).catch(function () {});
             }
