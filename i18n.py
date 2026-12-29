@@ -310,6 +310,20 @@ TRANSLATIONS = {
         '{who}: {sum}. This is more than one month of pay ({month}). Is the sum right?':
             '{who}: {sum}। यह एक महीने की कमाई ({month}) से ज़्यादा है। रक़म सही है?',
         '{who}: {sum}. Is the sum right?': '{who}: {sum}। रक़म सही है?',
+        # The same money once more (routes.already_written). {by} is
+        # " (by Vikram, 10:05 AM)", or nothing on a phone with no signal.
+        '{who}: {sum}, {what}. The same is already written for today{by}. Write it again?':
+            '{who}: {sum}, {what}। यही आज पहले से लिखा है{by}। दोबारा लिखें?',
+        '{who}: {sum}, {what}. The same is already written for {day}{by}. Write it again?':
+            '{who}: {sum}, {what}। यही {day} को पहले से लिखा है{by}। दोबारा लिखें?',
+        'by you': 'आपने',
+        'by %(name)s': '%(name)s ने',
+        'The same money written twice?': 'एक ही पैसा दो बार लिखा गया?',
+        'The worker, the day, the type and the sum are the same. If it is the same money, cancel one.':
+            'मज़दूर, दिन, किस्म और रक़म, सब वही है। यह एक ही बार का पैसा है तो एक रद्द करें।',
+        'Cancel one': 'एक रद्द करें',
+        'Both are right': 'दोनों सही हैं',
+        'All are right': 'सब सही हैं',
         'It is the only copy if the server is lost.': 'सर्वर ख़राब हुआ तो यही कॉपी काम आएगी।',
         'It lets you back in if you forget your password. Write it on paper.':
             'पासवर्ड भूल जाएँ तो इससे वापस आ सकेंगे। काग़ज़ पर लिख लें।',
@@ -491,6 +505,11 @@ TRANSLATIONS = {
         'Last day not written: %(who)s': 'आख़िरी दिन नहीं लिखा: %(who)s',
         'No pay rate: %(who)s': 'रेट नहीं लिखा: %(who)s',
         'Took more than earned: %(who)s': 'कमाई से ज़्यादा लिया: %(who)s',
+        'The same money written twice': 'एक ही पैसा दो बार लिखा गया',
+        'Written twice? %(who)s': 'दो बार लिखा गया? %(who)s',
+        '%(sum)s, %(what)s, %(day)s. If it is the same money, cancel one.':
+            '%(sum)s, %(what)s, %(day)s। यह एक ही बार का पैसा है तो एक रद्द करें।',
+        'Look at each. Where it is the same money, cancel one.': 'एक-एक देखें। जहाँ एक ही बार का पैसा है, वहाँ एक रद्द करें।',
         'A month may have been paid twice': 'शायद किसी महीने का पैसा दो बार गया',
         'Payments the worker has not confirmed: %(n)s': 'मज़दूर ने नहीं माने: %(n)s भुगतान',
         'No recovery code for a forgotten password': 'पासवर्ड भूलने का रिकवरी कोड नहीं बना',
@@ -2727,6 +2746,7 @@ FLASH_MESSAGES = {
             'सेव हो गया: महीने वाले को न आने पर भी पूरी तनख़्वाह मिलेगी।',
         'The last day cannot be in the future.': 'आख़िरी दिन आगे की तारीख़ का नहीं हो सकता।',
         'Written down. The app will not remind you of the database again.': 'लिख लिया। अब ऐप डेटाबेस की याद नहीं दिलाएगी।',
+        'It stays as it is. You will not be asked about it again.': 'जैसा है वैसा ही रहेगा। इसके बारे में फिर नहीं पूछा जाएगा।',
         'Last day saved.': 'आख़िरी दिन सेव हो गया।',
         'Write their last day first, or their salary will be paid for the time they were away.':
             'पहले आख़िरी दिन लिखें, वरना जितने दिन वे नहीं थे उनकी भी तनख़्वाह जुड़ेगी।',

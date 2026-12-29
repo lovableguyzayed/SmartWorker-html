@@ -27,6 +27,7 @@ function openSyncDB() {
 const ONCE_HEADER = 'X-Once';
 const WAITED_HEADER = 'X-Waited';
 const CAN_WAIT_HEADER = 'X-Can-Wait';
+const CAN_ASK_HEADER = 'X-Can-Ask';
 
 function newRef() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -766,7 +767,8 @@ function entryLabel(url, body) {
   let who = '';
   if (id) {
     const row = document.querySelector(`.ep-row[data-worker="${CSS.escape(id)}"] .ep-name`);
-    const option = document.querySelector(`select[name=worker_id] option[value="${CSS.escape(id)}"]`);
+    const option = document.querySelector(`select[name=worker_id] option[value="${CSS.escape(id)}"],
+      #dv-txn-worker option[value="${CSS.escape(id)}"]`);
     const card = [...document.querySelectorAll('input[name=worker_id]')]
       .filter((input) => input.value === id)
       .map((input) => input.closest('[data-worker-name]')).find(Boolean);
@@ -851,6 +853,7 @@ async function keepUnsentForm(href, body, form) {
     unanswered.delete(key);
     return;
   }
+  if (!(await sureOnPhone(path, body))) return;
   await keepOnPhone(path, body, ref, unanswered.get(key).at);
   unanswered.delete(key);
   // Left filled in and open, the form asks to be sent again.
@@ -1044,7 +1047,8 @@ function entryKey(path, body) {
   const pairs = body instanceof FormData || body instanceof URLSearchParams
     ? [...body.entries()] : [...new URLSearchParams(body || '').entries()];
   return path + '?' + JSON.stringify(pairs
-    .filter(([name]) => name !== 'csrf_token')
+    // The yes to "written already" does not make it another entry.
+    .filter(([name]) => name !== 'csrf_token' && name !== 'again')
     // No photo chosen is a file as well, made anew with the time of each look
     // at it: the same worker, saved again, was another entry, and was added twice.
     .map(([name, v]) => [name, v instanceof File ? v.size && [v.name, v.size, v.lastModified] : v]));
@@ -1056,6 +1060,66 @@ function refForEntry(key) {
   const ref = newRef();
   unanswered.set(key, { ref, at: Date.now() });
   return ref;
+}
+
+/* The same money once more: this worker, this day, this kind, this sum.
+ *
+ * A mukadam gave an advance and wrote it, the owner heard of it and wrote it
+ * too, and twice as much was cut from the wages. The server knows, writes
+ * nothing, and answers with the question (already_written in routes.py). A yes
+ * goes with the entry, under the number it had, and stays with it if it ends up
+ * waiting on this phone. It is of those that are there now: 'again' says how
+ * many. After a no nothing was written, and the form is as it was filled in.
+ *
+ * Asked between two sendings, not within one: its time runs on meanwhile. */
+async function orAsk(send, init) {
+  if (!init.body || !init.body.set) return send(init);
+  init.headers.set(CAN_ASK_HEADER, '1');
+  for (;;) {
+    const res = await send(init);
+    const said = res.status === 409 && await res.clone().json().catch(() => null);
+    if (!said || !said.ask) return res;
+    if (!window.confirm(said.ask)) return declined();
+    init.body.set('again', said.same);
+  }
+}
+
+function declined() {
+  return new Response(JSON.stringify({ success: false, declined: true, messages: [] }),
+    { status: 200, headers: { 'Content-Type': 'application/json', 'X-Declined': '1' } });
+}
+
+/* The same question with no signal, from what is on this phone: the entries
+ * still waiting here, and those the server had when the screen was drawn
+ * (templates/_money_lately.html). What another phone has written since is not
+ * known here. The server finds it when this arrives, and tells the owner. */
+const MONEY = ['/api/worker_transaction', '/api/attendance/transaction', '/transactions/save', '/me/team/transaction'];
+
+async function sureOnPhone(path, body) {
+  const said = new URLSearchParams(body);
+  if (!MONEY.includes(path) || said.get('again')) return true;
+  const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);      // in India
+  const as = (who, kind, sum, day) => [who, kind, Math.round(sum * 100), day || today].join('|');
+  const of = (one) => as(one.get('worker_id'), one.get('txn_type'), one.get('amount'), one.get('date'));
+  const waiting = (await entriesHere()).waiting.filter((item) => MONEY.includes(item.url))
+    .map((item) => of(new URLSearchParams(item.body)));
+  const drawn = document.getElementById('money-lately');
+  const there = drawn ? JSON.parse(drawn.dataset.lately).map((one) => as(...one)) : [];
+  const same = waiting.concat(there).filter((one) => one === of(said)).length;
+  if (!same) return true;
+
+  const sum = Number(said.get('amount'));
+  const day = said.get('date') || today;
+  const kinds = JSON.parse(document.getElementById('offline-indicator').dataset.money);
+  const sure = window.confirm(syncText(day === today ? 'sameToday' : 'sameDay',
+    '{who}: {sum}, {what}. The same is already written for {day}. Write it again?')
+    .replace('{who}', entryLabel(path, body).who.replace(/\s*\([^)]*\)\s*$/, ''))
+    .replace('{sum}', '₹' + sum.toLocaleString('en-IN', { minimumFractionDigits: sum % 1 ? 2 : 0, maximumFractionDigits: 2 }))
+    .replace('{what}', (kinds[said.get('txn_type')] || [])[1] || '')
+    .replace('{day}', new Date(day + 'T00:00').toLocaleDateString(document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long' }))
+    .replace('{by}', ''));
+  if (sure && body.set) body.set('again', same);
+  return sure;
 }
 
 /* Which other writes carry a number while there is a signal: every form the
@@ -1072,8 +1136,8 @@ async function fetchOnce(nativeFetch, url, path, init, headers) {
   if (canWait(path, init.body)) {
     if (await mustWait(path, init.body)) throw new TypeError('others are waiting');
     headers.set(CAN_WAIT_HEADER, '1');
-    const answer = await fetchWithin(nativeFetch, url,
-      Object.assign({}, init, { headers }), TAP_LIMIT_MS);
+    const answer = await orAsk((now) => fetchWithin(nativeFetch, url, now, TAP_LIMIT_MS),
+      Object.assign({}, init, { headers }));
     if (await wantsSignIn(answer)) throw new TypeError('sign in first');
     if (answer.status < 500) unanswered.delete(key);
     return answer;
@@ -1082,9 +1146,8 @@ async function fetchOnce(nativeFetch, url, path, init, headers) {
   // a weak line may honestly take longer than any limit.
   const withFile = init.body instanceof FormData
     && [...init.body.values()].some((v) => v instanceof File && v.size);
-  const sending = Object.assign({}, init, { headers });
-  const res = await (withFile ? nativeFetch(url, sending)
-    : fetchWithin(nativeFetch, url, sending, SEND_LIMIT_MS));
+  const res = await orAsk((now) => (withFile ? nativeFetch(url, now)
+    : fetchWithin(nativeFetch, url, now, SEND_LIMIT_MS)), Object.assign({}, init, { headers }));
   // A 5xx is often the host answering for a server that did not, which says
   // nothing about whether the entry was saved.
   if (res.status < 500) {
@@ -1134,14 +1197,15 @@ function interceptOfflineFetch() {
       headers.set(ONCE_HEADER, ref);
       headers.set(CAN_WAIT_HEADER, '1');
       try {
-        const res = await fetchWithin(nativeFetch, url,
-          Object.assign({}, init, { headers }), TAP_LIMIT_MS);
+        const res = await orAsk((now) => fetchWithin(nativeFetch, url, now, TAP_LIMIT_MS),
+          Object.assign({}, init, { headers }));
         if (!(await wantsSignIn(res))) {
           if (res.status < 500) unanswered.delete(key);
           return res;
         }
       } catch (_) { /* no answer: it goes on the phone */ }
     }
+    if (!(await sureOnPhone(path, init.body))) return declined();
     const saved = await keepOnPhone(path, init.body, ref, tappedAt);
     unanswered.delete(key);
     return queuedResponse(saved);

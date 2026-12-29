@@ -264,6 +264,7 @@
 
 <div id="day-marks" hidden data-day="{{ today.isoformat() }}" data-today="{{ today.isoformat() }}" data-live="1"
      data-marks='{{ day_marks|tojson }}'></div>
+{% include '_money_lately.html' %}
 <main class="p-4 pb-8 space-y-4">
     <!-- Camera -->
     <section class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">

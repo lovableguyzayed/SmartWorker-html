@@ -1,0 +1,4 @@
+{# The money of the last three days, on every screen it is written on. The phone
+   looks here, with no signal, whether the same is written already
+   (static/js/offline-sync.js, sureOnPhone). #}
+<div id="money-lately" hidden data-lately='{{ money_lately()|tojson }}'></div>
