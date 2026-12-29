@@ -242,7 +242,7 @@ print('\n== two phones in the same moment ==')
 # Both would look before either had written. On the live database the second waits
 # for the first, for this worker only; SQLite has no such lock and writes one after
 # another. So it is seen here that it is asked for, and it was tried on Postgres:
-# with it 30 of 30 were asked about, without it none.
+# with it 30 of 30 were asked about, without it one or none.
 locks = []
 
 
