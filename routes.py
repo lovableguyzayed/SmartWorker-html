@@ -9968,8 +9968,9 @@ def ask_above(worker):
 #: could be asked about. It is a card behind the bell and no line in the list.
 TWICE = 'twice:'
 
-#: `entries`, the same money each, and since when the owner has been told.
-Twice = namedtuple('Twice', 'entries since')
+#: `entries`, the same money each; which of them is to go if it was given once;
+#: and since when the owner has been told.
+Twice = namedtuple('Twice', 'entries spare since')
 
 #: The question, on the phone too, where it is asked with no signal and so with
 #: nothing in {by} (templates/base.html, offline-sync.js).
@@ -10046,7 +10047,10 @@ def written_twice():
         txn = tenant_get(WorkerTransaction, parse_int(note.category[len(TWICE):], 0))
         same = same_money(txn.worker_id, txn.txn_type, txn.amount, txn.date) if txn and txn.status == 'active' else []
         if len(same) > 1:
-            found[same[0].id] = Twice(same, note.created_at)
+            # Not the one the worker says they received, nor one that can be found
+            # at the bank, while there is another. Then the later one.
+            spare = min(same, key=lambda t: (t.is_acknowledged, bool(t.reference_no), -t.id))
+            found[same[0].id] = Twice(same, spare, note.created_at)
     return list(found.values())
 
 
@@ -10407,7 +10411,7 @@ def group_notifications(items, today):
 @admin_required
 def notifications():
     items = listed_notes().order_by(Notification.created_at.desc()).limit(100).all()
-    return render_template('notifications.html',
+    return render_template('notifications.html', payment_modes=PAYMENT_MODE_LABELS,
                            notifications=items, **bell_notices(),
                            groups=group_notifications(items, today_ist()))
 

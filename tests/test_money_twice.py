@@ -134,7 +134,7 @@ def send(c, path=QUICK, can_ask=True, ref=None, **form):
     return r, (r.get_json(silent=True) or {}).get('ask')
 
 
-words = lambda page: html.unescape(re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', re.sub(r'(?s)<script.*?</script>|<style.*?</style>', '', page)))).strip()
+words = lambda page: re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'(?s)<script.*?</script>|<style.*?</style>', '', page)))).strip()
 
 
 def cards(c):
@@ -324,6 +324,14 @@ with app.app_context():
     db.session.get(m.WorkerTransaction, theirs, execution_options=ALL).acknowledged_at = now_ist()
     db.session.commit()
 check('the one the worker says they received is not the one to go', [c[1] < theirs for c in cards(owner)], [True])
+owner.post('/notifications/twice/%d' % theirs)
+cash, bank = put(amount=5000, payment_mode='cash'), put(amount=5000, payment_mode='upi', reference_no='441233445566')
+with app.app_context():
+    db.session.add(m.Notification(account_id=A, title='The same money written twice', body='x', category='twice:%d' % bank))
+    db.session.commit()
+check('nor one that can be found at the bank, and how it was paid is there to be seen', [(re.sub('.*? 1[.] ', '1. ', c[0]), c[1]) for c in cards(owner)],
+      [('1. by Zz Mukadam, 10:05 AM, Cash 2. by Zz Mukadam, 10:05 AM, UPI 441233445566 Cancel one Both are right', cash)])
+owner.post('/notifications/twice/%d' % bank)
 with app.app_context():
     db.session.add(m.Notification(account_id=B, title='Zz their own', body='x', category='attendance'))
     db.session.commit()
@@ -488,14 +496,15 @@ with sync_playwright() as p:
         tab.asked.clear()
         tab.answer = False
         fill(tab, '700')
-        was = tab.url
+        was, notes = tab.url, tab.locator('.sync-toast, .ep-toast, .scan-toast, #flash-messages .alert')
+        said = notes.all_inner_texts()
         tab.locator(button).tap()
         check('%s: it is asked' % name, (until(tab, lambda: tab.asked), tab.asked),
               (True, ['Zz Ramu: ₹700, %s. The same is already written for today (by %s, TIME). Write it again?' % (KIND[kind], writer)]))
         tab.wait_for_timeout(400)
         # Nor is anything said, where somebody has just said no.
         check('  no: nothing is written, and what was typed is there', (len(money()), typed(tab, field), tab.locator(still).is_visible(), tab.url, waiting(tab),
-              tab.locator('.sync-toast, .ep-toast, .scan-toast, #flash-messages .alert').all_inner_texts()), (1, '700', True, was, 0, []))
+              [note for note in notes.all_inner_texts() if note not in said]), (1, '700', True, was, 0, []))
         tab.answer = True
         tab.locator(button).tap()
         check('  pressed again, yes: it is, once', (until(tab, lambda: len(money()) == 2), len(tab.asked)), (True, 2))

@@ -422,9 +422,9 @@ def new_men(p):
 
 
 def twice(p):
-    """The same money written by two people, where nobody could be asked: it had
-    waited on a phone. The same day, and once a day for a week; after that
-    stuck_work() goes on saying it."""
+    """The same money written twice, where nobody could be asked: it had waited on
+    a phone. The same day, and once a day for a week; after that stuck_work()
+    goes on saying it."""
     new = [s for s in R.written_twice() if s.since >= p.now - timedelta(days=7)]
     if not new:
         return
