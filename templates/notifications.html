@@ -29,6 +29,23 @@
         {% with closing = database_closing, backup_here = true %}{% include '_database_closing.html' %}{% endwith %}
     </section>
     {% endif %}
+    {% if new_men %}
+    <section data-new-men class="bg-white rounded-2xl shadow border-2 border-amber-200 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('New worker: write the pay rate') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('They are at work, and their days add no money until you write it. It counts from their first day.') }}</p>
+        {% for man in new_men[:8] %}
+        <a href="{{ url_for('edit_worker', worker_id=man.id) }}"
+           class="tap-target w-full flex items-center justify-between gap-3 border-2 border-accent p-3 rounded-xl mt-3">
+            <span class="min-w-0">
+                <span class="block text-sm font-semibold text-gray-800 break-words">{{ man.full_name }}</span>
+                <span class="block text-xs text-gray-600">{{ man.worker_id }} · {{ man.join_date|ldate('%d %b %Y') }}</span>
+            </span>
+            <span class="text-sm font-medium text-accent shrink-0">{{ _('Write it') }}</span>
+        </a>
+        {% endfor %}
+        {% if new_men|length > 8 %}<p class="text-sm text-gray-600 mt-3">{{ _('and %n more')|replace('%n', new_men|length - 8) }}</p>{% endif %}
+    </section>
+    {% endif %}
     {% if backup_due %}
     <section data-backup-due class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
         <h2 class="text-base font-semibold text-gray-800">{{ _('Take a backup') }}</h2>
@@ -134,7 +151,7 @@
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}
-    {% elif not (database_closing or backup_due or needs_recovery_code or absence_not_asked or rates_changed or shift_not_written) %}
+    {% elif not (database_closing or new_men or backup_due or needs_recovery_code or absence_not_asked or rates_changed or shift_not_written) %}
     <div class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-bell-slash text-3xl text-gray-500"></i>

@@ -769,7 +769,7 @@
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Effective Date') }}</label>
                     <input type="date" name="effective_date" class="w-full p-3 border border-lightGray rounded-xl">
-                    <p id="mod-rate-note" class="text-xs text-gray-600 mt-1">{{ _('A new rate counts from this day. The days before it stay as they were. Empty: from today.') }}</p>
+                    <p id="mod-rate-note" class="text-xs text-gray-600 mt-1">{{ _('No pay rate has been written yet. Empty: it counts from the first day.') if first_rate else _('A new rate counts from this day. The days before it stay as they were. Empty: from today.') }}</p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">{{ _('Notes') }}</label>

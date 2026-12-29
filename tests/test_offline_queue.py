@@ -235,6 +235,11 @@ try:
             pg.wait_for_timeout(250)
         check('coming back to the app drained it', count(NOTE_POCKET), 1)
         check('exactly once', count(NOTE_POCKET), 1)
+        # Written on the server a moment before the phone hears that it was.
+        for _ in range(20):
+            if not pg.evaluate(QUEUE_LEN):
+                break
+            pg.wait_for_timeout(250)
         check('and the queue is empty', pg.evaluate(QUEUE_LEN), 0)
 
         # ------------------------------------------------------------------

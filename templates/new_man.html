@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}{{ _('New worker') }} - SmartWorker{% endblock %}
+
+{% block content %}
+{# What a munshi knows of a new worker at the gate. The rest, and the pay, is
+   written by the owner (new_man_by_munshi in routes.py). The boxes have the
+   names of the owner's form, edit_worker.html, so with no signal it is kept on
+   the phone, put right and sent in the same way (offline-sync.js). #}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 rounded-b-3xl shadow-xl">
+    <div class="flex items-center space-x-4">
+        <a aria-label="{{ _('Back') }}" href="{{ url_for('attendance') }}" class="icon-btn bg-white/10 backdrop-blur-sm shrink-0">
+            <i class="fa-solid fa-arrow-left text-lg"></i>
+        </a>
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold">{{ _('New worker') }}</h1>
+            <div class="text-sm opacity-90">{{ _('The owner will write the pay.') }}</div>
+        </div>
+    </div>
+</header>
+
+<main class="p-4 pb-8">
+    <form id="worker-form" method="POST" data-then="{{ url_for('attendance') }}"
+          class="flex flex-col gap-4 bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {# For the list on the phone, while it waits. The server goes by the day it was pressed. #}
+        <input type="hidden" name="join_date" value="{{ today.isoformat() }}">
+        <div>
+            <label for="new-man-name" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Full Name') }}</label>
+            <input type="text" id="new-man-name" name="full_name" maxlength="100" required autocomplete="off" autocapitalize="words"
+                   class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+        </div>
+        <div>
+            <label for="new-man-phone" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Mobile number') }}</label>
+            <input type="tel" id="new-man-phone" name="phone" maxlength="20" required autocomplete="off"
+                   class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+            <p class="text-sm text-gray-600 mt-1">{{ _('No phone? Write the number of somebody at home.') }}</p>
+        </div>
+        {% if places|length > 1 %}
+        <div>
+            <label for="new-man-place" class="block text-sm font-medium text-gray-700 mb-2">{{ _('Where do they work?') }}</label>
+            <select id="new-man-place" name="place" required
+                    class="w-full p-3 bg-white border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                <option value="">{{ _('Choose') }}</option>
+                {% for one in places %}
+                <option value="{{ one.key }}">{{ one.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <button type="submit" id="save-worker" form="worker-form"
+                class="tap-target w-full bg-accent text-white p-4 rounded-2xl text-base font-semibold shadow-lg">{{ _('Add') }}</button>
+    </form>
+    <p class="text-sm text-gray-600 text-center mt-4 px-2">{{ _('They come first in the attendance list. Mark them there.') }}</p>
+</main>
+{% endblock %}

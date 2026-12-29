@@ -248,7 +248,36 @@ TRANSLATIONS = {
         'New worker saved on this phone': 'नया मज़दूर इस फ़ोन में सेव हो गया',
         'They will be added by themselves when the internet is back.': 'सिग्नल आते ही अपने आप जुड़ जाएगा।',
         'The photo could not be kept. Add it later in the profile.': 'फ़ोटो नहीं रखी जा सकी। बाद में प्रोफ़ाइल में लगाएँ।',
-        'New worker': 'नया मज़दूर',
+        'New worker': 'नया मज़दूर', 'new worker': 'नया मज़दूर',
+        # Written down by a munshi, and the rate by the owner (new_man.html,
+        # notifications.html, edit_worker.html).
+        'The owner will write the pay.': 'मज़दूरी मालिक लिखेंगे।',
+        'No phone? Write the number of somebody at home.': 'फ़ोन नहीं है? घर के किसी का नंबर लिख दें।',
+        'Where do they work?': 'काम कहाँ करेंगे?',
+        'They come first in the attendance list. Mark them there.':
+            'वे हाज़िरी की सूची में सबसे ऊपर मिलेंगे। वहीं हाज़िरी लगाएँ।',
+        'The owner adds the workers.': 'मज़दूर मालिक जोड़ते हैं।',
+        'Can add a new worker': 'नया मज़दूर जोड़ सकते हैं', 'Add a new worker': 'नया मज़दूर जोड़ना',
+        'Only the name and the mobile. You write the pay.': 'सिर्फ़ नाम और मोबाइल। रेट आप लिखेंगे।',
+        'Turn off': 'बंद करें',
+        'New worker: %(who)s': 'नया मज़दूर: %(who)s',
+        'Write the pay rate. Until then their days add no money.':
+            'उनका रेट लिखें। तब तक उनके दिनों का पैसा नहीं जुड़ेगा।',
+        'New worker without a pay rate': 'नया मज़दूर, रेट लिखना बाक़ी',
+        'New worker: write the pay rate': 'नया मज़दूर: रेट लिखें',
+        'They are at work, and their days add no money until you write it. It counts from their first day.':
+            'वे काम पर हैं, पर रेट लिखने तक उनके दिनों का पैसा नहीं जुड़ता। रेट उनके पहले दिन से गिना जाएगा।',
+        'Write the pay rate': 'रेट लिखें',
+        '%(who)s, on %(day)s.': '%(who)s, %(day)s को।',
+        'Check the designation and the department, and write the pay rate.': 'पद और विभाग देख लें, और रेट लिखें।',
+        'No pay rate has been written for this worker yet.': 'इस मज़दूर का रेट अभी लिखा नहीं गया।',
+        'From which day does this rate count?': 'यह रेट किस दिन से गिना जाए?',
+        'For the days before it no pay is counted.': 'उससे पहले के दिनों का पैसा नहीं जुड़ेगा।',
+        'From the first day, %(day)s': 'पहले दिन से, %(day)s',
+        'No pay rate has been written yet. Empty: it counts from the first day.':
+            'रेट अभी लिखा नहीं गया। ख़ाली छोड़ें तो पहले दिन से गिना जाएगा।',
+        'Came back': 'काम पर वापस आए', 'came back': 'काम पर वापस आए',
+        'Open "Have left" in Workers and take them back': 'मज़दूर में “काम छोड़ चुके” खोलकर उन्हें वापस लें',
         'Not added. Press the bar at the top.': 'नहीं जुड़ा। ऊपर की पट्टी दबाएँ।',
         'Correct': 'ठीक करें',
         'Remove {who} from the phone? What was written for them here goes too: {n}.':
@@ -1766,8 +1795,8 @@ TRANSLATIONS = {
             'हाज़िरी की सूची से हटेगा, सारा रिकॉर्ड रहेगा',
         'No modifications yet. Promotions, salary changes and category changes are logged here permanently.':
             'अभी कोई बदलाव नहीं। पद, तनख़्वाह और श्रेणी के बदलाव यहाँ हमेशा के लिए दर्ज होते हैं।',
-        'These users log in with their mobile number. They can only mark attendance, scan QR codes and view workers on their assigned sites — nothing else.':
-            'ये उपयोगकर्ता अपने मोबाइल नंबर से लॉगिन करते हैं। ये सिर्फ़ हाज़िरी लगा सकते हैं, QR स्कैन कर सकते हैं और अपनी दी गई साइटों के मज़दूर देख सकते हैं — इसके अलावा कुछ नहीं।',
+        'These users log in with their mobile number. They can mark attendance, scan QR codes and view workers on their assigned sites. They never see pay.':
+            'ये उपयोगकर्ता अपने मोबाइल नंबर से लॉगिन करते हैं। ये हाज़िरी लगा सकते हैं, QR स्कैन कर सकते हैं और अपनी दी गई साइटों के मज़दूर देख सकते हैं। मज़दूरी इन्हें कभी नहीं दिखती।',
         # Keywords the application stored itself — a pay type, a status, an
         # employee category — printed through the lterm filter. They were
         # appearing raw in the middle of Hindi on the worker screens.
@@ -2499,6 +2528,7 @@ _NOTE_PATTERNS_SOURCE = {
          r'“काम नहीं तो पैसा नहीं” बंद है, इसलिए ग़ैरहाज़िर दिनों का भी पैसा मिला।'),
         (r'^Project delay penalty applied\.$',
          r'प्रोजेक्ट देर से होने की कटौती लगी।'),
+        (r'^Added by (.+)$', r'\1 ने जोड़ा'),
         (r'^The contract is one amount for the whole job, counted once, in this month\.$',
          r'ठेका पूरे काम की एक रक़म है। यह एक ही बार, इसी महीने में जुड़ी है।'),
         (r'^The contract is one amount for the whole job, counted once, in (.+? \d{4})\.$',
@@ -2631,6 +2661,11 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        # To a munshi who is adding somebody.
+        'This person worked here before and has left. Please ask the owner to take them back.':
+            'ये पहले यहाँ काम करके छोड़ चुके हैं। मालिक से कहें कि इन्हें वापस ले लें।',
+        'This person is in the app already, at another site. Please ask the owner.':
+            'ये पहले से ऐप में हैं, किसी और साइट पर। मालिक से पूछें।',
         'Attendance marked successfully.': 'हाज़िरी लग गई।',
         'Attendance status updated successfully.': 'हाज़िरी बदल दी गई।',
         'Check-in captured successfully.': 'आने का समय लिख दिया।',
@@ -3062,7 +3097,7 @@ def bulk_noun(word, lang):
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
         (r'^Please fill in the (.+)\.$', lambda m: 'ये भरें: %s।' % ', '.join(
-            {'name': 'नाम', 'phone': 'फ़ोन', 'designation': 'पद / काम', 'department': 'विभाग'}.get(x, x)
+            {'name': 'नाम', 'phone': 'फ़ोन', 'designation': 'पद / काम', 'department': 'विभाग', 'site': 'साइट'}.get(x, x)
             for x in m.group(1).split(', '))),
         # With the rupees for the owner, without them for a munshi, and the
         # note that sometimes follows.
@@ -3380,6 +3415,14 @@ _FLASH_PATTERNS_SOURCE = {
         (r'^Worker (.+?) added successfully with ID: (.+)$',
          r'मज़दूर \1 जुड़ गया, आईडी: \2'),
         (r'^Worker (.+?) updated successfully$', r'मज़दूर \1 की जानकारी बदल गई'),
+        # To a munshi who is adding one.
+        (r'^(.+) is on the list already, with ID (.+)\.$', r'\1 पहले से सूची में हैं, आईडी: \2'),
+        (r'^This number is also saved for (.+) \((.+)\)\. If it is the same person, tell the owner\.$',
+         r'यह नंबर \1 (\2) का भी है। वही हों तो मालिक को बताएँ।'),
+        # To the owner, about the munshi and about the first rate.
+        (r'^(.+) can add new workers now\.$', r'\1 अब नए मज़दूर जोड़ सकते हैं।'),
+        (r'^(.+) can no longer add workers\.$', r'\1 अब नए मज़दूर नहीं जोड़ सकते।'),
+        (r'^The rate counts from (.+), the first day\.$', r'रेट पहले दिन से गिना जाएगा: \1'),
         # The scanner's two lookup failures, which carry a value.
         (r'^No worker found for ID (.+?)\.$',
          r'आईडी \1 का कोई मज़दूर नहीं मिला।'),

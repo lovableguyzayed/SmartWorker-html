@@ -101,7 +101,7 @@ NOT_PERSONAL = {
     'allowed_leaves_per_month', 'leave_deduction_per_day',
     'leave_policy_enabled', 'supabase_uid', 'assigned_site_ids',
     'assigned_project_ids', 'worker_id_fk', 'assigned_worker_ids',
-    'can_mark_attendance', 'can_record_transactions',
+    'can_mark_attendance', 'can_record_transactions', 'can_add_workers',
 }
 
 # Wage and rate figures ARE described on the page, as a group ("rate or

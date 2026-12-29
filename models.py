@@ -123,6 +123,11 @@ class User(UserMixin, db.Model):
     can_mark_attendance = db.Column(db.Boolean, nullable=False, default=False)
     can_record_transactions = db.Column(db.Boolean, nullable=False, default=False)
 
+    #: A munshi who may write down a new worker: the name and the mobile, never
+    #: the pay (routes.new_man_by_munshi). Empty is no, and is what every login
+    #: had until the owner said otherwise in Settings.
+    can_add_workers = db.Column(db.Boolean, nullable=True)
+
     @property
     def worker_id_list(self):
         raw = (self.assigned_worker_ids or '').strip()

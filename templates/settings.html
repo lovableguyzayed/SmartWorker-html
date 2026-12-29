@@ -813,7 +813,7 @@
     <section id="section-users" class="settings-section hidden space-y-4">
         <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ _('Authorized Attendance Users') }}</h2>
-            <p class="text-xs text-gray-500 mb-4">{{ _('These users log in with their mobile number. They can only mark attendance, scan QR codes and view workers on their assigned sites — nothing else.') }}</p>
+            <p class="text-xs text-gray-500 mb-4">{{ _('These users log in with their mobile number. They can mark attendance, scan QR codes and view workers on their assigned sites. They never see pay.') }}</p>
             <form method="POST" action="{{ url_for('settings_attendance_user_save') }}" class="space-y-3" id="att-user-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="id" id="att-user-id" value="">
@@ -886,6 +886,18 @@
                         </form>
                     </div>
                 </div>
+                {# Off until the owner turns it on, for each of them apart. #}
+                <form method="POST" action="{{ url_for('settings_attendance_user_may_add', user_id=auser.id) }}"
+                      data-may-add="{{ 'yes' if auser.can_add_workers else 'no' }}" class="flex items-center justify-between gap-3 mt-3 pt-3 border-t border-gray-100">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="min-w-0">
+                        <div class="text-sm font-medium text-gray-800">{{ _('Can add a new worker') }}:
+                            <b class="{{ 'text-green-700' if auser.can_add_workers else 'text-gray-600' }}">{{ _('Yes') if auser.can_add_workers else _('No') }}</b></div>
+                        <div class="text-xs text-gray-600">{{ _('Only the name and the mobile. You write the pay.') }}</div>
+                    </div>
+                    <button name="to" value="{{ 'no' if auser.can_add_workers else 'yes' }}"
+                            class="tap-target shrink-0 px-4 py-2 rounded-xl text-sm font-medium border-2 {{ 'border-gray-200 text-gray-800' if auser.can_add_workers else 'border-accent text-accent' }}">{{ _('Turn off') if auser.can_add_workers else _('Turn on') }}</button>
+                </form>
             </div>
             {% else %}
             <div class="text-center text-sm text-gray-500 py-6">{{ _('No attendance users yet.') }}</div>

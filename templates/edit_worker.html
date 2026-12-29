@@ -93,6 +93,11 @@
     {% if worker and coming %}
     <p id="terms-coming" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-sm">{{ _('A change already written begins on %(day)s. This form shows what holds from then.') % {'day': coming|ldate('%d %b %Y')} }}</p>
     {% endif %}
+    {% if worker and first_rate %}
+    <p id="rate-wanted" class="bg-amber-50 border border-amber-200 text-amber-800 rounded-2xl p-3 text-sm">
+        {%- if written_by %}{{ _('%(who)s, on %(day)s.') % {'who': (written_by|lmod).note, 'day': worker.join_date|ldate('%d %b %Y')} }} {{ _('Check the designation and the department, and write the pay rate.') }}
+        {%- else %}{{ _('No pay rate has been written for this worker yet.') }}{% endif %}</p>
+    {% endif %}
     <form id="worker-form" method="POST" enctype="multipart/form-data" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input id="worker-photo-input" type="file" name="profile_image" accept=".jpg,.jpeg,.png,.gif,.webp,image/*" class="hidden">
@@ -718,13 +723,20 @@
 <div id="terms-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="terms-title">
     <div class="flex items-center justify-center min-h-screen p-4">
         <fieldset id="terms-choices" form="worker-form" disabled class="bg-white rounded-3xl p-5 w-full max-w-sm max-h-[90vh] overflow-y-auto">
-            <h2 id="terms-title" class="text-xl font-semibold text-gray-800">{{ _('From which day does this change count?') }}</h2>
-            <p class="text-sm text-gray-600 mt-1 mb-3">{{ _('The days before it are paid as they were.') }}
+            {# The first rate has no older one before it: those days were worth nothing. #}
+            <h2 id="terms-title" class="text-xl font-semibold text-gray-800">{{ _('From which day does this rate count?') if first_rate else _('From which day does this change count?') }}</h2>
+            <p class="text-sm text-gray-600 mt-1 mb-3">{{ _('For the days before it no pay is counted.') if first_rate else _('The days before it are paid as they were.') }}
                 {%- if paid_until %} {{ _('Months already paid, up to %(day)s, never change.') % {'day': paid_until|ldate('%d %b %Y')} }}{% endif %}</p>
             {% set month_first = today.replace(day=1) %}
             <div class="space-y-2">
+                {% if first_rate %}
                 <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
-                    <input type="radio" form="worker-form" name="terms_from" value="today" checked class="w-5 h-5 shrink-0">
+                    <input type="radio" form="worker-form" name="terms_from" value="start" checked class="w-5 h-5 shrink-0">
+                    <span class="text-base text-gray-800">{{ _('From the first day, %(day)s') % {'day': worker.pay_start|ldate('%d %b %Y')} }}</span>
+                </label>
+                {% endif %}
+                <label class="flex items-center gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
+                    <input type="radio" form="worker-form" name="terms_from" value="today"{% if not first_rate %} checked{% endif %} class="w-5 h-5 shrink-0">
                     <span class="text-base text-gray-800">{{ _('From today') }}</span>
                 </label>
                 {% if today.day > 1 and (not paid_until or paid_until < month_first) and worker.pay_start < month_first %}
@@ -739,11 +751,13 @@
                 </label>
                 <input type="date" id="terms-day" form="worker-form" name="terms_day" aria-label="{{ _('From another day') }}"
                        class="hidden w-full p-3 border border-lightGray rounded-xl">
+                {% if not first_rate %}
                 <label class="flex items-start gap-3 p-3 border border-lightGray rounded-xl cursor-pointer">
                     <input type="radio" form="worker-form" name="terms_from" value="start" class="w-5 h-5 shrink-0 mt-0.5">
                     <span class="text-base text-gray-800">{{ _('From the beginning') }}
                         <span class="block text-sm text-gray-600">{{ _('It was written wrong. The days not paid yet are worked out again.') }}</span></span>
                 </label>
+                {% endif %}
             </div>
             <button type="submit" form="worker-form" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-semibold mt-4">{{ _('Save') }}</button>
             <button type="button" id="terms-cancel" class="tap-target w-full p-3 mt-2 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Cancel') }}</button>

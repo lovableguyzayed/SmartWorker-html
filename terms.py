@@ -151,6 +151,19 @@ def kept(worker):
     return g._worker_spells[key]
 
 
+def _rate_in(found):
+    return float(found.get(RATES.get(found.get('pay_type'))) or 0)
+
+
+def never_priced(worker, before=None):
+    """Nobody has written a rate for him until now: the days he has worked have
+    no old one to be kept. ``before`` is ``of(worker)`` from ahead of a change."""
+    worker = base(worker)
+    kept(worker)                    # reads what was kept, once for everybody
+    past = g.get('_worker_terms', {}).get(worker.id, ()) if has_app_context() else ()
+    return not any(_rate_in(found) for found in [before or of(worker)] + [found for _, found in past])
+
+
 def forget():
     if has_app_context():
         g.pop('_worker_terms', None)

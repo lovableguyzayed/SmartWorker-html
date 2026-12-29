@@ -184,8 +184,24 @@ sh('input keyevent KEYCODE_BACK')
 time.sleep(1.5)
 check('Back puts the box away, and not the screen', [js(BOX), where().split('?')[0]], [False, '/workers'])
 
-print('\n== a munshi, and a worker ==', flush=True)
+print('\n== a munshi, who adds somebody at the gate ==', flush=True)
 until(lambda: js("location.port === '5000' && document.readyState === 'complete'", 2), 60)
+
+
+def men(after=0):
+    return json.load(urllib.request.urlopen('http://127.0.0.1:5000/_test/men/%d' % after, timeout=20))
+
+
+SWITCH = "(() => { const e = document.querySelector('[data-may-add]'); return e && e.dataset.mayAdd; })()"
+visit('/settings?tab=users')
+js("document.querySelector('[data-may-add]').parentNode.scrollIntoView({ block: 'center' })")
+time.sleep(1)
+check('nobody may, until the owner says so', js(SWITCH), 'no')
+finger('[data-may-add] button')
+check('the owner turns it on with one press', until(lambda: js(SWITCH, 2) == 'yes', 20), True)
+visit('/settings?tab=users')
+js("document.querySelector('[data-may-add]').parentNode.scrollIntoView({ block: 'center' })")
+photo('06-switch')
 visit('/profile')
 js("document.getElementById('logout-form').submit()")
 until(lambda: js("!!document.querySelector('[name=password]')", 2), 40)
@@ -198,6 +214,58 @@ for _ in range(4):
     told.append(bool(js("!!document.getElementById('restricted-modal')", 3)))
     js("document.querySelector('nav.app-bottom-nav a[href=\"/dashboard\"]').click()")
 check('he is not told off for what he did not do', told, [False] * 4)
+
+
+def newcomer(name, mobile, shot=''):
+    """From the list of the day, with a finger and the phone's own keyboard."""
+    finger('.ep-add')
+    until(lambda: where() == '/add_worker', 20)
+    time.sleep(1)
+    finger('#new-man-name')
+    time.sleep(1.5)
+    sh('input text %s' % name)
+    finger('#new-man-phone')
+    time.sleep(1)
+    sh('input text %s' % mobile)
+    time.sleep(1)
+    if shot:
+        photo(shot)
+        check('with the keyboard up, both boxes and the button are in sight', js(
+            "JSON.stringify(['#new-man-name', '#new-man-phone', '#save-worker'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))"), '[true,true,true]')
+    finger('#save-worker')
+    until(lambda: where() == '/attendance', 30)
+    time.sleep(1.5)
+
+
+NAME = "document.querySelector('.ep-row .ep-name').textContent.trim()"
+visit('/attendance')
+last = max(row[0] for row in men())
+newcomer('Raju', '9822200001', '06-new-worker')
+check('added, with no rate, and first on the list of the day', [[row[1:] for row in men(last)], js(NAME)], [[['Raju', '9822200001', 0, 0]], 'Raju'])
+photo('06-first-on-the-list')
+finger('.ep-row [data-status=present]')
+check('marked with one more press', until(lambda: [row[4] for row in men(last)] == [1], 20), True)
+
+last = max(row[0] for row in men())
+visit('/attendance')
+time.sleep(4)
+internet(False)
+js("location.href = '/attendance'")
+time.sleep(3)
+newcomer('Sonu', '9822200002')
+check('with no internet: first on the list too', [js(NAME), men(last)], ['Sonu', []])
+finger('.ep-row [data-status=present]')
+time.sleep(1)
+check('they and their mark are on the phone', js('getQueuedItems().then((all) => all.map((one) => one.url).join())'), '/add_worker,/api/mark_attendance')
+photo('06-no-internet')
+internet(True)
+check('and go by themselves when there is some, once', until(lambda: [row[1:] for row in men(last)] == [['Sonu', '9822200002', 0, 1]], 90, 3), True)
+time.sleep(4)
+js("document.querySelector('nav.app-bottom-nav a[href=\"/dashboard\"]').click()")
+time.sleep(2)
+check('and still the munshi is not told off', js("!!document.getElementById('restricted-modal')", 3), False)
+
+print('\n== a worker ==', flush=True)
 visit('/profile')
 js("document.getElementById('logout-form').submit()")
 until(lambda: js("!!document.querySelector('[name=password]')", 2), 40)
