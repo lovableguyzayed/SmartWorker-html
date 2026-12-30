@@ -21,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'run, english or month; empty for the first two'
+        description: 'run, english, month or fine; empty for the first two'
         required: false
         default: ''
       pictures:

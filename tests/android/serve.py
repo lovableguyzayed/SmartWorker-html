@@ -137,6 +137,18 @@ def by_a_mukadam(name, amount):
     return jsonify(said.status_code)
 
 
+@app.route('/_test/late/<name>/<int:minutes>')
+def came_late(name, minutes):
+    """Fined ₹5 for each minute by the rule of before Step 39, and so late on the first of this month."""
+    w = m.Worker.query.execution_options(include_all_tenants=True).filter_by(account_id=A, full_name=name).one()
+    w.start_time, w.end_time, w.late_policy_enabled, w.late_deduction_type, w.late_deduction_per_day = time(9), time(18), True, 'minute', 5
+    first = datetime.combine(today_ist().replace(day=1), time(9))
+    db.session.add(m.AttendanceRecord(account_id=A, worker_id=w.id, date=first.date(), status='late', late_minutes=minutes,
+                                      check_in_time=first + timedelta(minutes=minutes), check_out_time=first + timedelta(hours=9)))
+    db.session.commit()
+    return jsonify(w.id)
+
+
 @app.route('/_test/men/<int:after>')
 def men(after):
     """Whoever was added after that number: [[number, name, mobile, rate, days marked]]"""
