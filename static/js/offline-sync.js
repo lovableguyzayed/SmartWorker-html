@@ -252,6 +252,9 @@ function fillInAgain() {
     else if (field.type === 'radio') field.checked = said.get(field.name) === field.value;
     else field.value = said.get(field.name) || '';
   });
+  // The department may have been written there, and be in no list yet.
+  const list = document.getElementById('department-list');
+  if (list) writeDepartment(![...list.options].some((one) => one.value === (said.get('department') || '')));
   // Choosing how he is paid opens other boxes, and those open others.
   for (let i = 0; i < 2; i += 1) {
     fill();

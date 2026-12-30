@@ -112,6 +112,11 @@ with sync_playwright() as p:
     tab.fill('[name=mobile]', '9811101399')
     tab.fill('[name=password]', 'naya12345')
     tab.locator('#register-btn').tap()
+    tab.wait_for_url('**/settings/departments/first')
+    shot(tab, 'first-departments')
+    check('one question, on one screen, and Later is Home', tab.evaluate(
+        "[...document.querySelectorAll('main button, main a')].every((e) => e.getBoundingClientRect().bottom <= innerHeight)"))
+    tab.locator('#first-departments a').tap()
     tab.wait_for_url('**/dashboard')
     tab.wait_for_timeout(600)
     first = tab.locator('#first-worker')

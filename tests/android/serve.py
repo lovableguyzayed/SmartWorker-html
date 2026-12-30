@@ -123,6 +123,16 @@ def men(after):
                     for w in m.Worker.query.execution_options(**everybody).filter(m.Worker.id > after).order_by(m.Worker.id)])
 
 
+@app.route('/_test/departments/<phone>')
+def departments(phone):
+    """Of the business of that login: its departments, whether the app's usual names
+    are offered as well, and what its workers are in."""
+    everybody, of = {'include_all_tenants': True}, m.User.query.filter_by(phone=phone).one().account_id
+    company = m.CompanySetting.query.execution_options(**everybody).filter_by(account_id=of).first()
+    return jsonify([[d.name for d in m.Department.query.execution_options(**everybody).filter_by(account_id=of, status='active').order_by(m.Department.id)],
+                    company and company.usual_departments, [w.department for w in m.Worker.query.execution_options(**everybody).filter_by(account_id=of)]])
+
+
 @app.after_request
 def told(res):
     if res.mimetype == 'text/html':

@@ -142,14 +142,15 @@ FIRST = js("fetch('/workers').then((r) => r.text()).then((t) => (t.match(/href=\
 SCREENS = ['/dashboard', '/workers', '/add_worker', '/worker/%d' % FIRST, '/worker/%d' % (FIRST + 3), '/worker/%d/account' % FIRST,
            '/worker/%d/report' % FIRST, '/worker_attendance/%d' % FIRST, '/id_card/%d' % FIRST, '/edit_worker/%d' % (FIRST + 3),
            '/attendance', '/scan', '/payroll', '/payroll/preview', '/payroll/slip/%d' % FIRST, '/dues', '/transactions', '/transactions/twice', '/closures',
-           '/assignments', '/notifications', '/settings', '/settings/shift', '/reminders', '/profile']
+           '/assignments', '/notifications', '/settings', '/settings/shift', '/settings/departments', '/reminders', '/profile']
 PRESS = "document.querySelectorAll('[data-act=%s]')[%d].click()"
 SCREENS += [('/settings', 'projects', PRESS % ('showSection', 2) + "; document.getElementById('project-start').scrollIntoView({ block: 'center' })"),
             # The longest choice there is, made: it takes two lines of its box.
             ('/settings', 'pay', PRESS % ('showSection', 6) + "; (() => { const e = document.querySelector('[name=rounding_stage]'); e.selectedIndex = 1; e.scrollIntoView({ block: 'center' }); })()"),
             ('/workers', 'an advance', PRESS % ('quickMoney', 2) + "; document.querySelector('[data-sum=\"2000\"]').click()"),
             ('/worker/%d' % FIRST, 'a change', PRESS % ('showModifyModal', 0)), ('/transactions', 'money', PRESS % ('openTxnModal', 0)),
-            ('/attendance', 'hours', PRESS % ('openAdjustModal', 0))]
+            ('/attendance', 'hours', PRESS % ('openAdjustModal', 0)), ('/add_worker', 'a department', PRESS % ('writeDepartment', 0)),
+            ('/settings', 'departments', PRESS % ('showSection', 4))]
 SHOTS = {'/settings, projects': 'projects', '/settings, pay': 'pay', '/worker/%d, a change' % FIRST: 'change', '/transactions, money': 'money', '/workers, an advance': 'advance',
          '/attendance, hours': 'hours', '/settings/shift': 'shift', '/edit_worker/%d' % (FIRST + 3): 'form',
          '/dashboard': 'home', '/workers': 'workers', '/worker/%d' % FIRST: 'worker', '/worker/%d/report' % FIRST: 'report', '/attendance': 'attendance',
@@ -465,6 +466,68 @@ if check('he can change the language on his own screen', js("!!document.querySel
     check('to Hindi', language('hi'))
     time.sleep(1)
     photo('04-worker-hindi')
+
+print('\n== a new business, and which departments it has ==', flush=True)
+CHOSEN = "[...document.querySelectorAll('#picks input:checked')].map((e) => e.value).join()"
+SEEN = "JSON.stringify([%s].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }))"
+
+
+def departments():
+    return json.load(urllib.request.urlopen('http://127.0.0.1:5000/_test/departments/9822200009', timeout=20))
+
+
+visit('/profile')
+js("document.getElementById('logout-form').submit()")
+until(lambda: js("!!document.querySelector('[name=password]')", 2), 40)
+visit('/register')
+js("(() => { for (const [name, said] of [['full_name', 'Naya Malik'], ['mobile', '9822200009'], ['password', 'naya12345']]) "
+   "document.querySelector('[name=' + name + ']').value = said; document.getElementById('register-btn').click(); })()")
+check('right after signing up it asks for them', bool(until(lambda: where() == '/settings/departments/first', 40)))
+time.sleep(1.5)
+finger('#picks label', 1)
+finger('#picks label', 2)
+finger('#one-more')
+time.sleep(2)
+sh('input text Kitchen')
+time.sleep(1)
+photo('10-departments-keyboard')
+check('with the keyboard up, the box and its button are in sight', js(SEEN % "'#one-more', '[data-act=pickOneMore]'"), '[true,true]')
+sh('input keyevent KEYCODE_ENTER')
+time.sleep(1)
+check('two pressed, and Enter makes a third of what was written', js(CHOSEN), 'Security,Maintenance,Kitchen')
+sh('input keyevent KEYCODE_ESCAPE', ok=True)
+time.sleep(1)
+photo('10-departments')
+js("document.querySelector('#first-departments [type=submit]').scrollIntoView({ block: 'center' })")
+time.sleep(1)
+finger('#first-departments [type=submit]')
+check('saved, and on to Home', bool(until(lambda: where() == '/dashboard', 30)))
+check('  those three and no others', departments(), [['Security', 'Maintenance', 'Kitchen'], False, []])
+visit('/add_worker')
+js("document.querySelector('[data-act=writeDepartment]').scrollIntoView({ block: 'center' })")
+time.sleep(1)
+finger('[data-act=writeDepartment]')
+time.sleep(2)
+sh('input text Welding')
+time.sleep(1)
+photo('10-department-written')
+check('on the worker form another is written, in a box that is ready for it and in sight', [js("document.getElementById('department-written').value"), js(SEEN % "'#department-written'")], ['Welding', '[true]'])
+js("(() => { const f = document.getElementById('worker-form'); for (const [name, said] of [['full_name', 'Karim'], ['phone', '9822200010'], ['position', 'Welder'], ['pay_type', 'daily'], ['daily_rate', '500']]) "
+   "{ const e = f.querySelector('[name=' + name + ']'); e.value = said; e.dispatchEvent(new Event('change', { bubbles: true })); } document.querySelector('header button[form=worker-form]').click(); })()")
+until(lambda: where() == '/workers', 30)
+check('  the worker is in it, and it is in the list', departments(), [['Security', 'Maintenance', 'Kitchen', 'Welding'], False, ['Welding']])
+visit('/profile')
+js("document.querySelector('main a[href=\"/settings/departments\"]').scrollIntoView({ block: 'center' })")
+time.sleep(1)
+finger('main a[href="/settings/departments"]')
+check('from Profile to the list', bool(until(lambda: where() == '/settings/departments', 20)))
+time.sleep(1)
+js("document.querySelector('[data-usual-names] button').scrollIntoView({ block: 'center' })")
+time.sleep(1)
+finger('[data-usual-names] button')
+check('the usual names beside them with one press', until(lambda: js("!!document.querySelector('[data-usual-names] [aria-checked=true]')", 2), 20), True)
+time.sleep(1)
+photo('10-departments-list')
 
 bad = [label for label, good in results if not good]
 with open(os.path.join(OUT, 'RESULT.txt'), 'w', encoding='utf-8') as fh:

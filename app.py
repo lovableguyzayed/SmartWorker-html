@@ -485,6 +485,7 @@ SCHEMA_PATCHES = {
         ('absence_free_days', "INTEGER"),
         ('round_last', "VARCHAR(8)"),
         ('round_from', "DATE"),
+        ('usual_departments', "BOOLEAN"),
         ('shift_start', "TIME"),
         ('shift_end', "TIME"),
         ('late_free_minutes', "INTEGER"),

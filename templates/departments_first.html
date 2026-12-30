@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Which departments do you have?') }}{% endblock %}
+
+{# Once, right after signing up. What is pressed and written here is the list on
+   the worker form; "Later" leaves the app's usual names there. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('dashboard') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold">{{ _('Which departments do you have?') }}</h1>
+            <div class="text-sm opacity-90">{{ _('These names are offered when you add a worker') }}</div>
+        </div>
+    </div>
+</header>
+
+<main class="p-4 pb-8">
+    <form id="first-departments" method="POST" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 space-y-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Press the ones you have') }}</h2>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div id="picks" class="flex flex-wrap gap-2">
+            {% for name in names %}
+            <label class="relative">
+                <input type="checkbox" name="name" value="{{ name }}" class="sr-only">
+                <span class="pick"><i class="fa-solid fa-check"></i><span>{{ name|ldept }}</span></span>
+            </label>
+            {% endfor %}
+        </div>
+        <div>
+            <label for="one-more" class="block text-sm font-medium text-gray-700 mb-1">{{ _('Any other? Write it here') }}</label>
+            <div class="box-and-button">
+                {# Left in the box without pressing Add, it is saved all the same. #}
+                <input type="text" id="one-more" name="more" maxlength="200"
+                       class="p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
+                <button type="button" data-act="pickOneMore" class="px-4 border-2 border-accent text-accent rounded-xl font-medium">{{ _('Add') }}</button>
+            </div>
+        </div>
+        <button type="submit" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-semibold">{{ _('Save') }}</button>
+        <a href="{{ url_for('dashboard') }}" class="tap-target w-full flex items-center justify-center p-3 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Later') }}</a>
+        <p class="text-sm text-gray-600">{{ _('With Later, the usual names of the app are offered.') }}</p>
+    </form>
+</main>
+
+<script nonce="{{ csp_nonce }}">
+// What was written becomes one of those to press, and is pressed.
+function pickOneMore() {
+    const box = document.getElementById('one-more');
+    const picks = document.getElementById('picks');
+    const names = box.value.split(',').map(function(name) { return name.trim().replace(/\s+/g, ' ').slice(0, 50); }).filter(Boolean);
+    if (!names.length) box.focus();
+    names.forEach(function(name) {
+        let one = [...picks.children].find(function(pick) { return pick.textContent.trim().toLowerCase() === name.toLowerCase(); });
+        if (!one) {
+            one = picks.children[0].cloneNode(true);
+            one.querySelector('input').value = name;
+            one.querySelector('.pick span').textContent = name;
+            picks.append(one);
+        }
+        one.querySelector('input').checked = true;
+    });
+    box.value = '';
+}
+document.getElementById('one-more').addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter' || !this.value.trim()) return;
+    e.preventDefault();
+    pickOneMore();
+});
+</script>
+{% endblock %}

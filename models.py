@@ -235,6 +235,11 @@ class CompanySetting(db.Model):
     #: The first day of the first month that is worked out so.
     round_from = db.Column(db.Date, nullable=True)
 
+    #: Are the app's six usual departments on the worker form as well? Empty
+    #: until somebody has said so: then they are there while the business has
+    #: none of its own, as it always was (routes.usual_shown).
+    usual_departments = db.Column(db.Boolean, nullable=True)
+
     #: The hours most people here work, for the form of a new worker. Empty
     #: until the owner writes them. No worker's pay looks at these: the
     #: worker's own row does, and the owner puts them there (settings_shift).

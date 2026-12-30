@@ -158,12 +158,13 @@ SCREENS = {
             '/edit_worker/%d' % I[0], '/edit_worker/%d' % I[3], '/edit_worker/%d' % I[5], '/edit_worker/%d' % FRESH, '/worker/%d/login/powers' % I[3],
             '/attendance', '/attendance?date=' + PAST, '/scan', '/payroll', '/payroll?month=8&year=2026', '/payroll/preview',
             '/payroll/slip/%d' % I[0], '/payroll/slip/%d' % I[3], '/payroll/slip/%d?month=8&year=2026' % I[0], '/payroll/old-rates',
-            '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence', '/settings/round',
+            '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence', '/settings/round', '/settings/departments',
             '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete'],
     MUNSHI: ['/dashboard', '/attendance', '/attendance?search=xyz', '/workers', '/add_worker', '/scan', '/profile', '/worker/%d' % I[0]],
     WORKER: ['/me', '/me/payslip', '/worker/%d/account' % I[0], '/reminders'],
     HEAD: ['/me', '/me/team', '/scan'],
-    NEW: ['/dashboard', '/workers', '/attendance', '/payroll', '/payroll/preview', '/dues', '/transactions', '/closures', '/assignments', '/settings'],
+    NEW: ['/dashboard', '/workers', '/attendance', '/payroll', '/payroll/preview', '/dues', '/transactions', '/closures', '/assignments', '/settings', '/settings/departments',
+          '/settings/departments/first'],
 }
 #: What opens on a press, and on which screen.
 OPENS = {OWNER: [
@@ -199,10 +200,13 @@ OPENS = {OWNER: [
     ('/closures', 'closed for one project', "() => { const s = document.getElementById('closure-scope'); s.value = 'project'; toggleScopeFields(); }"),
     *[(path, 'several chosen', several(scope)) for path, scope in (('/workers', 'workers'), ('/attendance', 'attendance'), ('/transactions', 'transactions'),
         ('/payroll?month=8&year=2026', 'payroll'), ('/closures', 'closures'), ('/assignments', 'assignments'), ('/notifications', 'notifications'))],
+    ('/add_worker', 'a department written there', press('[data-act=writeDepartment]')),
     ('/add_worker', 'the whole form, paid by the month', """() => { document.querySelectorAll('details').forEach((d) => { d.open = true; });
         const s = document.querySelector('[name=pay_type]'); s.value = 'monthly'; s.dispatchEvent(new Event('change', { bubbles: true })); }"""),
 ], MUNSHI: [('/scan', 'somebody scanned', SCANNED % 'HS004'), ('/attendance', 'what is folded away', UNFOLD)],
-    HEAD: [('/me/team', 'money from the head of a gang', UNFOLD), ('/scan', 'somebody scanned', SCANNED % 'HS002')]}
+    HEAD: [('/me/team', 'money from the head of a gang', UNFOLD), ('/scan', 'somebody scanned', SCANNED % 'HS002')],
+    NEW: [('/settings/departments/first', 'names pressed, and one more', """() => { document.querySelectorAll('#picks input').forEach((one) => { one.checked = true; });
+        document.getElementById('one-more').value = 'Weighbridge and transport office'; pickOneMore(); }""")]}
 
 #: Letters as big as the phone's owner wants them. Android enlarges the letters and leaves the boxes.
 #: Home's list looks at them and lies otherwise a moment later (dashboard.html): that is waited for.

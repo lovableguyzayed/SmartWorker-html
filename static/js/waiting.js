@@ -149,7 +149,7 @@
             var pay = form.get('pay_type');
             var rate = Number(form.get({ daily: 'daily_rate', monthly: 'monthly_salary', hourly: 'hourly_rate', project: 'project_rate' }[pay])) || 0;
             return { item: item, id: newManId(item), name: form.get('full_name') || '', since: form.get('join_date') || '',
-                     phone: form.get('phone') || '', work: [form.get('position'), (item.label && item.label.where) || form.get('department')].filter(Boolean).join(' • '),
+                     phone: form.get('phone') || '', department: form.get('department'), work: [form.get('position'), (item.label && item.label.where) || form.get('department')].filter(Boolean).join(' • '),
                      month: Math.round(rate * ({ daily: 30, hourly: 30 * (Number(form.get('standard_working_hours')) || 8) }[pay] || 1)) };
         });
     }
@@ -222,6 +222,17 @@
                 el('div', 'text-sm font-medium mt-2 ' + state.cls, state.text));
             return card;
         }));
+    }
+
+    /* A department written on a form that still waits is in the list of the next
+     * one. Not on that form itself: there it is in the box, to be put right. */
+    function paintDepartments(men) {
+        var list = document.getElementById('department-list');
+        if (!list) return;
+        men.forEach(function (man) {
+            var known = Array.prototype.some.call(list.options, function (one) { return one.value === (man.department || ''); });
+            if (!known && !(correcting && correcting.id === man.item.id)) list.add(new Option(man.department, man.department));
+        });
     }
 
     function goesBy(row, id, name) {
@@ -463,6 +474,7 @@
         var refusedMen = newMen(here.refused);
         paintMen(newMen(here.waiting).concat(refusedMen));
         paintCards(newMen(counted).concat(refusedMen));
+        paintDepartments(newMen(counted).concat(refusedMen));
         paintMoney(payments(counted), payments(here.refused));
         paintDay(counted, here.refused, newMen(here.waiting));
         paintNote(here.waiting);
