@@ -138,6 +138,19 @@ with app.app_context():
             m.WorkerTransaction(account_id=munshi.account_id, worker_id=one.id, txn_type='advance', amount=pay / 2, date=TODAY - timedelta(days=2)),
             m.ProjectAssignment(account_id=munshi.account_id, worker_id=one.id, start_date=TODAY - timedelta(days=9),
                                 site_id=m.Site.query.filter_by(account_id=munshi.account_id).first().id)])
+    # Two in one job, long past its last day and called finished with no day written. One of them has left, so there is a question on the last of a month too.
+    wall = m.Project(account_id=munshi.account_id, name='Retaining Wall and Loading Platform', status='completed', deadline=TODAY - timedelta(days=60), penalty_type='fixed', penalty_value=1250)
+    db.session.add(wall)
+    db.session.flush()
+    for n, name in enumerate(('Mohammad Imran Ansari', 'Gurpreet Singh')):
+        one = m.Worker(account_id=munshi.account_id, worker_id='HS08%d' % n, full_name=name, phone='981110538%d' % n, overtime_enabled=False, department='Construction',
+                       position='Mason', employee_type='Contract', status='active' if n else 'inactive', left_on=None if n else TODAY - timedelta(days=20),
+                       join_date=TODAY - timedelta(days=75), pay_type='project', project_rate=385000,
+                       created_at=datetime.combine(TODAY - timedelta(days=75), datetime.min.time()))
+        db.session.add(one)
+        db.session.flush()
+        db.session.add(m.ProjectAssignment(account_id=munshi.account_id, worker_id=one.id, project_id=wall.id, start_date=TODAY - timedelta(days=75)))
+        LATE = one.id
     db.session.commit()
     FRESH = new.id
 authguard.reset_for_tests()
@@ -158,7 +171,7 @@ SCREENS = {
             '/edit_worker/%d' % I[0], '/edit_worker/%d' % I[3], '/edit_worker/%d' % I[5], '/edit_worker/%d' % FRESH, '/worker/%d/login/powers' % I[3],
             '/attendance', '/attendance?date=' + PAST, '/scan', '/payroll', '/payroll?month=8&year=2026', '/payroll/preview',
             '/payroll/slip/%d' % I[0], '/payroll/slip/%d' % I[3], '/payroll/slip/%d?month=8&year=2026' % I[0], '/payroll/old-rates',
-            '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence', '/settings/round', '/settings/late-fine', '/settings/departments',
+            '/payroll/half-days', '/payroll/late-jobs', '/payroll/slip/%d' % LATE, '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence', '/settings/round', '/settings/late-fine', '/settings/departments',
             '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete'],
     MUNSHI: ['/dashboard', '/attendance', '/attendance?search=xyz', '/workers', '/add_worker', '/scan', '/profile', '/worker/%d' % I[0]],
     WORKER: ['/me', '/me/payslip', '/worker/%d/account' % I[0], '/reminders'],

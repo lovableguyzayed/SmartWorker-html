@@ -78,13 +78,19 @@ with app.app_context():
                 ('salary_change', 'Daily Rate', '450.0', '500.0', 'Daily Rate changed'), ('promotion', 'Designation', 'बेलदार', 'हेल्पर', 'Promotion'),
                 ('category_change', 'Pay Type', 'hourly', 'daily', 'Pay Type changed'), ('profile_edit', 'Start Time', '08:00:00', '09:00:00', 'Start Time changed'),
                 ('attendance_edit', 'check_in', '09:10', '09:00', 'Attendance check_in edited for 2026-12-01'), ('bonus', 'Payment', None, '₹500.00', 'Bonus'),
+                ('other', 'Project Delay Penalty', None, 'पुल', 'The penalty is for the days it is late, up to the price of the job.'),
                 ('leave_grant', 'Leave Balance', None, '+2 day(s)', 'Manual leave balance adjustment'), ('other', 'Last Day', None, '05 Dec 2026', None)):
             db.session.add(m.WorkerModification(account_id=A, worker_id=w.id, mod_type=kind, field_name=field, old_value=old, new_value=new,
                                                 description=note, effective_date=T - timedelta(days=20), created_at=datetime.combine(T, time(8))))
         if n == 1:
             db.session.add(m.WorkerTerms(account_id=A, worker_id=w.id, until=T - timedelta(days=4), created_at=datetime.combine(T, time(9)),
                                          terms=json.dumps(dict(terms.of(w), pay_type='daily', daily_rate=450, start_time='08:00'))))
+    # Finished with no day written, and the penalty is above the price: the question at /payroll/late-jobs.
+    bridge = m.Project(account_id=A, name='पुलिया', status='completed', deadline=T - timedelta(days=60), penalty_type='percent', penalty_value=5)
+    db.session.add(bridge)
+    db.session.flush()
     db.session.add_all([
+        m.ProjectAssignment(account_id=A, worker_id=W[2], project_id=bridge.id, start_date=T - timedelta(days=70)),
         m.ProjectAssignment(account_id=A, worker_id=W[0], site_id=here.id, project_id=late.id, start_date=T - timedelta(days=30), status='active'),
         m.ProjectAssignment(account_id=A, worker_id=W[0], site_id=shut.id, start_date=T - timedelta(days=60), end_date=T - timedelta(days=31),
                             status='transferred'),
@@ -128,7 +134,8 @@ SCREENS = {
     '9811101901': ['/dashboard', '/workers', '/attendance', '/attendance?date=' + Y, '/scan', '/payroll', '/dues', '/transactions', '/assignments',
                    '/assignments?search=zzz', '/closures', '/settings', '/settings/absence', '/settings/round', '/settings/late-fine', '/settings/departments', '/settings/departments/first', '/profile', '/notifications', '/reminders', '/add_worker',
                    '/worker/%d' % W[0], '/worker/%d' % W[1], '/edit_worker/%d' % W[0], '/worker_attendance/%d' % W[1], '/worker/%d/account' % W[0],
-                   '/worker/%d/report' % W[0], '/payroll/slip/%d' % W[0], '/payroll/slip/%d' % W[1], '/payroll/preview', '/payroll/twice', '/payroll/old-rates', '/payroll/half-days',
+                   '/worker/%d/report' % W[0], '/payroll/slip/%d' % W[0], '/payroll/slip/%d' % W[1], '/payroll/preview', '/payroll/twice', '/payroll/old-rates', '/payroll/half-days', '/payroll/late-jobs',
+                   '/payroll/slip/%d' % W[2],
                    '/id_card/%d' % W[0], '/settings/restore', '/account/delete', '/no-such-page'],
     '9811101902': ['/dashboard', '/attendance', '/workers', '/scan', '/settings', '/profile'],
     '9811101903': ['/me', '/me/payslip', '/profile'],
@@ -243,7 +250,8 @@ with sync_playwright() as p:
     tab = sign_in(browser, '9811101901', 'en')
     tab.goto(BASE + '/dues')
     text = re.sub(r'\s+', ' ', tab.inner_text('body'))
-    check('the wages owed', ('As at ' in text, '4 of 4 workers waiting' in text), (True, True))
+    # Not the fourth: the penalty of their job is above its price.
+    check('the wages owed', ('As at ' in text, '3 of 4 workers waiting' in text), (True, True))
     tab.goto(BASE + '/workers')
     tab.evaluate("() => { MultiSelect.enter('workers'); MultiSelect.selectAll(); }")
     said = tab.locator('.ms-bar:not([hidden])').inner_text()

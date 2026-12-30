@@ -969,16 +969,71 @@ def before_account_start(worker, on_date):
             f'{worker.account_from.strftime("%d %B %Y")}. Money from before '
             f'that day belongs in the old balance.')
 
-def calculate_delay_penalty(worker, period_start, period_end):
+def _penalty_answer():
+    """{project: does its penalty stop}, put here by a screen to see what an answer
+    would do. Empty otherwise: the project says so itself."""
+    if not hasattr(g, '_penalty_answer'):
+        g._penalty_answer = {}
+    return g._penalty_answer
+
+
+def _penalty_that_stops(worker, jobs, period_start, period_end):
+    """What some late projects cost in a period: each of the days there have been, while
+    the worker was at it, and in all not more than the price of the job.
+
+    [{'project', 'days', 'per_day', 'amount', 'full'}]; `full` is what the days
+    come to by themselves."""
+    price, begins = float(terms.latest_contract(worker) or 0), _contract_begins(worker, period_end) or date.min
+
+    def late_days(job, until):
+        ends = min(day for day in (until, today_ist(), job.completion_date or job.closed_on, worker.left_on) if day)
+        days = set()                    # posted there twice, a day is one day
+        for posting in worker.assignments:
+            if posting.project_id == job.id:
+                first = max(job.deadline + timedelta(days=1), posting.start_date, begins)
+                days.update(range(first.toordinal(), min(ends, posting.end_date or ends).toordinal() + 1))
+        return len(days)
+
+    eve, found, before = period_start - timedelta(days=1), [], 0.0
+    for job in jobs:
+        per_day = float(job.penalty_value) * (price / 100.0 if job.penalty_type == 'percent' else 1.0)
+        earlier = late_days(job, eve)
+        before += earlier * per_day
+        found.append({'project': job.name, 'days': late_days(job, period_end) - earlier, 'per_day': round(per_day, 2)})
+        found[-1]['full'] = round(found[-1]['days'] * per_day, 2)
+    room = max(round(price - before, 2), 0.0)
+    for part in found:
+        part['amount'] = min(part['full'], room)
+        room = round(room - part['amount'], 2)
+    return [part for part in found if part['days']]
+
+
+def calculate_delay_penalty(worker, period_start, period_end, paid=None):
     """Per-day project delay penalty for project-based workers. Only overdue
     days falling inside this payroll period are charged, so a delay spanning
-    months is never double-billed."""
+    months is never double-billed.
+
+    (the sum, what it is made of, the projects whose penalty stops). One that does
+    not say so is from before there was a limit, and is cut as it always was until
+    the owner has said (late_jobs): the whole month from its first day on, and
+    without end. `paid`: the row of a month paid in full, which goes on as it was
+    paid, but for a project that was not there yet."""
     worker = terms.on(worker, period_end)
     if worker.pay_type != 'project':
-        return 0.0, []
-    penalty_total = 0.0
-    breakdown = []
-    seen_projects = set()
+        return 0.0, [], []
+    tried = _penalty_answer() if has_app_context() else {}
+    kept = _kept_with(paid).get('penalty_stops', []) if paid else []
+
+    def stopped(job):
+        if paid and not (paid.finalized_at and job.created_at and job.created_at > paid.finalized_at):
+            return job.id in kept
+        return tried.get(job.id, job.penalty_stops)
+    jobs = {a.project.id: a.project for a in worker.assignments if a.project and a.project.deadline
+            and a.project.penalty_type in ('fixed', 'percent') and a.project.penalty_value}
+    stops = [key for key, job in sorted(jobs.items()) if stopped(job)]
+    breakdown = _penalty_that_stops(worker, [jobs[key] for key in stops], period_start, period_end) if stops else []
+    penalty_total = sum(part['amount'] for part in breakdown)
+    seen_projects = set(stops)
     for assignment in worker.assignments:
         assignment_start = assignment.start_date
         assignment_end = assignment.end_date or period_end
@@ -1013,9 +1068,9 @@ def calculate_delay_penalty(worker, period_start, period_end):
                 'project': project.name,
                 'days': days,
                 'per_day': round(per_day, 2),
-                'amount': amount,
+                'amount': amount, 'full': amount,
             })
-    return round(penalty_total, 2), breakdown
+    return round(penalty_total, 2), breakdown, stops
 
 def normalize_mobile_number(value):
     """Ten digits of an Indian mobile, or '' if it is not one. '+91 98765
@@ -2308,6 +2363,7 @@ def bell_notices():
             'rates_changed': len(rates_changed_before()),
             'half_days_left': len(half_days_left()),
             'late_fine_not_asked': len(late_fine_not_asked()),
+            'late_jobs': len(late_jobs()),
             'shift_not_written': (not company_shift().kept and Worker.query.filter(
                 Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active').first() is not None)}
 
@@ -3249,6 +3305,40 @@ def late_fine_not_asked():
     return fines_above_pay((today_ist().replace(day=1) - timedelta(days=1)).replace(day=1))
 
 
+def late_jobs():
+    """[(project, its workers who are paid by the job)]: those whose delay penalty is
+    from before it had a limit, and costs somebody more than the days it has been late:
+    the rest of this month as well, a time after they had left, or above the whole
+    price. For the owner to say which is right.
+
+    Home asks each time it is opened, so only the penalty is counted, for the months
+    that each account has, and not the accounts themselves."""
+    today, found = today_ist(), []
+    _, month_ends = ledger._month_range(today.year, today.month)
+    posted = selectinload(Project.assignments).joinedload(ProjectAssignment.worker)
+    late = {job: sorted({posting.worker for posting in job.assignments if posting.worker
+                         and posting.worker.pay_start and posting.worker.pay_start <= today
+                         and 'project' in [posting.worker.pay_type] + [held.get('pay_type') for _, held in terms.kept(posting.worker)]},
+                        key=lambda w: (w.full_name, w.id))
+            for job in Project.query.filter(
+                Project.penalty_stops.is_(None), Project.penalty_type.in_(('fixed', 'percent')), Project.penalty_value > 0,
+                Project.deadline < month_ends).options(posted.selectinload(Worker.assignments).joinedload(
+                    ProjectAssignment.project)).order_by(Project.name, Project.id)}
+    left = {w for people in late.values() for w in people if w.left_on}
+    gone = ledger.money_of(list(left), today) if left else {}
+
+    def cut(worker, job, answer):
+        g._penalty_answer = answer
+        upto = min(ledger.last_day(worker, today, *gone.get(worker.id, ((), ()))), job.completion_date or today)
+        months = [ledger._month_range(*month) for month in ledger.months_between(max(job.deadline, worker.pay_start), upto)]
+        return sum(calculate_delay_penalty(worker, *month, _paid_in_full(worker, month[0]))[0] for month in months)
+    for job, people in late.items():
+        if any(cut(worker, job, {}) - cut(worker, job, {job.id: True}) >= 1 for worker in people):
+            found.append((job, people))
+    g._penalty_answer = {}
+    return found
+
+
 def _settled_months(worker):
     """{(worker, year, month): what was paid for it, and by which rules}, for every
     month of this business with money in it. Asked once."""
@@ -3256,7 +3346,7 @@ def _settled_months(worker):
         g._settled_months = {(r.worker_id, r.year, r.month): r for r in db.session.query(
             PayrollRecord.id, PayrollRecord.worker_id, PayrollRecord.year, PayrollRecord.month,
             PayrollRecord.policy_json, PayrollRecord.net_pay, PayrollRecord.paid_amount,
-            PayrollRecord.paid_on_account).filter(
+            PayrollRecord.paid_on_account, PayrollRecord.finalized_at).filter(
                 PayrollRecord.account_id == worker.account_id,
                 db.or_(PayrollRecord.paid_amount > 0,
                        db.and_(PayrollRecord.paid_amount.is_(None), PayrollRecord.status == 'paid')))}
@@ -3281,6 +3371,14 @@ def _paid_in_full(worker, on):
     return None
 
 
+def _kept_with(row):
+    """The rules that were kept with a month when it was paid."""
+    try:
+        return json.loads(row.policy_json or 'null') or {}
+    except ValueError:
+        return {}
+
+
 def fine_stops(worker, on):
     """Does a fine stop at what its day was worth, in the month of this day, for a
     worker whose own rule does not see to it? As the owner said (settings_late_fine);
@@ -3289,7 +3387,7 @@ def fine_stops(worker, on):
         return False
     paid = _paid_in_full(worker, on)
     if paid:
-        return '"fine_stops": true' in (paid.policy_json or '')
+        return bool(_kept_with(paid).get('fine_stops'))
     how, first = _fine_answer()
     return how == 'day' and on >= first
 
@@ -3325,10 +3423,7 @@ def _rules_when_paid(worker, on, now):
     hit = _settled_months(worker).get((worker.id, on.year, on.month))
     if hit is None:
         return None
-    try:
-        kept = json.loads(hit.policy_json or 'null')
-    except ValueError:
-        kept = None
+    kept = _kept_with(hit)
     rules = salary.normalise_policy(kept or now)
     if not kept or 'part_month' not in kept:
         # From before the share of the month was thought of, unless the
@@ -3870,9 +3965,13 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         policy_notes.append('Advance/loan/deduction transactions recovered from pay.')
 
     # Project delay penalty
-    delay_penalty, delay_breakdown = calculate_delay_penalty(worker, period_start, period_end)
+    paid = _paid_in_full(worker, period_start) if worker.pay_type == 'project' and has_app_context() else None
+    delay_penalty, delay_breakdown, jobs_stop = calculate_delay_penalty(worker, period_start, period_end, paid)
     if delay_penalty > 0:
         policy_notes.append('Project delay penalty applied.')
+    if any(part['amount'] < part['full'] for part in delay_breakdown):
+        policy_notes.append('The delay penalty has reached the price of the job (%s), so no more is cut.'
+                            % money.money(terms.latest_contract(worker) or 0))
 
     # Every computed figure, in whole rupees, before anything is added up:
     # the total is then the sum of the parts exactly as the payslip prints
@@ -3956,9 +4055,9 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         estimated_pay += round_off
     # Kept with the month when it is saved (rules_to_keep), and on the payslip.
     policy = None
-    if round_how or salary_breakdown or stops:
+    if round_how or salary_breakdown or stops or jobs_stop:
         policy = dict((salary_breakdown or {}).get('policy') or resolve_salary_policy(worker, period_start), round_last=round_how,
-                      fine_stops=bool(stops))
+                      fine_stops=bool(stops), penalty_stops=jobs_stop)
     if salary_breakdown:
         salary_breakdown['policy'] = policy
     policy_note = ' '.join(policy_notes)
@@ -8306,11 +8405,19 @@ def _save_entity(model, entity_label):
         entity.penalty_type = penalty_type if penalty_type in ('none', 'fixed', 'percent') else 'none'
         entity.penalty_value = min(max(parse_float(request.form.get('penalty_value'), 0.0), 0.0),
                                    100.0 if entity.penalty_type == 'percent' else MAX_PAY_RATE)
+        # A new one has the limit unless it is taken off, also from a form that does not
+        # know of it. On an old one an empty box is no answer: the owner is asked (late_jobs).
+        if 'penalty_stops' in request.form or not entity_id and 'penalty_asked' not in request.form:
+            entity.penalty_stops = True
+        elif 'penalty_asked' in request.form and (entity.penalty_stops or not entity_id):
+            entity.penalty_stops = False
         requested_status = request.form.get('status', entity.status or 'active')
         if requested_status in ('active', 'completed', 'archived'):
             entity.status = requested_status
         if entity.completion_date and entity.status == 'active':
             entity.status = 'completed'
+        elif cut_to_today(entity):
+            flash(CUT_TO_TODAY, 'info')
     elif model is WorkTask:
         entity.project_id = one_of_mine(Project, request.form.get('project_id'))
         entity.category = request.form.get('category', '').strip() or None
@@ -8319,6 +8426,17 @@ def _save_entity(model, entity_label):
     flash(f'{entity_label} saved successfully.', 'success')
     return redirect(url_for('settings'))
 
+CUT_TO_TODAY = 'No day is written for when the work was finished, so the delay is counted up to today. Write the day if it was another one.'
+
+
+def cut_to_today(project):
+    """A late job with a penalty was just called finished or put away, and nobody
+    wrote on which day it was."""
+    return bool(project.penalty_stops and project.closed_on == today_ist() and not project.completion_date
+                and project.deadline and project.deadline < today_ist()
+                and project.penalty_value and project.penalty_type in ('fixed', 'percent'))
+
+
 def _toggle_entity_archive(model, entity_id, entity_label):
     entity = tenant_get_or_404(model, entity_id)
     state = asked_state('archived' if entity.status == 'archived' else 'active', 'active', 'archived')
@@ -8326,6 +8444,8 @@ def _toggle_entity_archive(model, entity_id, entity_label):
         flash(ALREADY_SO, 'info')
         return redirect(url_for('settings'))
     entity.status = state
+    if model is Project and cut_to_today(entity):
+        flash(CUT_TO_TODAY, 'info')
     db.session.commit()
     state = 'restored' if entity.status == 'active' else 'archived'
     flash(f'{entity_label} {state} successfully.', 'success')
@@ -9083,6 +9203,53 @@ def half_day_answer(worker_id):
     return redirect(url_for('half_days') if half_days_left() else url_for('notifications'))
 
 
+@app.route('/payroll/late-jobs')
+@admin_required
+def late_jobs_page():
+    """Jobs whose delay penalty has no limit: what is owed now, and what is owed with one."""
+    return render_template('late_jobs.html', mark=_mark_of, price_of=terms.latest_contract,
+                           rows=[(job, _if_it_stops(job, people)) for job, people in late_jobs()])
+
+
+def _if_it_stops(job, people):
+    return _owed_under({job.id: True}, _penalty_answer, people)
+
+
+def _mark_of(changes):
+    """What was on the screen when it was answered."""
+    return '|'.join('%d:%.2f:%.2f' % (worker.id, now, then) for worker, now, then in changes)
+
+
+@app.route('/settings/project/<int:project_id>/penalty', methods=['POST'])
+@admin_required
+def late_job_answer(project_id):
+    job = tenant_get_or_404(Project, project_id)
+    changes = next((_if_it_stops(job, people) for late, people in late_jobs() if late.id == job.id), None)
+    stops = {'stop': True, 'keep': False}.get(request.form.get('answer'))
+    if changes is None:
+        flash('This has been answered already.', 'info')
+    elif request.form.get('shown') != _mark_of(changes) or stops is None:
+        flash('The sums have changed meanwhile. Look again.', 'warning')
+    else:
+        job.penalty_stops = stops
+        if stops and job.status != 'active':
+            job.closed_on = job.closed_on or today_ist()
+        for worker, _now, _then in changes:
+            db.session.add(WorkerModification(
+                worker_id=worker.id, mod_type='other', field_name=PENALTY_SAID, new_value=job.name,
+                description=PENALTY_STOPS if stops else PENALTY_STAYS, effective_date=today_ist(), created_by=current_user.id))
+        db.session.commit()
+        flash(f'{job.name}: The penalty is for the days it is late, up to the price of the job.' if stops
+              else f'{job.name}: The penalty stays as it was.', 'success')
+    return redirect(url_for('late_jobs_page') if late_jobs() else url_for('notifications'))
+
+
+#: How the answer is written on the record of each worker it is about.
+PENALTY_SAID = 'Project Delay Penalty'
+PENALTY_STOPS = 'The penalty is for the days it is late, up to the price of the job.'
+PENALTY_STAYS = 'The penalty stays as it was.'
+
+
 @app.route('/worker/<int:worker_id>/modify', methods=['POST'])
 @admin_required
 def worker_modify(worker_id):
@@ -9501,8 +9668,9 @@ def phone_pages():
         his.setdefault(row[0], []).append(tuple(row))
 
     workers = Worker.query.order_by(Worker.status, Worker.full_name).all()
+    # A job that is late costs more with every day.
     own = {w.id: stamp(shared, [getattr(w, c.name) for c in Worker.__table__.columns if c.name != 'qr_code'],
-                       his.get(w.id)) for w in workers}
+                       w.pay_type == 'project' and today, his.get(w.id)) for w in workers}
     whole = stamp(shared, today, sorted(own.items()),
                   db.session.query(func.count(Notification.id), func.max(Notification.id)).one()[:],
                   Notification.query.filter_by(is_read=False).count())
@@ -11356,12 +11524,12 @@ def _owed_under(answer, asked, people):
     """[(worker, owed now, owed under this answer)] for whoever it changes. `asked`:
     the function that says what the answer is now (_round_answer), whose word is
     changed for the length of this."""
-    today = today_ist()
+    today, allocation = today_ist(), _dues_allocation()
     _prefetch_dues_months(people, today)
     given = ledger.money_of(people, today)
 
     def owed():
-        return [worker_ledger(w, money=given[w.id])['outstanding'] for w in people]
+        return [worker_ledger(w, allocation=allocation, money=given[w.id])['outstanding'] for w in people]
     now, saved = owed(), asked()
     setattr(g, asked.__name__, answer)
     then = owed()
@@ -12177,7 +12345,7 @@ def _lmod(change):
         if note == 'Assigned to ' + (change.new_value or '').replace(' / site ', ' and site '):
             note = i18n.say_place(note, lang)
         new = i18n.say_place(change.new_value, lang)
-    elif change.mod_type == WRITTEN_DOWN or field == HALF_SEEN:
+    elif change.mod_type == WRITTEN_DOWN or field in (HALF_SEEN, PENALTY_SAID):
         note = i18n.translate_note(note, lang)
     # What a field is called on the screens, where it was written down otherwise.
     named = {'Worker Category': 'Worker Type'}.get(field, field)

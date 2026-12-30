@@ -290,6 +290,12 @@
                         </select>
                         <input type="number" name="penalty_value" id="project-penalty-value" step="0.01" min="0" placeholder="{{ _('Value') }}"
                                class="w-full p-2.5 border border-orange-200 rounded-xl text-sm">
+                        {# The marker says that this form asks: without it, no tick is no answer. #}
+                        <input type="hidden" name="penalty_asked" value="1">
+                        <label class="flex items-start gap-3 text-sm text-gray-800">
+                            <input type="checkbox" name="penalty_stops" id="project-penalty-stops" checked class="w-5 h-5 shrink-0 mt-0.5">
+                            <span>{{ _('Only the days it is late, up to the price of the job') }}</span>
+                        </label>
                     </div>
                 </div>
                 <select name="status" id="project-status" class="w-full p-3 border border-lightGray rounded-xl">
@@ -321,7 +327,7 @@
                         {% endif %}
                     </div>
                     <div class="flex items-center space-x-1 ml-2">
-                        <button aria-label="{{ _('Edit') }}" data-act="editProject" data-act-args='[{{ project.id }}, {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.site_id or 0 }}, "{{ project.start_date.isoformat() if project.start_date else '' }}", "{{ project.end_date.isoformat() if project.end_date else '' }}", "{{ project.deadline.isoformat() if project.deadline else '' }}", "{{ project.completion_date.isoformat() if project.completion_date else '' }}", "{{ project.penalty_type }}", {{ project.penalty_value or 0 }}, "{{ project.status }}"]'
+                        <button aria-label="{{ _('Edit') }}" data-act="editProject" data-act-args='[{{ project.id }}, {{ project.name|tojson }}, {{ (project.description or "")|tojson }}, {{ project.site_id or 0 }}, "{{ project.start_date.isoformat() if project.start_date else '' }}", "{{ project.end_date.isoformat() if project.end_date else '' }}", "{{ project.deadline.isoformat() if project.deadline else '' }}", "{{ project.completion_date.isoformat() if project.completion_date else '' }}", "{{ project.penalty_type }}", {{ project.penalty_value or 0 }}, "{{ project.status }}", {{ 'true' if project.penalty_stops or not project.penalty_value or project.penalty_type not in ('fixed', 'percent') else 'false' }}]'
                                 class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>
                         <form method="POST" action="{{ url_for('settings_project_archive', entity_id=project.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -1002,7 +1008,7 @@ function editSite(id, name, address, contact, phone) {
     document.getElementById('site-name').scrollIntoView({behavior: 'smooth', block: 'center'});
 }
 
-function editProject(id, name, description, siteId, start, end, deadline, completion, penaltyType, penaltyValue, status) {
+function editProject(id, name, description, siteId, start, end, deadline, completion, penaltyType, penaltyValue, status, penaltyStops) {
     showSection('projects');
     document.getElementById('project-id').value = id;
     document.getElementById('project-name').value = name;
@@ -1014,6 +1020,7 @@ function editProject(id, name, description, siteId, start, end, deadline, comple
     document.getElementById('project-completion').value = completion;
     document.getElementById('project-penalty-type').value = penaltyType || 'none';
     document.getElementById('project-penalty-value').value = penaltyValue || '';
+    document.getElementById('project-penalty-stops').checked = !!penaltyStops;
     document.getElementById('project-status').value = status || 'active';
     document.getElementById('project-name').scrollIntoView({behavior: 'smooth', block: 'center'});
 }
@@ -1050,6 +1057,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const asked = new URLSearchParams(location.search).get('tab');
     if (asked && document.getElementById('section-' + asked)) tab = asked;
     showSection(tab);
+    // Or about one project: its own form, at the day the work was finished.
+    const job = new URLSearchParams(location.search).get('project');
+    const pencil = job && document.querySelector('#section-projects [data-ms-item="' + CSS.escape(job) + '"] [data-act=editProject]');
+    if (pencil) {
+        pencil.click();
+        document.getElementById('project-completion').focus();
+    }
 });
 </script>
 {% endblock %}

@@ -473,6 +473,21 @@ TRANSLATIONS = {
         'Half of the rate: %(sum)s': 'रेट का आधा करें: %(sum)s',
         'Keep %(sum)s': '%(sum)s ही रखें',
         'Half-day rate checked': 'आधे दिन का रेट देख लिया',
+        # A job whose delay penalty is from before it had a limit (late_jobs.html).
+        'On these jobs more is cut than they have been late: for days that have not come, after a worker has left, or above the price of the job. Say for each what is right. Nothing changes until you press. A month that is already paid stays as it is.':
+            'इन कामों में जितनी देर हुई, उससे ज़्यादा कट रहा है: जो दिन अभी आए नहीं उनका भी, मज़दूर के जाने के बाद का भी, या ठेके की रक़म से भी ऊपर। हर काम के लिए बताएँ कि सही क्या है। जब तक आप नहीं दबाते, कुछ नहीं बदलेगा। जिस महीने का पैसा दे चुके हैं, वह वैसा ही रहेगा।',
+        'Last day %(day)s, %(n)s day(s) late': 'आख़िरी दिन %(day)s, %(n)s दिन की देर',
+        'Last day %(day)s, not late yet': 'आख़िरी दिन %(day)s, अभी देर नहीं हुई',
+        'Cut for each day: %(sum)s': 'हर दिन की कटौती: %(sum)s',
+        'Cut for each day: %(part)s of the price': 'हर दिन की कटौती: ठेके की रक़म का %(part)s',
+        'Price of the job: %(sum)s': 'ठेके की रक़म: %(sum)s',
+        'It is marked finished, but not on which day.': 'काम पूरा हो चुका लिखा है, पर किस दिन, यह नहीं लिखा।',
+        'Write the day': 'तारीख़ लिखें',
+        'Only the days it is late, up to the price of the job': 'सिर्फ़ देर के दिन, और ठेके की रक़म से ज़्यादा नहीं',
+        'Leave it as it is': 'जैसा है वैसा रहने दें',
+        'Delay penalty: %(n)s project(s)': 'देरी की कटौती: %(n)s प्रोजेक्ट',
+        'Delay penalty: %(what)s': 'देरी की कटौती: %(what)s',
+        'More is cut than the job has been late. Look, and say what is right.': 'जितनी देर हुई, उससे ज़्यादा कट रहा है। देखकर बताएँ कि सही क्या है।',
         'Look': 'देखें',
         'Promotion': 'तरक़्क़ी',
         'New rate': 'नया रेट',
@@ -2557,6 +2572,10 @@ _NOTE_PATTERNS_SOURCE = {
          r'इस महीने \1 दिन हाज़िरी नहीं लगी। वे ग़ैरहाज़िर गिने गए।'),
         (r'^Late policy deduction applied per (\S+)\.$', lambda m: 'देर से आने की कटौती %s के हिसाब से लगी।'
          % {'day': 'दिन', 'hour': 'घंटे', 'minute': 'मिनट'}.get(m.group(1), m.group(1))),
+        (r'^The delay penalty has reached the price of the job \((\S+)\), so no more is cut\.$',
+         r'देरी की कटौती ठेके की पूरी रक़म (\1) तक पहुँच गई, इसलिए अब और नहीं कटती।'),
+        (r'^The penalty is for the days it is late, up to the price of the job\.$', r'कटौती सिर्फ़ देर के दिनों की, और ठेके की रक़म से ज़्यादा नहीं।'),
+        (r'^The penalty stays as it was\.$', r'कटौती जैसी थी वैसी रहेगी।'),
         (r"^On (\d+) day\(s\) the late fine was more than the day's pay, so only the day's pay was cut\.$",
          r'\1 दिन जुर्माना उस दिन की कमाई से ज़्यादा था, इसलिए उतना ही कटा जितनी कमाई थी।'),
         (r'^Closure day extra pay \((\S+?)% via .+\) applied\.$', r'बंदी के दिन काम करने का ज़्यादा पैसा जुड़ा (\1%)।'),
@@ -3054,6 +3073,9 @@ FLASH_MESSAGES = {
         'That day is too far ahead.': 'यह तारीख़ बहुत आगे की है।',
         'This has been answered already.': 'इसका जवाब पहले दिया जा चुका है।',
         'The rate was changed meanwhile. Look again.': 'इस बीच रेट बदल गया। फिर से देखें।',
+        'The sums have changed meanwhile. Look again.': 'इस बीच रक़म बदल गई। फिर से देखें।',
+        'No day is written for when the work was finished, so the delay is counted up to today. Write the day if it was another one.':
+            'काम किस दिन पूरा हुआ, यह नहीं लिखा है, इसलिए देर आज तक गिनी गई है। कोई और दिन था तो वह तारीख़ लिख दें।',
         'This account has been disabled. Please ask the owner.':
             'यह खाता बंद कर दिया गया है। मालिक से कहें।',
         'This mobile number is already registered to another account.':
@@ -3240,6 +3262,8 @@ def bulk_noun(word, lang):
 #: match the shape, keep what was interpolated.
 _FLASH_PATTERNS_SOURCE = {
     'hi': [
+        (r'^(.+): The penalty is for the days it is late, up to the price of the job\.$', r'\1: कटौती सिर्फ़ देर के दिनों की, और ठेके की रक़म से ज़्यादा नहीं।'),
+        (r'^(.+): The penalty stays as it was\.$', r'\1: कटौती जैसी थी वैसी रहेगी।'),
         (r'^Please fill in the (.+)\.$', lambda m: 'ये भरें: %s।' % ', '.join(
             {'name': 'नाम', 'phone': 'फ़ोन', 'designation': 'पद / काम', 'department': 'विभाग', 'site': 'साइट'}.get(x, x)
             for x in m.group(1).split(', '))),

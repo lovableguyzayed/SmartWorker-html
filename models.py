@@ -306,16 +306,28 @@ class Project(db.Model):
     # Delay penalty configuration (applies to project-based workers)
     penalty_type = db.Column(db.String(10), default='none')  # none, fixed, percent
     penalty_value = db.Column(db.Float, default=0.0)  # per delayed day: amount or % of project rate
+    #: Cut for the days it has been late, and not more in all than the price of
+    #: the job. Empty on a project of before there was such a thing: as it always
+    #: was, until the owner has been asked (routes.late_jobs).
+    penalty_stops = db.Column(db.Boolean, nullable=True)
     status = db.Column(db.String(20), default='active')  # active, completed, archived
+    #: The day it was called finished or put away, for one nobody wrote a completion
+    #: date on. Empty again when it goes on, and on one that was closed before.
+    closed_on = db.Column(db.Date, nullable=True)
     created_at = db.Column(db.DateTime, default=now_ist)
 
     site = db.relationship('Site', backref='projects')
+
+    @db.validates('status')
+    def _close(self, _name, status):
+        self.closed_on = (self.closed_on or today_ist()) if status in ('completed', 'archived') else None
+        return status
 
     @property
     def delay_days(self):
         if not self.deadline:
             return 0
-        reference = self.completion_date or today_ist()
+        reference = self.completion_date or self.closed_on or today_ist()
         return max((reference - self.deadline).days, 0)
 
 class WorkTask(db.Model):

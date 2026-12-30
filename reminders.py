@@ -385,6 +385,9 @@ def stuck_work(p):
     if fined:
         found.append((p.say('Late fine above the day\'s pay: %(who)s', who=p.names([w.full_name for w, _ in fined], 2)),
                       '/settings/late-fine'))
+    jobs = R.late_jobs()
+    if jobs:
+        found.append((p.say('Delay penalty: %(what)s', what=p.names([job.name for job, _ in jobs], 2)), '/payroll/late-jobs'))
     over = [r for r in p.owed if r['owed'] < -0.5]
     if over:
         found.append((p.say('Took more than earned: %(who)s', who=p.names([r['name'] for r in over], 2)),
@@ -727,6 +730,7 @@ DECIDED = {
     'projects': 'projects', 'projects.start_date': 'no: the start is planned, the end is what is missed',
     'projects.end_date': 'projects', 'projects.deadline': 'projects', 'projects.completion_date': 'projects',
     'projects.penalty_value': _RATE, 'projects.status': 'projects', 'projects.created_at': _SET,
+    'projects.closed_on': 'no: written by the app when a project is closed, and nothing is due on it',
     'salary_policies': _RULE, 'salary_policies.created_at': _SET, 'salary_policies.updated_at': _SET,
     'salary_policy_audits': 'no: a record of changes the owner made himself',
     'salary_policy_audits.created_at': _SET,

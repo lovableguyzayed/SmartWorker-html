@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Project Delay Penalty') }}{% endblock %}
+
+{# Jobs whose delay penalty is from before it had a limit (late_jobs in routes.py). One
+   question for each, and both answers in rupees, as in half_days.html. Nothing moves
+   until one is given. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('notifications') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <h1 class="text-xl font-semibold min-w-0">{{ _('Project Delay Penalty') }}</h1>
+    </div>
+</header>
+
+{% macro owed(changes, at) %}
+{% for change in changes[:6] %}
+<span class="block text-sm text-gray-700 break-words">{% if changes|length > 1 %}{{ change[0].full_name }}, {% endif %}<span class="whitespace-nowrap">{{ _('Still owed: %(sum)s') % {'sum': change[at]|money} }}</span></span>
+{% endfor %}
+{% if changes|length > 6 %}<span class="block text-sm text-gray-700">{{ _('and %n more')|replace('%n', changes|length - 6) }}</span>{% endif %}
+{% endmacro %}
+
+<main class="p-4 pb-8 space-y-4">
+    {% if rows %}
+    <p class="text-sm text-gray-700">{{ _('On these jobs more is cut than they have been late: for days that have not come, after a worker has left, or above the price of the job. Say for each what is right. Nothing changes until you press. A month that is already paid stays as it is.') }}</p>
+    {% for job, changes in rows %}
+    <section data-late-job="{{ job.id }}" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800 break-words">{{ job.name }}</h2>
+        <p class="text-sm text-gray-800 mt-1">{% if job.delay_days %}{{ _('Last day %(day)s, %(n)s day(s) late') % {'day': job.deadline|ldate('%d %b %Y'), 'n': job.delay_days} }}{% else %}{{ _('Last day %(day)s, not late yet') % {'day': job.deadline|ldate('%d %b %Y')} }}{% endif %}</p>
+        <p class="text-sm text-gray-800 mt-1">{% if job.penalty_type == 'fixed' %}{{ _('Cut for each day: %(sum)s') % {'sum': job.penalty_value|money} }}{% else %}{{ _('Cut for each day: %(part)s of the price') % {'part': '%g%%' % job.penalty_value} }}{% endif %}</p>
+        {% for worker, _now, _then in changes[:6] %}
+        <p class="text-sm text-gray-600 mt-1 break-words">{{ worker.full_name }}{% if price_of(worker) %}, <span class="whitespace-nowrap">{{ _('Price of the job: %(sum)s') % {'sum': price_of(worker)|money} }}</span>{% endif %}</p>
+        {% endfor %}
+        {% if job.status != 'active' and not job.completion_date %}
+        <p class="text-sm text-red-700 mt-2">{{ _('It is marked finished, but not on which day.') }}</p>
+        <a href="{{ url_for('settings', tab='projects', project=job.id) }}" class="tap-target inline-flex items-center text-accent text-sm font-medium">{{ _('Write the day') }}</a>
+        {% endif %}
+        <form method="POST" action="{{ url_for('late_job_answer', project_id=job.id) }}" class="mt-3 space-y-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="shown" value="{{ mark(changes) }}">
+            <button type="submit" name="answer" value="stop" class="tap-target w-full text-left border-2 border-accent rounded-xl p-3">
+                <span class="block text-sm font-semibold text-accent">{{ _('Only the days it is late, up to the price of the job') }}</span>
+                {{ owed(changes, 2) }}
+            </button>
+            <button type="submit" name="answer" value="keep" class="tap-target w-full text-left border border-lightGray rounded-xl p-3">
+                <span class="block text-sm font-semibold text-gray-800">{{ _('Leave it as it is') }}</span>
+                {{ owed(changes, 1) }}
+            </button>
+        </form>
+    </section>
+    {% endfor %}
+    {% else %}
+    <p class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 text-sm text-gray-700">{{ _('Nothing to answer here.') }}</p>
+    {% endif %}
+</main>
+{% endblock %}

@@ -477,6 +477,11 @@ SCHEMA_PATCHES = {
         ('acknowledged_at', "DATETIME"),
         ('acknowledged_by', "INTEGER"),
     ],
+    'projects': [
+        # Empty: a penalty from before it had a limit, as it was.
+        ('penalty_stops', "BOOLEAN"),
+        ('closed_on', "DATE"),
+    ],
     'company_settings': [
         ('dues_allocation', "VARCHAR(20) DEFAULT 'month'"),
         # Empty: the owner has not been asked, and everything is as it was.
