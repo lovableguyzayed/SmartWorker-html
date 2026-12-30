@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Whole rupees (round off)') }}{% endblock %}
+
+{# Paise in the sum that is handed over: one choice for all workers, and what it
+   would change before it is saved. As absence.html. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('settings', tab='salary') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold">{{ _('Whole rupees (round off)') }}</h1>
+            <div class="text-sm opacity-90">{{ _('For all workers') }}</div>
+        </div>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    {% if changes %}
+    <section id="round-effect" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('What will change') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Balance owed today, before and after. Nothing is saved yet.') }}</p>
+        {% if whole_already %}
+        <p class="text-sm text-gray-600 mt-2">{{ _('A sum that shows no paise can change by a rupee or two as well: until now each line of it was rounded by itself, from now on the whole sum is, once.') }}</p>
+        {% endif %}
+        <div class="flex items-center justify-between gap-2 text-sm font-semibold text-gray-800 bg-slate-50 rounded-xl p-3 mt-3">
+            <span>{{ _(labels[how]) }}</span>
+            <span class="shrink-0">{{ _('%(count)s worker(s)') % {'count': changes|length} }}</span>
+        </div>
+        <dl class="text-sm mt-2">
+            {% for worker, was, will in changes %}
+            <div class="name-line items-center p-3 border-b border-gray-100 last:border-0">
+                <dt class="text-gray-800 break-words">{{ worker.full_name }}</dt>
+                <dd class="shrink-0 text-gray-600">{{ was|money }} &rarr; <b class="text-gray-800">{{ will|money }}</b></dd>
+            </div>
+            {% endfor %}
+        </dl>
+        <form method="POST" class="mt-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="how" value="{{ how }}">
+            <input type="hidden" name="start" value="{{ start }}">
+            <input type="hidden" name="sure" value="1">
+            <button type="submit" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-semibold">{{ _('Yes, save this') }}</button>
+        </form>
+        <a href="{{ url_for('settings_round') }}"
+           class="tap-target w-full flex items-center justify-center p-3 mt-2 border border-lightGray text-gray-700 rounded-xl text-sm font-medium">{{ _('Cancel') }}</a>
+    </section>
+    {% else %}
+    <form id="round-form" method="POST" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 space-y-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('What shall be done with paise (.) in a sum?') }}</h2>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for value, examples in [('nearest', [(3249.5, 3250), (3249.4, 3249)]), ('up', [(3249.1, 3250)]), ('down', [(3249.9, 3249)]), ('keep', [])] %}
+        <label class="one-of flex items-start gap-3 p-3 border border-lightGray rounded-xl">
+            <input type="radio" name="how" value="{{ value }}" required class="mt-1 w-5 h-5 shrink-0" {{ 'checked' if how == value }}>
+            <span class="min-w-0">
+                <span class="block text-sm font-semibold text-gray-800">{{ _(labels[value]) }}</span>
+                {% for was, will in examples %}
+                <span class="block text-sm text-gray-600">{{ was|money }} &rarr; {{ will|money }}</span>
+                {% else %}
+                <span class="block text-sm text-gray-600">{{ _('It stays %(sum)s') % {'sum': 3249.5|money} }}</span>
+                {% endfor %}
+            </span>
+        </label>
+        {% endfor %}
+        <div>
+            <label for="start-from" class="block text-sm font-medium text-gray-700 mb-1">{{ _('From when') }}</label>
+            <select id="start-from" name="start" class="long-choice w-full p-3 bg-white border border-lightGray rounded-xl">
+                {% if start == 'kept' %}<option value="kept" selected>{{ _('As now, from %(month)s') % {'month': first|ldate('%B %Y')} }}</option>{% endif %}
+                <option value="last" {{ 'selected' if start == 'last' }}>{{ _('Last month, %(month)s') % {'month': months.last|ldate('%B %Y')} }}</option>
+                <option value="this" {{ 'selected' if start == 'this' }}>{{ _('This month, %(month)s') % {'month': months.this|ldate('%B %Y')} }}</option>
+                <option value="next" {{ 'selected' if start == 'next' }}>{{ _('Next month, %(month)s') % {'month': months.next|ldate('%B %Y')} }}</option>
+            </select>
+        </div>
+        <ul class="text-sm text-gray-600 space-y-1">
+            <li>{{ _('It is for what is handed over in the end: payroll, payslip and wages owed alike.') }}</li>
+            <li>{{ _('What you wrote yourself (an advance, an old balance) does not change.') }}</li>
+            <li>{{ _('Months already marked paid do not change.') }}</li>
+        </ul>
+        <button type="submit" data-wait="{{ _('Working it out…') }}" class="tap-target w-full bg-accent text-white p-3 rounded-xl text-sm font-semibold">{{ _('Continue') }}</button>
+    </form>
+    {% endif %}
+</main>
+{% endblock %}

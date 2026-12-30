@@ -425,7 +425,7 @@
                     {% if worker.pay_type == 'daily' %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Daily Rate') }} <span class="text-gray-500">{{ _('/ day') }}</span></span>
-                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.daily_rate or 0)|money2 }}</span>
+                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.daily_rate or 0)|money }}</span>
                     </div>
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Full Days') }}</span>
@@ -453,7 +453,7 @@
                     {% elif worker.pay_type == 'monthly' %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Monthly Salary') }}</span>
-                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.monthly_salary or 0)|money2 }}</span>
+                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.monthly_salary or 0)|money }}</span>
                     </div>
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Leave Days') }} <span class="text-gray-500">({{ pay_summary.extra_leave_days|plain }} {{ _('extra') }})</span></span>
@@ -467,19 +467,19 @@
                     </div>
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Hourly Rate') }} <span class="text-gray-500">{{ _('/ hr') }}</span></span>
-                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.hourly_rate or 0)|money2 }}</span>
+                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.hourly_rate or 0)|money }}</span>
                     </div>
 
                     {% elif worker.pay_type == 'project' %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Project Rate') }}</span>
-                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.project_rate or 0)|money2 }}</span>
+                        <span class="amount text-sm font-medium text-gray-800">{{ (worker.project_rate or 0)|money }}</span>
                     </div>
                     {% endif %}
 
                     <div class="pay-row">
                         <span class="text-sm font-semibold text-gray-700">{{ _('Base Pay') }}</span>
-                        <span class="text-sm font-bold text-gray-800">{{ pay_summary.base_pay|money2 }}</span>
+                        <span class="text-sm font-bold text-gray-800">{{ pay_summary.base_pay|money }}</span>
                     </div>
 
                     {% if pay_summary.closure_extra_pay > 0 %}
@@ -488,42 +488,42 @@
                             <i class="fa-solid fa-calendar-xmark text-orange-500 mr-1"></i>
                             {{ _('Closed Day Bonus') }} ({{ _('%(n)s day(s)') % {'n': pay_summary.closure_day_breakdown|length} }})
                         </span>
-                        <span class="amount text-sm font-medium text-orange-700">+&#8377;{{ "%.2f"|format(pay_summary.closure_extra_pay) }}</span>
+                        <span class="amount text-sm font-medium text-orange-700">+{{ pay_summary.closure_extra_pay|money }}</span>
                     </div>
                     {% endif %}
 
                     {% if pay_summary.overtime_pay > 0 %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Overtime') }} ({{ pay_summary.overtime_minutes }} {{ _('min') }})</span>
-                        <span class="amount text-sm font-medium text-green-700">+{{ pay_summary.overtime_pay|money2 }}</span>
+                        <span class="amount text-sm font-medium text-green-700">+{{ pay_summary.overtime_pay|money }}</span>
                     </div>
                     {% endif %}
 
                     {% if pay_summary.transaction_earnings > 0 %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Bonus / Extra Payments') }}</span>
-                        <span class="amount text-sm font-medium text-green-700">+{{ pay_summary.transaction_earnings|money2 }}</span>
+                        <span class="amount text-sm font-medium text-green-700">+{{ pay_summary.transaction_earnings|money }}</span>
                     </div>
                     {% endif %}
 
                     {% if pay_summary.leave_deductions > 0 %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Leave Deduction') }}{% if pay_summary.extra_leave_days %} ({{ _('%(n)s day(s) beyond balance') % {'n': pay_summary.extra_leave_days|plain} }}){% endif %}</span>
-                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.leave_deductions|money2 }}</span>
+                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.leave_deductions|money }}</span>
                     </div>
                     {% endif %}
 
                     {% if pay_summary.late_deductions > 0 %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Late Deduction') }} ({{ pay_summary.late_minutes }} {{ _('min') }})</span>
-                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.late_deductions|money2 }}</span>
+                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.late_deductions|money }}</span>
                     </div>
                     {% endif %}
 
                     {% if pay_summary.delay_penalty > 0 %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Project Delay Penalty') }}</span>
-                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.delay_penalty|money2 }}</span>
+                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.delay_penalty|money }}</span>
                     </div>
                     {% endif %}
 
@@ -535,21 +535,29 @@
                     {% for line in pay_summary.statutory_breakdown %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ line.name }} ({{ '%g'|format(line.percent) }}%)</span>
-                        <span class="amount text-sm font-medium text-red-700">−{{ line.amount|money2 }}</span>
+                        <span class="amount text-sm font-medium text-red-700">−{{ line.amount|money }}</span>
                     </div>
                     {% endfor %}
 
                     {% if pay_summary.transaction_deductions > 0 %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Advances / Loans / Recoveries') }}</span>
-                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.transaction_deductions|money2 }}</span>
+                        <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.transaction_deductions|money }}</span>
                     </div>
                     {% endif %}
 
                     {% if pay_summary.deductions + pay_summary.transaction_deductions > 0 %}
                     <div class="pay-row">
                         <span class="text-sm text-gray-600">{{ _('Total Deductions') }}</span>
-                        <span class="amount text-sm font-medium text-red-700">−{{ (pay_summary.deductions + pay_summary.transaction_deductions)|money2 }}</span>
+                        <span class="amount text-sm font-medium text-red-700">−{{ (pay_summary.deductions + pay_summary.transaction_deductions)|money }}</span>
+                    </div>
+                    {% endif %}
+
+                    {# So that who adds the lines up comes to the sum below. #}
+                    {% if pay_summary.round_off %}
+                    <div class="pay-row">
+                        <span class="text-sm text-gray-600">{{ _('Round off (up)') if pay_summary.round_how == 'up' and pay_summary.round_off > 0 else _('Round off (down)') if pay_summary.round_how == 'down' and pay_summary.round_off < 0 else _('Round off') }}</span>
+                        <span class="amount text-sm font-medium {{ 'text-green-700' if pay_summary.round_off > 0 else 'text-red-700' }}">{{ '+' if pay_summary.round_off > 0 else '−' }}{{ pay_summary.round_off|abs|money }}</span>
                     </div>
                     {% endif %}
                 </div>
@@ -630,7 +638,7 @@
                                 {% endif %}
                             </div>
                             <span class="amount text-xs font-semibold ml-2 shrink-0 {{ 'text-green-700' if txn.is_earning else 'text-red-700' }}">
-                                {{ '+' if txn.is_earning else '−' }}{{ txn.amount|money2 }}
+                                {{ '+' if txn.is_earning else '−' }}{{ txn.amount|money }}
                             </span>
                         </div>
                         {% endfor %}
@@ -643,13 +651,13 @@
                         {% if txn_taken %}
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-semibold text-gray-700">{{ _('Total taken this month') }}</span>
-                            <span class="amount text-xs font-bold text-red-700">− {{ txn_taken|money2 }}</span>
+                            <span class="amount text-xs font-bold text-red-700">− {{ txn_taken|money }}</span>
                         </div>
                         {% endif %}
                         {% if txn_added %}
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-semibold text-gray-700">{{ _('Total added this month') }}</span>
-                            <span class="amount text-xs font-bold text-green-700">+ {{ txn_added|money2 }}</span>
+                            <span class="amount text-xs font-bold text-green-700">+ {{ txn_added|money }}</span>
                         </div>
                         {% endif %}
                         {% if txn_settled %}
@@ -658,7 +666,7 @@
                            back out of them. #}
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-semibold text-gray-700">{{ _('Wages paid this month') }}</span>
-                            <span class="amount text-xs font-bold text-blue-800">{{ txn_settled|money2 }}</span>
+                            <span class="amount text-xs font-bold text-blue-800">{{ txn_settled|money }}</span>
                         </div>
                         {% endif %}
                     </div>
@@ -674,7 +682,7 @@
                             <i class="fa-solid fa-calendar-xmark text-orange-700 text-sm"></i>
                             <span class="text-xs font-semibold text-orange-800 uppercase tracking-wider">{{ _('Closed Day Bonus Breakdown') }}</span>
                         </div>
-                        <span class="amount text-xs font-bold text-orange-700">+&#8377;{{ "%.2f"|format(pay_summary.closure_extra_pay) }}</span>
+                        <span class="amount text-xs font-bold text-orange-700">+{{ pay_summary.closure_extra_pay|money }}</span>
                     </div>
                     <div class="divide-y divide-orange-100">
                         {% for entry in pay_summary.closure_day_breakdown %}
@@ -683,7 +691,7 @@
                                 <span class="text-xs font-semibold text-orange-700 shrink-0">{{ entry.date.strftime('%d %b') }}</span>
                                 <span class="text-xs text-gray-500">{{ entry.reason }}{% if entry.half %} · {{ _('Half Day') }}{% endif %}</span>
                             </div>
-                            <span class="amount text-xs font-semibold text-orange-700 ml-2">+&#8377;{{ "%.2f"|format(entry.amount) }}</span>
+                            <span class="amount text-xs font-semibold text-orange-700 ml-2">+{{ entry.amount|money }}</span>
                         </div>
                         {% endfor %}
                     </div>
@@ -718,13 +726,13 @@
                         {{ srow(_('Worker'), worker.full_name) }}
                         {{ srow(_('Worker ID'), worker.worker_id) }}
                         {{ srow(_('Joining date'), worker.join_date|ldate('%d %b %Y') if worker.join_date else '—') }}
-                        {{ srow(_('Monthly fixed salary'), sb.monthly_salary|money2) }}
+                        {{ srow(_('Monthly fixed salary'), sb.monthly_salary|money) }}
                         {{ srow(_('Calculation basis'), (_(salary_basis_label) ~ ' (' ~ sb.basis_days ~ ' ' ~ _('days') ~ ')')) }}
                         {% if (sb.daily_rate_exact - sb.daily_rate)|abs >= 0.00005 %}
                         {{ srow(_('Daily salary (exact)'), '₹' ~ sb.daily_rate_exact|round(4)|plain) }}
-                        {{ srow(_('Daily salary (rounded)'), sb.daily_rate|money2, True) }}
+                        {{ srow(_('Daily salary (rounded)'), sb.daily_rate|money, True) }}
                         {% else %}
-                        {{ srow(_('Daily salary'), sb.daily_rate|money2, True) }}
+                        {{ srow(_('Daily salary'), sb.daily_rate|money, True) }}
                         {% endif %}
                         {{ srow(_('Total calendar days'), sb.total_calendar_days) }}
                         {{ srow(_('Eligible salary days'), sb.eligible_days) }}
@@ -734,10 +742,10 @@
                         {{ srow(_('Paid leave used'), '%g'|format(sb.paid_leave_used)) }}
                         {{ srow(_('Unpaid leave'), '%g'|format(sb.unpaid_leave_days)) }}
                         {{ srow(_('Total deduction days'), '%g'|format(sb.deduction_days)) }}
-                        {{ srow(_('Deduction rate'), sb.deduction_rate|money2 ~ ' ' ~ _('/ day')) }}
-                        {{ srow(_('Total salary deduction'), '− ' ~ sb.deduction_amount|money2) }}
-                        {{ srow(_('Gross eligible salary'), sb.gross_eligible_salary|money2) }}
-                        {{ srow(_('Final net payable salary'), sb.net_payable|money2, True) }}
+                        {{ srow(_('Deduction rate'), sb.deduction_rate|money ~ ' ' ~ _('/ day')) }}
+                        {{ srow(_('Total salary deduction'), '− ' ~ sb.deduction_amount|money) }}
+                        {{ srow(_('Gross eligible salary'), sb.gross_eligible_salary|money) }}
+                        {{ srow(_('Final net payable salary'), sb.net_payable|money, True) }}
                     </div>
                     <div class="px-3 py-2 bg-white border-t border-slate-100">
                         <div class="text-xs font-semibold text-slate-600 mb-1">{{ _('How this was calculated') }}</div>
@@ -752,7 +760,7 @@
                 <div class="slip-net mt-3 bg-gradient-to-r from-primary to-accent rounded-2xl p-4 text-white flex items-center justify-between" data-pdf-block>
                     <div>
                         <div class="text-xs opacity-90 uppercase tracking-wider">{{ _('Net Payable') }}</div>
-                        <div class="text-2xl font-bold mt-0.5 leading-snug">{{ pay_summary.estimated_pay|money2 }}</div>
+                        <div class="text-2xl font-bold mt-0.5 leading-snug">{{ pay_summary.estimated_pay|money }}</div>
                     </div>
                     {% if slip_state == 'paid' %}
                     {# The figure on the left is what the month is worth NOW,
@@ -871,9 +879,9 @@
                             'subject': _('Payslip'),
                             'author': company.name if company else 'SmartWorker',
                             'creator': 'SmartWorker'} %}
-{% set payslip_share_text = _('Payslip') ~ ' — ' ~ worker.full_name ~ ', ' ~ _(month_name) ~ ' ' ~ year|string ~ '\n' ~ _('Net Payable') ~ ': ' ~ (pay_summary.estimated_pay|money2) ~ '\n' ~
-    ((_('Paid') ~ ': ' ~ (slip_paid|money2) ~ '\n') if slip_paid > 0.005 else '') ~
-    ((_('Still owed') ~ ': ' ~ ((pay_summary.estimated_pay - slip_paid)|money2) ~ '\n') if slip_paid > 0.005 and pay_summary.estimated_pay - slip_paid > 0.005 else '') ~
+{% set payslip_share_text = _('Payslip') ~ ' — ' ~ worker.full_name ~ ', ' ~ _(month_name) ~ ' ' ~ year|string ~ '\n' ~ _('Net Payable') ~ ': ' ~ (pay_summary.estimated_pay|money) ~ '\n' ~
+    ((_('Paid') ~ ': ' ~ (slip_paid|money) ~ '\n') if slip_paid > 0.005 else '') ~
+    ((_('Still owed') ~ ': ' ~ ((pay_summary.estimated_pay - slip_paid)|money) ~ '\n') if slip_paid > 0.005 and pay_summary.estimated_pay - slip_paid > 0.005 else '') ~
     (company.name if company else 'SmartWorker') %}
 <script nonce="{{ csp_nonce }}">
 /* ------------------------------------------------------------------ *

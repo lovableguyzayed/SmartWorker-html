@@ -228,6 +228,13 @@ class CompanySetting(db.Model):
     #: Days a month that cost nothing, under 'cut'. They do not add up.
     absence_free_days = db.Column(db.Integer, nullable=True)
 
+    #: How what is handed over for a month comes out in whole rupees: 'nearest',
+    #: 'up' or 'down'. 'keep': as it comes. Empty until the owner has been asked,
+    #: and until then too it is as it comes (routes.settings_round).
+    round_last = db.Column(db.String(8), nullable=True)
+    #: The first day of the first month that is worked out so.
+    round_from = db.Column(db.Date, nullable=True)
+
     #: The hours most people here work, for the form of a new worker. Empty
     #: until the owner writes them. No worker's pay looks at these: the
     #: worker's own row does, and the owner puts them there (settings_shift).

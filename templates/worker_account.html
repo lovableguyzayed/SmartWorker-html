@@ -36,6 +36,7 @@
             {{ _('Earned') }} {{ statement.earned|money }}
             · {{ _('Taken') }} {{ statement.drawn|money }}
             · {{ _('Settled') }} {{ statement.settled|money }}
+            {%- if statement.round_off %} · {{ _('Round off') }} {{ '+' if statement.round_off > 0 }}{{ statement.round_off|money }}{% endif %}
         </div>
         {% if statement.oldest_open %}
         {# How far back the arrears go, which is the first thing asked once
@@ -189,6 +190,12 @@
                 {% endif %}
             </div>
             {% endfor %}
+            {% if row.round_off %}
+            <div class="flex items-center justify-between gap-2">
+                <dt class="text-gray-600">{{ _('Round off') }}</dt>
+                <dd class="font-medium text-gray-800">{{ '+ ' if row.round_off > 0 else '− ' }}{{ row.round_off|abs|money }}</dd>
+            </div>
+            {% endif %}
         </dl>
 
         <div class="mt-3 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">

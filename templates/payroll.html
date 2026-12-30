@@ -69,6 +69,15 @@
     </section>
     {% endif %}
 
+    {% if with_paise %}
+    <section data-round-question class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('There are paise (.) in the sum of %(count)s worker(s)') % {'count': with_paise} }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('Up or down, to whole rupees: choose once.') }}</p>
+        <a href="{{ url_for('settings_round') }}"
+           class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Choose') }}</a>
+    </section>
+    {% endif %}
+
     {# What is stored against this month, against what it is worth today.
        Both numbers were already in hand — net_pay on this screen has always
        been the fresh one — but nothing ever said that the saved record had
@@ -283,8 +292,8 @@
                            Two sentences rather than one with the direction in
                            a slot, because owed-to-him and overpaid are
                            opposite facts. #}
-                        {% if row.settled > 0 and row.saved_net is not none and row.fresh_net > row.saved_net + 0.005 %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold" style="background:#fef3c7;color:#92400e">{{ _('Worth %(amount)s more since it was paid') % {'amount': (row.fresh_net - row.saved_net)|money0} }}</span>{% endif %}
-                        {% if row.settled > 0 and row.saved_net is not none and row.fresh_net < row.saved_net - 0.005 %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold" style="background:#fef3c7;color:#92400e">{{ _('Worth %(amount)s less since it was paid') % {'amount': (row.saved_net - row.fresh_net)|money0} }}</span>{% endif %}
+                        {% if row.settled > 0 and row.saved_net is not none and row.fresh_net - row.saved_net > 0.995 %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold" style="background:#fef3c7;color:#92400e">{{ _('Worth %(amount)s more since it was paid') % {'amount': (row.fresh_net - row.saved_net)|money0} }}</span>{% endif %}
+                        {% if row.settled > 0 and row.saved_net is not none and row.saved_net - row.fresh_net > 0.995 %}<span class="inline-block px-2 py-0.5 rounded-full text-[0.65rem] font-semibold" style="background:#fef3c7;color:#92400e">{{ _('Worth %(amount)s less since it was paid') % {'amount': (row.saved_net - row.fresh_net)|money0} }}</span>{% endif %}
                     </div>
                 </a>
 
@@ -325,6 +334,9 @@
                 <div>
                     <div class="text-xs text-gray-500">{{ _('Net Payable') }}</div>
                     <div class="text-lg font-bold text-accent whitespace-nowrap">{{ row.net_pay|money }}</div>
+                    {% if row.round_off %}
+                    <div class="text-xs text-gray-500 mt-0.5">{{ _('Round off') }}: {{ '+' if row.round_off > 0 }}{{ row.round_off|money }}</div>
+                    {% endif %}
                     {% if row.status == 'partial' %}
                     {# The whole point of part settlement: an employer who
                        has paid ₹10,000 of a ₹23,000 month can see both

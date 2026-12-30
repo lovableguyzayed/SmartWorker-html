@@ -483,6 +483,8 @@ SCHEMA_PATCHES = {
         ('absence_rule', "VARCHAR(8)"),
         ('absence_from', "DATE"),
         ('absence_free_days', "INTEGER"),
+        ('round_last', "VARCHAR(8)"),
+        ('round_from', "DATE"),
         ('shift_start', "TIME"),
         ('shift_end', "TIME"),
         ('late_free_minutes', "INTEGER"),

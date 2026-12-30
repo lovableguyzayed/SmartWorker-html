@@ -14,7 +14,7 @@ adb('reverse', 'tcp:5000', 'tcp:5000')
 morning = real.replace(hour=9, minute=0, second=0, microsecond=0)
 
 print('== a munshi, the first day on this phone, and the internet goes ==', flush=True)
-launch()
+settled()
 check('he signs in', bool(sign_in('9811101504', 'doosra12345')))
 time.sleep(4)
 internet(False)

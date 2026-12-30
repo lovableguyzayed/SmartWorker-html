@@ -178,7 +178,7 @@ def say(label, wid, state, given=0, sentence='', saved=True, report=None, months
                                                                'handed over' in under), (bool(sentence), False))
         check('%s: the message with the PDF, %s' % (label, lang),
               [x for x in sent if x.startswith(WORDS[lang]['paid'])],
-              ['%s: %s.00' % (WORDS[lang]['paid'], given)] if given else [])
+              ['%s: %s' % (WORDS[lang]['paid'], given)] if given else [])
         mine = his.get('/me/payslip?month=%d&year=2026' % months).get_data(as_text=True)
         check('%s: his own payslip is the same, %s' % (label, lang), slip(mine), (badge, box, under, sent))
         home = his.get('/me?month=%d&year=2026' % months).get_data(as_text=True)
@@ -219,7 +219,7 @@ part(h, 300)
 say('part, on Payroll', h, 'partial', '₹300', STILL % ('₹300', '₹400'))
 page = c.get('/payroll/slip/%d?month=12&year=2026' % g).get_data(as_text=True)
 check('and what is left goes with the PDF', slip(page)[3][1:4],
-      ['Net Payable: ₹700.00', 'Paid: ₹300.00', 'Still owed: ₹400.00'])
+      ['Net Payable: ₹700', 'Paid: ₹300', 'Still owed: ₹400'])
 
 print('\n== given, then something changes ==')
 i = man()

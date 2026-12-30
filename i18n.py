@@ -478,6 +478,34 @@ TRANSLATIONS = {
         'Days not used are not added to the next month.': 'बचे हुए दिन अगले महीने में नहीं जुड़ते।',
         'From when': 'कब से',
         'As now, from %(month)s': 'जैसा अभी है, %(month)s से',
+        # Paise in the sum that is handed over (round_off.html, routes.settings_round).
+        'Whole rupees (round off)': 'पूरे रुपये में (राउंड ऑफ़)',
+        'Whole rupees: from when': 'पूरे रुपये में: कब से',
+        'For all workers': 'सब मज़दूरों पर',
+        'What shall be done with paise (.) in a sum?': 'रक़म में पैसे (.) आएँ तो क्या करें?',
+        'To the nearest rupee': 'नज़दीकी रुपया',
+        'Always up (round up)': 'हमेशा ऊपर (राउंड अप)',
+        'Always down (round down)': 'हमेशा नीचे (राउंड डाउन)',
+        'Leave it as it comes': 'जैसा है वैसा रहे',
+        'It stays %(sum)s': '%(sum)s ही रहेगा',
+        'Continue': 'आगे',
+        '%(count)s worker(s)': '%(count)s मज़दूर',
+        'A sum that shows no paise can change by a rupee or two as well: until now each line of it was rounded by itself, from now on the whole sum is, once.':
+            'जिस रक़म में पैसे नहीं दिखते, वह भी एक-दो रुपये बदल सकती है: अब तक हर लाइन अलग से गोल होती थी, अब पूरा जोड़ एक ही बार गोल होगा।',
+        'Last month, %(month)s': 'पिछले महीने से, %(month)s',
+        'It is for what is handed over in the end: payroll, payslip and wages owed alike.':
+            'देने की आख़िरी रक़म पर लगेगा: वेतन, पर्ची और बाक़ी मज़दूरी, तीनों पर।',
+        'What you wrote yourself (an advance, an old balance) does not change.':
+            'जो पैसा आपने लिखा है (पेशगी, पुराना बाक़ी), वह नहीं बदलता।',
+        'from %(month)s': '%(month)s से',
+        'Not chosen yet. There can be paise (.) in a sum.': 'अभी चुना नहीं। रक़म में पैसे (.) आ सकते हैं।',
+        'Only for the daily rate of a monthly salary now. The sums go by “Whole rupees” at the top.':
+            'अब सिर्फ़ महीने की तनख़्वाह से निकले रोज़ के रेट पर। बाक़ी रक़म सबसे ऊपर वाले “पूरे रुपये में” से तय होती है।',
+        'There are paise (.) in the sum of %(count)s worker(s)': 'रक़म में पैसे (.) हैं: %(count)s मज़दूर',
+        'Up or down, to whole rupees: choose once.': 'ऊपर या नीचे, पूरे रुपये में: एक बार चुन लें।',
+        'Round off': 'राउंड ऑफ़',
+        'Round off (up)': 'राउंड ऑफ़ (ऊपर)',
+        'Round off (down)': 'राउंड ऑफ़ (नीचे)',
         'This month, %(month)s': 'इस महीने से, %(month)s',
         'Next month, %(month)s': 'अगले महीने से, %(month)s',
         'All months not yet paid': 'सारे महीने जो अभी नहीं दिए',
@@ -1080,6 +1108,7 @@ TRANSLATIONS = {
         'Bring it back': 'फिर से चालू करें',
         'Saving…': 'सेव हो रहा है…',
         'Marking as read…': 'पढ़ा हुआ मान रहे हैं…',
+        'Working it out…': 'हिसाब लग रहा है…',
         'Opening…': 'खुल रहा है…',
         'Cancel this entry': 'यह एंट्री रद्द करें',
         '%(n)s took more than they earned': '%(n)s मज़दूर कमाई से ज़्यादा ले चुके हैं',
@@ -2709,6 +2738,11 @@ def translate_notes(text, lang):
 FLASH_MESSAGES = {
     'hi': {
         'Marked as read.': 'सब पढ़ा हुआ मान लिया।',
+        'Choose one of the four.': 'चार में से एक चुनें।',
+        'Saved: what is handed over is rounded up to whole rupees.': 'सेव हो गया: देने की रक़म ऊपर की तरफ़, पूरे रुपये में होगी।',
+        'Saved: what is handed over is rounded down to whole rupees.': 'सेव हो गया: देने की रक़म नीचे की तरफ़, पूरे रुपये में होगी।',
+        'Saved: what is handed over is rounded to the nearest rupee.': 'सेव हो गया: देने की रक़म नज़दीकी रुपये में होगी।',
+        'Saved: sums stay as they come, paise and all.': 'सेव हो गया: रक़म जैसी है वैसी रहेगी, पैसे समेत।',
         # To a munshi who is adding somebody.
         'This person worked here before and has left. Please ask the owner to take them back.':
             'ये पहले यहाँ काम करके छोड़ चुके हैं। मालिक से कहें कि इन्हें वापस ले लें।',

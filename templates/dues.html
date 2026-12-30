@@ -52,8 +52,11 @@
         </div>
         {% endfor %}
     </dl>
-    {% if summary.total_opening %}
-    <p class="text-xs text-gray-600 px-1">{{ _('Old balance') }}: {{ summary.total_opening|money0 }}</p>
+    {% if summary.total_opening or summary.total_round_off %}
+    <p class="text-xs text-gray-600 px-1">
+        {%- if summary.total_opening %}{{ _('Old balance') }}: {{ summary.total_opening|money0 }}{% endif %}
+        {%- if summary.total_round_off %}{{ ' · ' if summary.total_opening }}{{ _('Round off') }}: {{ '+' if summary.total_round_off > 0 }}{{ summary.total_round_off|money0 }}{% endif -%}
+    </p>
     {% endif %}
 
     {% if summary.no_details %}
@@ -130,8 +133,11 @@
         </div>
 
         <p class="hidden mt-2 text-sm font-medium text-amber-700" data-owed-note="{{ row.worker.id }}"></p>
-        {% if row.opening %}
-        <p class="mt-3 text-xs text-gray-500">{{ _('Old balance') }}: <span class="font-medium text-gray-800">{{ row.opening|money }}</span></p>
+        {% if row.opening or row.round_off %}
+        <p class="mt-3 text-xs text-gray-500">
+            {%- if row.opening %}{{ _('Old balance') }}: <span class="font-medium text-gray-800">{{ row.opening|money }}</span>{% endif %}
+            {%- if row.round_off %}{{ ' · ' if row.opening }}{{ _('Round off') }}: <span class="font-medium text-gray-800">{{ '+' if row.round_off > 0 }}{{ row.round_off|money }}</span>{% endif -%}
+        </p>
         {% endif %}
         <dl class="mt-3 pt-3 border-t border-gray-100 tiles gap-2 text-xs">
             <div>
