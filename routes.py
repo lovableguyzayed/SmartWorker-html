@@ -2450,14 +2450,17 @@ def _ledger_month(worker, year, month, records):
     # handed over. Counting them here too would take the same ₹5,000 off
     # twice: once off what the month was worth, and again as a payment made.
     deductions = round(summary['deductions'], 2)
-    return gross, deductions, summary['estimated_pay']
+    return gross, deductions, summary['estimated_pay'], summary['round_how'], summary['paise']
 
 
 def worker_ledger(worker, upto=None, allocation=None, money=None):
     """The running account for one worker. See ledger.py for the rules."""
-    return ledger.build(worker, upto=upto or today_ist(),
+    upto = upto or today_ist()
+    how, first = _round_answer()
+    return ledger.build(worker, upto=upto,
                         compute_month=_ledger_month,
-                        allocation=allocation or _dues_allocation(), money=money)
+                        allocation=allocation or _dues_allocation(), money=money,
+                        whole=how if how and upto >= first else None)
 
 
 @app.route('/worker/<int:worker_id>/account')
@@ -2704,6 +2707,7 @@ def _company_dues(upto=None, allocation=None):
             'earned': statement['earned'],
             'drawn': statement['drawn'],
             'settled': statement['settled'],
+            'round_off': statement['round_off'],
             'outstanding': statement['outstanding'],
             'open_months': statement['open_months'],
             'oldest_open': statement['oldest_open'] or '',
@@ -2743,6 +2747,7 @@ def _company_dues(upto=None, allocation=None):
         'total_earned': round(sum(r['earned'] for r in rows), 2),
         'total_drawn': round(sum(r['drawn'] for r in rows), 2),
         'total_settled': round(sum(r['settled'] for r in rows), 2),
+        'total_round_off': round(sum(r['round_off'] for r in rows), 2),
         'owed_count': len(owed),
         'worker_count': len(rows),
         'no_details': sum(1 for r in owed if not r['has_payment_details']),
@@ -2800,13 +2805,14 @@ def dues_export_xlsx():
         'earned': summary['total_earned'],
         'drawn': summary['total_drawn'],
         'settled': summary['total_settled'],
+        'round_off': summary['total_round_off'],
         'outstanding': summary['total_outstanding'],
         'oldest_open': '%d owed' % summary['owed_count'],
     }
     wb = excel.new_workbook()
     ws = wb.create_sheet('Dues')
     excel.write_sheet(
-        ws, DUES_COLUMNS, rows,
+        ws, _with_round_off(DUES_COLUMNS, rows, 'outstanding'), rows,
         title='Wages Still Owed — as at %s' % today_ist().strftime('%d %b %Y'),
         subtitle='Generated %s · %s'
                  % (now_ist().strftime('%d %b %Y, %I:%M %p'),
@@ -2893,7 +2899,7 @@ def worker_profile(worker_id):
                              worker_id=worker.id, role='worker').first(),
                          salary_override=salary_override,
                          effective_policy=effective_policy,
-                         effective_policy_rows=salary.describe(effective_policy),
+                         effective_policy_rows=salary.describe(dict(effective_policy, round_last=_round_answer()[0])),
                          salary_preview=salary_preview,
                          salary_labels=salary.LABELS,
                          recent_attendance=recent_attendance,
@@ -3095,6 +3101,60 @@ def _absence_answer():
     return g._absence_answer
 
 
+def _round_answer():
+    """(how, first day): the way the owner wants the last sum of a month in whole
+    rupees (salary.WHOLE), and the month it starts with. (None, None) while there
+    is no answer, or when it was to leave it as it comes.
+
+    Once per request, as _absence_answer: a screen may put its own in its place."""
+    if not hasattr(g, '_round_answer'):
+        row = CompanySetting.query.first()
+        g._round_answer = ((row.round_last, row.round_from)
+                           if row and row.round_last in salary.WHOLE and row.round_from else (None, None))
+    return g._round_answer
+
+
+def _settled_months(worker):
+    """{(worker, year, month): what was paid for it, and by which rules}, for every
+    month of this business with money in it. Asked once."""
+    if not hasattr(g, '_settled_months'):
+        g._settled_months = {(r.worker_id, r.year, r.month): r for r in db.session.query(
+            PayrollRecord.id, PayrollRecord.worker_id, PayrollRecord.year, PayrollRecord.month,
+            PayrollRecord.policy_json, PayrollRecord.net_pay, PayrollRecord.paid_amount,
+            PayrollRecord.paid_on_account).filter(
+                PayrollRecord.account_id == worker.account_id,
+                db.or_(PayrollRecord.paid_amount > 0,
+                       db.and_(PayrollRecord.paid_amount.is_(None), PayrollRecord.status == 'paid')))}
+    return g._settled_months
+
+
+def _marked(worker, on):
+    """(all that was marked as handed over for the month of this day, the part of
+    it that is on the account as well, its row), or None if nothing was."""
+    row = _settled_months(worker).get((worker.id, on.year, on.month)) if on and has_app_context() else None
+    if row is None:
+        return None
+    had = row.net_pay if row.paid_amount is None else row.paid_amount
+    return float(had or 0), float(row.paid_on_account or 0), row
+
+
+def round_rule(worker, on, left):
+    """How what is `left` to hand over for the month of this day is made whole
+    rupees ('nearest', 'up', 'down'), or None: as it comes.
+
+    A month that is paid keeps the way it was paid by, and if that was none it
+    is left alone, until there is more to hand over for it: days worked since."""
+    if on is None or not has_app_context():
+        return None
+    marked = _marked(worker, on)
+    if marked and payment_state_for(marked[0], marked[2].net_pay) == 'paid':
+        kept = re.search(r'"round_last": "(\w+)"', marked[2].policy_json or '')
+        if kept or left < ledger.EPSILON:
+            return kept and kept.group(1)
+    how, first = _round_answer()
+    return how if how and on >= first else None
+
+
 def _rules_when_paid(worker, on, now):
     """The rules a month was settled by, or None if nothing was paid for it.
 
@@ -3106,26 +3166,18 @@ def _rules_when_paid(worker, on, now):
     settled before a copy of the rules was kept with it."""
     if on is None:
         return None
-    if not hasattr(g, '_settled_months'):
-        g._settled_months = {
-            (r.worker_id, r.year, r.month): (r.id, r.policy_json)
-            for r in db.session.query(PayrollRecord.id, PayrollRecord.worker_id, PayrollRecord.year,
-                                      PayrollRecord.month, PayrollRecord.policy_json).filter(
-                PayrollRecord.account_id == worker.account_id,
-                db.or_(PayrollRecord.paid_amount > 0,
-                       db.and_(PayrollRecord.paid_amount.is_(None), PayrollRecord.status == 'paid')))}
-    hit = g._settled_months.get((worker.id, on.year, on.month))
+    hit = _settled_months(worker).get((worker.id, on.year, on.month))
     if hit is None:
         return None
     try:
-        kept = json.loads(hit[1] or 'null')
+        kept = json.loads(hit.policy_json or 'null')
     except ValueError:
         kept = None
     rules = salary.normalise_policy(kept or now)
     if not kept or 'part_month' not in kept:
         # From before the share of the month was thought of, unless the
         # sentence kept with it says "x 16 / 31".
-        said = db.session.query(PayrollRecord.breakdown_json).filter_by(id=hit[0]).scalar()
+        said = db.session.query(PayrollRecord.breakdown_json).filter_by(id=hit.id).scalar()
         rules['part_month'] = 'share' if re.search(r' x \d+ / \d+ = ', said or '') else 'rate'
     if not kept or 'closure_half' not in kept:
         rules['closure_half'] = 'whole'     # as it was paid
@@ -3372,6 +3424,11 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         return float(salary.apply_rounding(
             salary._dec(amount or 0), _round_mode))
 
+    # What the lines have lost or won by being rounded one by one. The sum that
+    # is handed over is made whole rupees at the end, the way the owner chose
+    # (settings_round), and that is asked of the exact sum.
+    paise = 0.0
+
     # What he was paid by over the period: one span, unless his rate or his
     # shift was changed inside it. Every part below is worked out span by span.
     # `worker` from here on is as at the end of the period.
@@ -3496,6 +3553,8 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
 
         base_pay += salary_breakdown['gross_eligible_salary']
         leave_deductions += salary_breakdown['deduction_amount']
+        paise += (salary_breakdown['exact'] - salary_breakdown['gross_eligible_salary']
+                  + salary_breakdown['deduction_amount'])
         extra_leave_days += salary_breakdown['deduction_days']
         policy_notes.extend(salary_breakdown['explanation'])
         if excused:
@@ -3633,6 +3692,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
                 f'Closure day extra pay ({getattr(then, "closure_extra_percentage", 0)}% via {method.replace("_", " ")}) applied.'
             )
 
+    paise += closure_extra_pay - _whole(closure_extra_pay)
     closure_extra_pay = _whole(closure_extra_pay)
     base_pay += closure_extra_pay
 
@@ -3661,11 +3721,13 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     # Every computed figure, in whole rupees, before anything is added up:
     # the total is then the sum of the parts exactly as the payslip prints
     # them. The transaction amounts are left alone — see _whole above.
+    paise += base_pay + overtime_pay - leave_deductions - late_deductions - delay_penalty
     base_pay = _whole(base_pay)
     overtime_pay = _whole(overtime_pay)
     leave_deductions = _whole(leave_deductions)
     late_deductions = _whole(late_deductions)
     delay_penalty = _whole(delay_penalty)
+    paise -= base_pay + overtime_pay - leave_deductions - late_deductions - delay_penalty
 
     # ---- what the law takes off, if the employer is registered --------
     #
@@ -3727,6 +3789,21 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     deductions = (leave_deductions + late_deductions + delay_penalty
                   + statutory_deductions)
     estimated_pay = base_pay + overtime_pay + transaction_earnings - deductions - transaction_deductions
+    # Of what is still to be handed over: a month whose ₹3,249.50 were paid to
+    # the paisa is paid, and is not ₹3,250 with fifty paise owed.
+    all_marked, on_account, _ = _marked(worker, period_start) or (0.0, 0.0, None)
+    left = estimated_pay - transaction_settlements - max(0.0, all_marked - on_account)
+    round_off, paise = 0.0, round(paise, 2)
+    round_how = round_rule(worker, period_start, left)
+    if round_how and abs(left) >= ledger.EPSILON:
+        round_off = round(float(salary.whole_rupees(left + paise, round_how)) - left, 2)
+        estimated_pay += round_off
+    # Kept with the month when it is saved (rules_to_keep), and on the payslip.
+    policy = None
+    if round_how or salary_breakdown:
+        policy = dict((salary_breakdown or {}).get('policy') or resolve_salary_policy(worker, period_start), round_last=round_how)
+    if salary_breakdown:
+        salary_breakdown['policy'] = policy
     policy_note = ' '.join(policy_notes)
 
     return {
@@ -3754,6 +3831,10 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         'salary_breakdown': salary_breakdown,
         'deductions': round(deductions, 2),
         'estimated_pay': round(estimated_pay, 2),
+        # What that was rounded by, and how ('up', ...), or None: as it comes.
+        'round_off': round_off,
+        'round_how': round_how,
+        'paise': paise,
         'paid_days': paid_days,
         'full_day_days': full_day_days,
         'half_day_days': half_day_days,
@@ -3771,6 +3852,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         'policy_note': policy_note,
         'closure_extra_pay': round(closure_extra_pay, 2),
         'closure_day_breakdown': closure_day_breakdown,
+        'policy': policy,
     }
 
 def warn_if_phone_is_shared(phone, exclude_id=None):
@@ -6322,6 +6404,7 @@ def _build_payroll_rows(month, year):
             'gross_pay': gross_pay,
             'deductions': deductions,
             'net_pay': net_pay,
+            'round_off': round(net_pay - gross_pay + deductions, 2) if pay_summary['round_how'] else 0.0,
             # What today's attendance and transactions make the month worth,
             # and what is stored against it. Equal on an ordinary row,
             # because net_pay is the fresh figure; they part company once a
@@ -6492,8 +6575,13 @@ def payroll():
     # the last obviously untranslated thing on the payroll screen.
     months = [(i, i18n.month_name(i, _current_lang())) for i in range(1, 13)]
 
+    # Who would be handed paise, until the owner has said what to do with them.
+    company = CompanySetting.query.first()
+    to_hand_over = [] if company and company.round_last else [r['net_pay'] - max(r['settled'], r['txn_paid']) for r in rows]
+    with_paise = sum(1 for left in to_hand_over if left > 0.005 and abs(left - round(left)) > 0.005)
+
     return render_template(
-        'payroll.html', absence_not_asked=absence_not_asked(),
+        'payroll.html', absence_not_asked=absence_not_asked(), with_paise=with_paise,
         rows=page_rows,
         asked=asked,
         totals=totals,
@@ -6518,11 +6606,10 @@ def rules_to_keep(pay):
     """How the figure was reached, kept with the figure itself: a payslip
     reprinted next year shows the rules in force then, and once the month is
     paid the account goes by them (_rules_when_paid)."""
+    # Without a salary there are none, but for how the last sum was made whole rupees.
+    kept = {'policy_json': json.dumps(pay['policy'], default=str) if pay['policy'] else None}
     breakdown = pay.get('salary_breakdown')
-    if not breakdown:
-        return {}
-    return {'breakdown_json': json.dumps(breakdown, default=str),
-            'policy_json': json.dumps(breakdown['policy'], default=str)}
+    return dict(kept, breakdown_json=json.dumps(breakdown, default=str)) if breakdown else kept
 
 
 def figures_to_keep(att, pay):
@@ -7405,6 +7492,8 @@ def payroll_export():
 
     rows, totals, _ = _build_payroll_rows(month, year)
     month_name = MONTH_NAMES[month - 1]
+    # Last, and only where the owner has chosen it: whatever reads this file goes on finding its columns.
+    round_off = ['Round Off (INR)'] if any(row['pay_summary']['round_how'] for row in rows) else []
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -7425,6 +7514,7 @@ def payroll_export():
         'Paid Leave Allowance', 'Paid Leave Used', 'Unpaid Leave',
         'Deduction Days', 'Deduction Rate (INR)', 'Salary Deduction (INR)',
         'Gross Eligible Salary (INR)', 'Net Payable Salary (INR)',
+        *round_off,
     ])
 
     total_closure_bonus = 0.0
@@ -7451,6 +7541,7 @@ def payroll_export():
             f"{closure_bonus:.2f}" if closure_bonus else '',
             row['status'],
             *_salary_csv_columns(w, pay.get('salary_breakdown')),
+            *[row['round_off'] for _ in round_off],
         ])
 
     writer.writerow([])
@@ -7464,6 +7555,7 @@ def payroll_export():
         f"{total_closure_bonus:.2f}" if total_closure_bonus else '',
         f"{totals['paid_count']} paid / {totals['pending_count']} pending",
         *[''] * 18,
+        *[round(sum(row['round_off'] for row in rows), 2) for _ in round_off],
     ])
 
     filename = f"payroll_{month_name.lower()}_{year}.csv"
@@ -7523,6 +7615,15 @@ PAYROLL_COLUMNS = [
 ]
 
 
+def _with_round_off(columns, rows, beside):
+    """The columns of a sheet, with what was rounded off before the sum it is in.
+    Only where something was: a sheet without it is as it always was."""
+    if not any(row.get('round_off') for row in rows):
+        return columns
+    at = [key for _, key, _, _ in columns].index(beside)
+    return columns[:at] + [('Round Off', 'round_off', 'money', 11)] + columns[at:]
+
+
 def _payroll_export_rows(month, year):
     """The same rows the payroll screen shows, shaped for a spreadsheet.
 
@@ -7550,6 +7651,7 @@ def _payroll_export_rows(month, year):
             'gross_pay': float(row['gross_pay'] or 0),
             'deductions': float(row['deductions'] or 0),
             'net_pay': float(row['net_pay'] or 0),
+            'round_off': row['round_off'] if pay['round_how'] else None,
             'overtime_minutes': pay['overtime_minutes'],
             'closure_bonus': bonus or None,
             'status': row['status'],
@@ -7575,6 +7677,7 @@ def _payroll_export_rows(month, year):
         'gross_pay': float(totals['total_gross'] or 0),
         'deductions': float(totals['total_deductions'] or 0),
         'net_pay': float(totals['total_net'] or 0),
+        'round_off': round(sum(r['round_off'] or 0 for r in out), 2) if any(r['round_off'] is not None for r in out) else None,
         'closure_bonus': total_bonus or None,
         'status': '%d paid / %d pending' % (totals['paid_count'],
                                             totals['pending_count']),
@@ -7599,7 +7702,7 @@ def payroll_export_xlsx():
     wb = excel.new_workbook()
     ws = wb.create_sheet('Payroll')
     excel.write_sheet(
-        ws, PAYROLL_COLUMNS, rows,
+        ws, _with_round_off(PAYROLL_COLUMNS, rows, 'net_pay'), rows,
         title='Payroll — %s %d' % (month_name, year),
         subtitle=i18n.counted('Generated %s · %d worker(s)'
                               % (now_ist().strftime('%d %b %Y, %I:%M %p'), len(rows))),
@@ -7860,6 +7963,8 @@ def settings():
                            salary_policy_saved=policy_row is not None,
                            salary_overrides=overridden,
                            absence_rule=_absence_answer()[0], absence_free=_absence_answer()[2] or 0,
+                           round_last=company.round_last if company else None,
+                           round_from=company.round_from if company else None,
                            monthly_worker_count=monthly_worker_count,
                            salary_labels=salary.LABELS,
                            statutory_deductions=statutory_deductions,
@@ -9092,7 +9197,8 @@ def phone_pages():
     here = [w for w in workers if w.status == 'active']
     main = [url_for(name) for name in (
         'dashboard', 'attendance', 'workers', 'scan', 'payroll', 'dues', 'transactions', 'assignments', 'settings',
-        'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'reminders_page', 'add_worker')]
+        'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'settings_round',
+        'reminders_page', 'add_worker')]
     main += [url_for('attendance', start=n) for n in range(ATTENDANCE_PER_PAGE, len(here), ATTENDANCE_PER_PAGE)]
     main += [url_for('payroll', page=n, month=today.month, year=today.year)
              for n in range(2, (len(here) - 1) // PAYROLL_PER_PAGE + 2)]
@@ -10647,7 +10753,7 @@ def worker_report(worker_id):
             AttendanceRecord.worker_id == worker.id,
             AttendanceRecord.date >= _ps, AttendanceRecord.date <= _pe).all()
         salary_breakdown = _salary_of_month(worker, _recs, _ps, _pe)
-        salary_policy_rows = salary.describe(salary_breakdown['policy'])
+        salary_policy_rows = salary.describe(dict(salary_breakdown['policy'], round_last=_round_answer()[0]))
 
     return render_template('worker_report.html',
                            worker=terms.on(worker, today),
@@ -10749,6 +10855,72 @@ def _absence_effect(answer):
     then = [worker_ledger(w)['outstanding'] for w in people]
     g._absence_answer = saved
     return [row for row in zip(people, now, then) if abs(row[1] - row[2]) > 0.005]
+
+
+def _round_effect(answer):
+    """[(worker, owed now, owed under this answer)] for whoever it changes."""
+    today = today_ist()
+    people, _ = workers_with_accounts()
+    _prefetch_dues_months(people, today)
+    given = ledger.money_of(people, today)
+
+    def owed():
+        return [worker_ledger(w, money=given[w.id])['outstanding'] for w in people]
+    now = owed()
+    saved, g._round_answer = _round_answer(), answer
+    then = owed()
+    g._round_answer = saved
+    return sorted((row for row in zip(people, now, then) if abs(row[1] - row[2]) > 0.005),
+                  key=lambda row: (row[0].full_name, row[0].id))
+
+
+@app.route('/settings/round', methods=['GET', 'POST'])
+@admin_required
+def settings_round():
+    """What to do with paise in the sum that is handed over: up, down, to the
+    nearest rupee, or leave them. The setting there was before works on the day's
+    rate and line by line, and does not reach this sum.
+
+    Shows whose balance would change, from what to what, before it is saved."""
+    today = today_ist()
+    this_month = today.replace(day=1)
+    months = {'last': (this_month - timedelta(days=1)).replace(day=1), 'this': this_month,
+              'next': (this_month + timedelta(days=32)).replace(day=1)}
+    row = CompanySetting.query.first()
+    how, first = (row.round_last, row.round_from) if row else (None, None)
+    changes = None
+    if request.method == 'POST':
+        how = request.form.get('how')
+        if how not in salary.LABELS['round_last']:
+            flash('Choose one of the four.', 'error')
+            return redirect(url_for('settings_round'))
+        start = request.form.get('start')
+        first = None if how == 'keep' else first if start == 'kept' and first else months.get(start, this_month)
+        changes = _round_effect((how, first) if first else (None, None))
+        if request.form.get('sure') == '1' or not changes:
+            if not row:
+                row = CompanySetting()
+                db.session.add(row)
+            for field, new in (('round_last', how), ('round_from', first)):
+                old = getattr(row, field)
+                if old != new:
+                    db.session.add(SalaryPolicyAudit(
+                        field=field, old_value='' if old is None else str(old),
+                        new_value='' if new is None else str(new), changed_by=current_user.id))
+                    setattr(row, field, new)
+            db.session.commit()
+            flash({'up': 'Saved: what is handed over is rounded up to whole rupees.',
+                   'down': 'Saved: what is handed over is rounded down to whole rupees.',
+                   'nearest': 'Saved: what is handed over is rounded to the nearest rupee.',
+                   'keep': 'Saved: sums stay as they come, paise and all.'}[how], 'success')
+            return redirect(url_for('payroll'))
+    else:
+        # Wages of the month before are often handed over in the first days of this one.
+        start = (next((name for name, day in months.items() if day == first), 'kept') if first
+                 else 'last' if today.day <= 15 else 'this')
+    return render_template('round_off.html', how=how, first=first, start=start, months=months, changes=changes,
+                           whole_already=any(abs(was - round(was)) < 0.005 for _worker, was, _will in changes or ()),
+                           labels=salary.LABELS['round_last'])
 
 
 @app.route('/settings/shift', methods=['GET', 'POST'])
@@ -11324,6 +11496,8 @@ def _lfield(field):
 @app.template_filter('lvalue')
 def _lvalue(value, field=''):
     """A stored audit value, in words and in the interface language."""
+    if re.fullmatch(r'\d{4}-\d\d-\d\d', value or ''):
+        return _ldate(date.fromisoformat(value))
     return i18n.translate(salary.value_label(field, value), _current_lang())
 
 

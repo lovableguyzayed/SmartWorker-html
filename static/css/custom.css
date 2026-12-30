@@ -582,6 +582,8 @@ input:checked + .toggle-slider:before {
 /* A list whose choices are whole sentences: room for two lines of the largest
    letters too. */
 #mobile-app select.long-choice { min-height: 3.5rem; }
+/* One of a few answers, and the one that is ticked. */
+.one-of:has(input:checked) { border-color: #0062cc; background-color: #eff6ff; }
 
 /* A name and the word beside it. The word goes under the name when the name's
    longest part has no room left. */

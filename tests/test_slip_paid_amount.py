@@ -172,7 +172,7 @@ try:
         print('--- ten days, paid in full, nothing to explain ---')
         page = slip()
         check('the slip shows the month at Rs 6,000',
-              net_on_slip(page), '6,000.00')
+              net_on_slip(page), '6,000')
         check('and says Rs 6,000 was handed over',
               '₹6,000' in page, True)
         check('with no owed note, because nothing is owed',
@@ -187,7 +187,7 @@ try:
         mark(range(11, 16))
         page = slip()
         check('the slip now says the month is worth Rs 9,000',
-              net_on_slip(page), '9,000.00')
+              net_on_slip(page), '9,000')
         check('but it says what was actually handed over',
               '₹6,000' in page, True)
         check('and that Rs 3,000 is still owed',
@@ -214,7 +214,7 @@ try:
         unmark(range(4, 11))
         page = slip()
         check('the month is worth Rs 4,800 now',
-              net_on_slip(page), '4,800.00')
+              net_on_slip(page), '4,800')
         check('and the slip says Rs 1,200 was paid in excess',
               excess_note(page), '₹1,200')
         check('and not the owed sentence', owed_note(page), None)

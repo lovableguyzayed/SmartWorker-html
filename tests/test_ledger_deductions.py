@@ -199,7 +199,7 @@ try:
             flask.g.account_id = admin.account_id
             recs = m.AttendanceRecord.query.filter_by(
                 worker_id=made['ADV']).all()
-            gross, deductions, _net = routes._ledger_month(
+            gross, deductions, _net, *_ = routes._ledger_month(
                 db.session.get(m.Worker, made['ADV']), 2026, 10, recs)
     check('the gross is the gross', gross, 25000.0)
     check('and the deductions it reports exclude the advance',

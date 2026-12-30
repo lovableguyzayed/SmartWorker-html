@@ -155,7 +155,7 @@ edit('Roz', closure_extra_pay_enabled='on', closure_extra_percentage='50', terms
 check('written from the 10th: the second day only', pay('Roz'), 300.0)
 check('it is in the list of changes', 'Extra on a closed day (%)' in owner.get('/worker/%d' % ID['Roz']).get_data(as_text=True))
 page = owner.get('/payroll/slip/%d?month=12&year=2026' % ID['Roz']).get_data(as_text=True)
-check('and on the payslip', 'Closed Day Bonus' in page and '300.00' in page)
+check('and on the payslip', 'Closed Day Bonus' in page and '+₹300<' in page)
 
 print('Written once for all')
 

@@ -78,6 +78,11 @@ UNMARKED_DAYS = ('paid', 'absent')
 #: employer picks the other one.
 ROUNDING_STAGE = ('rate', 'total')
 
+#: How the owner may want what is handed over for a month in whole rupees: see
+#: whole_rupees. Once, at the end, of the exact sum. The day's rate of a salary and
+#: every line above that end go by ROUNDING, as they always did.
+WHOLE = ('nearest', 'up', 'down')
+
 #: Applied when neither the worker nor the company has configured anything.
 #: Chosen to reproduce the behaviour the app had before this module existed:
 #: absence deduction off, so no existing worker's pay changes until an
@@ -186,6 +191,8 @@ def normalise_policy(raw) -> dict:
     policy['closure_half'] = 'whole' if get('closure_half', None) == 'whole' else 'half'
     # The free days are the owner's answer and not the worker's own quota.
     policy['house_absence'] = bool(get('house_absence', None))
+    # The owner's choice about whole rupees, for a month it is for.
+    policy['round_last'] = get('round_last', None) if get('round_last', None) in WHOLE else None
     return policy
 
 
@@ -220,6 +227,23 @@ def apply_rounding(value: Decimal, mode: str) -> Decimal:
     if mode == 'down':
         return value.quantize(Decimal('1'), rounding=ROUND_FLOOR)
     return value.quantize(Decimal('1'), rounding=ROUND_HALF_UP)   # 'nearest'
+
+
+def whole_rupees(value, how: str) -> Decimal:
+    """A sum in whole rupees the way the owner chose: 'up' is never less than it,
+    'down' never more, 'nearest' is the closer one, and from the half the one above.
+
+    To the paisa first: ₹5,121.000000000001 is what ten days of a rate come to on
+    a computer, and rounded up it was a rupee too much.
+
+    A sum that is ten rupees more before is ten more after, below nothing as well.
+    So what a month came to, less what was paid of it, is what is left of it."""
+    amount = _dec(value).quantize(_TWOPLACES, rounding=ROUND_HALF_UP)
+    if how == 'up':
+        return amount.quantize(Decimal('1'), rounding=ROUND_CEILING) + 0
+    if how == 'nearest':
+        amount += Decimal('0.5')
+    return amount.quantize(Decimal('1'), rounding=ROUND_FLOOR) + 0
 
 
 def daily_rate(monthly_salary, policy: dict, period_start: date, period_end: date):
@@ -379,6 +403,10 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     # the figure the employer quotes and can check by hand.
     round_total = policy['rounding_stage'] == 'total'
     calc_rate = exact_rate if round_total else rounded_rate
+    # For the sum that is handed over. Where the owner has no rounding the rate is
+    # cut to the paisa only to be written down, and three times ₹766.67 is a paisa
+    # more than three days of ₹23,000: rounded down, that was a rupee.
+    fine_rate = exact_rate if policy['rounding'] == 'none' else calc_rate
 
     # Where paying starts: the joining date, or the later day the employer
     # chose to start this worker's account from (models.Worker.pay_start).
@@ -421,6 +449,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         deduction_days = _dec(leave_info['chargeable_leaves'])
 
     explanation = []
+    exact = None                    # the gross before anything was rounded, where that is another
 
     # --- gross eligible salary -------------------------------------------
     if eligible_days <= 0:
@@ -443,6 +472,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         payable_days = _dec(counts['payable_present'])
         # Every day of the month attended is the month's salary, not more.
         gross = min(calc_rate * payable_days, monthly_salary)
+        exact = min(fine_rate * payable_days, monthly_salary)
         explanation.append(
             'Left on %s. Paid for %g attended day(s) until then at %s/day.'
             % (left_on.strftime('%d %b %Y'), float(payable_days), _rupees(calc_rate))
@@ -471,6 +501,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         why %= (seen.strftime('%d %b %Y'), eligible_days, total_calendar_days)
         if policy['part_month'] == 'rate':
             gross = calc_rate * Decimal(eligible_days)
+            exact = fine_rate * Decimal(eligible_days)
             explanation.append(why + '%d x %s = %s.' % (
                 eligible_days, _rupees(calc_rate), _rupees(gross)))
         elif basis < WORKING_DAYS_BASIS:
@@ -478,7 +509,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
             # calendar days, his weekly off among them, and paying each at a
             # 26th gave ₹17,310 of a ₹15,000 salary to one who came on the
             # 2nd. So he gets the same share of the salary as of the month.
-            gross = monthly_salary * Decimal(eligible_days) / Decimal(total_calendar_days)
+            gross = exact = monthly_salary * Decimal(eligible_days) / Decimal(total_calendar_days)
             if not round_total:
                 gross = apply_rounding(gross, policy['rounding'])
             explanation.append(why + '%s x %d / %d = %s.' % (
@@ -486,11 +517,13 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         else:
             # A rate rounded up, times 30 days, can come to more than the month.
             gross = min(calc_rate * Decimal(eligible_days), monthly_salary)
+            exact = min(fine_rate * Decimal(eligible_days), monthly_salary)
             explanation.append(why + '%d x %s = %s.' % (
                 eligible_days, _rupees(calc_rate), _rupees(gross)))
     elif policy['calculation_method'] == 'rate_times_payable_days':
         payable_days = Decimal(basis) - deduction_days
         gross = calc_rate * Decimal(basis)
+        exact = fine_rate * Decimal(basis)
         explanation.append(
             'Daily rate %s x %d day(s) basis = %s.'
             % (_rupees(calc_rate), basis, _rupees(gross))
@@ -505,7 +538,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     # this engine existed keeps being deducted at the figure their record
     # already carries.
     if policy['deduction_rate'] is not None:
-        deduction_rate = _dec(policy['deduction_rate'])
+        deduction_rate = fine_rate = _dec(policy['deduction_rate'])
     else:
         deduction_rate = calc_rate
     deduction_amount = deduction_rate * deduction_days
@@ -572,6 +605,7 @@ def compute(worker, policy, records, period_start: date, period_end: date,
     # tests/test_print_pages.py caught the last time (see the note on
     # unmarked days above).
     rounded_note = ''
+    exact = (gross if exact is None else exact) - fine_rate * deduction_days
     if round_total:
         # The gross and the deduction are rounded too, not only the net.
         #
@@ -648,6 +682,8 @@ def compute(worker, policy, records, period_start: date, period_end: date,
         'deduction_days': float(deduction_days),
         'deduction_amount': _money(deduction_amount),
         'gross_eligible_salary': _money(gross),
+        # The two before anything was rounded, the one less the other.
+        'exact': _money(exact),
         'net_payable': _money(net),
         # provenance
         'policy': policy,
@@ -710,6 +746,8 @@ LABELS = {
                  'up': 'Always round up', 'down': 'Always round down'},
     'rounding_stage': {'rate': 'Round the daily rate, then multiply',
                        'total': "Round the month's total, not the daily rate"},
+    'round_last': {'nearest': 'To the nearest rupee', 'up': 'Always up (round up)', 'down': 'Always down (round down)',
+                   'keep': 'Leave it as it comes'},
     'joining_mode': {'calendar': 'Calendar days from joining date',
                      'attendance': 'Actual attendance since joining'},
     'calculation_method': {'salary_minus_deductions': 'Monthly salary minus deductions',
@@ -738,6 +776,8 @@ FIELD_LABELS = {
     'basis_days': 'Days in a month',
     'rounding': 'Rounding',
     'rounding_stage': 'Rounded on',
+    'round_last': 'Whole rupees (round off)',
+    'round_from': 'Whole rupees: from when',
     'joining_mode': 'Mid-month joining',
     'paid_leave_enabled': 'Paid leave',
     'monthly_leave_allowance': 'Paid leave days a month',
@@ -786,6 +826,7 @@ def describe(policy: dict) -> list:
         ('Salary basis', basis),
         ('Rounding', LABELS['rounding'][p['rounding']]),
         ('Rounded on', LABELS['rounding_stage'][p['rounding_stage']]),
+        *([(FIELD_LABELS['round_last'], LABELS['round_last'][p['round_last']])] if p['round_last'] else []),
         ('Mid-month joining', LABELS['joining_mode'][p['joining_mode']]),
         ('Paid leave', ('%g day(s) per month' % p['monthly_leave_allowance'])
                        if p['paid_leave_enabled'] else 'Disabled'),

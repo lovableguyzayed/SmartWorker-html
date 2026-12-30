@@ -430,6 +430,18 @@
 
     <!-- ══════════ Salary Calculation Policy ══════════ -->
     <section id="section-salary" class="settings-section hidden space-y-4">
+        <a href="{{ url_for('settings_round') }}" class="tap-target w-full flex items-center justify-between gap-3 bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+            <span class="min-w-0">
+                <span class="block text-base font-semibold text-gray-800">{{ _('Whole rupees (round off)') }}</span>
+                <span class="block text-sm text-gray-600">
+                    {%- if round_from %}{{ _(salary_labels.round_last[round_last]) }} · {{ _('from %(month)s') % {'month': round_from|ldate('%B %Y')} }}
+                    {%- elif round_last %}{{ _(salary_labels.round_last[round_last]) }}
+                    {%- else %}{{ _('Not chosen yet. There can be paise (.) in a sum.') }}{% endif -%}
+                </span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-gray-500"></i>
+        </a>
+
         {# Where money handed over lands in a running account. Its own form
            rather than a field on the company details, because it is the one
            setting here that restates figures already on screen: changing it
@@ -528,7 +540,7 @@
                         <option value="{{ key }}" {{ 'selected' if salary_policy.rounding == key }}>{{ _(label) }}</option>
                         {% endfor %}
                     </select>
-                    <p class="text-xs text-gray-500 mt-1">{{ _('Applies to every pay type — monthly, daily, hourly and project — and to overtime, deductions and closed day bonus.') }}</p>
+                    <p class="text-xs text-gray-500 mt-1">{% if round_from %}{{ _('Only for the daily rate of a monthly salary now. The sums go by “Whole rupees” at the top.') }}{% else %}{{ _('Applies to every pay type — monthly, daily, hourly and project — and to overtime, deductions and closed day bonus.') }}{% endif %}</p>
                 </div>
 
                 <div>

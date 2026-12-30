@@ -202,7 +202,7 @@ PAST = (TODAY - timedelta(days=4)).isoformat()
 SEEN = {
     None: ['/login', '/register', '/forgot-password', '/privacy', '/nothing-here'],
     OWNER: ['/dashboard', '/workers', '/workers?left=1', '/add_worker', '/scan', '/attendance', '/attendance?date=' + PAST, '/payroll', '/payroll/preview',
-            '/payroll/old-rates', '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence',
+            '/payroll/old-rates', '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence', '/settings/round',
             '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete', '/api/reminders', '/api/worker_lookup?code=',
             *[shape % I[n] for shape in ('/worker/%d', '/worker/%d/account', '/worker/%d/report', '/worker_attendance/%d', '/id_card/%d', '/edit_worker/%d', '/payroll/slip/%d')
               for n in range(10)], '/worker/%d/login/powers' % I[3]],

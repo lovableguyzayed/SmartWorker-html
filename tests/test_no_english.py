@@ -126,7 +126,7 @@ def english(texts):
 Y, SHUT = (T - timedelta(days=4)).isoformat(), (T + timedelta(days=5)).isoformat()
 SCREENS = {
     '9811101901': ['/dashboard', '/workers', '/attendance', '/attendance?date=' + Y, '/scan', '/payroll', '/dues', '/transactions', '/assignments',
-                   '/assignments?search=zzz', '/closures', '/settings', '/settings/absence', '/profile', '/notifications', '/reminders', '/add_worker',
+                   '/assignments?search=zzz', '/closures', '/settings', '/settings/absence', '/settings/round', '/profile', '/notifications', '/reminders', '/add_worker',
                    '/worker/%d' % W[0], '/worker/%d' % W[1], '/edit_worker/%d' % W[0], '/worker_attendance/%d' % W[1], '/worker/%d/account' % W[0],
                    '/worker/%d/report' % W[0], '/payroll/slip/%d' % W[0], '/payroll/slip/%d' % W[1], '/payroll/preview', '/payroll/twice', '/payroll/old-rates', '/payroll/half-days',
                    '/id_card/%d' % W[0], '/settings/restore', '/account/delete', '/no-such-page'],

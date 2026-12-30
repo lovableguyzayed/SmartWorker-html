@@ -13,7 +13,7 @@ was owed was to add up the months by hand.
 
 The arithmetic, per month:
 
-    closing = opening + earned - drawn - settled
+    closing = opening + earned - drawn - settled + round_off
 
   earned   what the month was worth, bonuses included — gross, before any
            advance, because an advance is money received and not a change
@@ -22,6 +22,8 @@ The arithmetic, per month:
            cash already in the worker's hand
   settled  wages handed over against this month: what marking a payroll
            month paid records, plus any wage_payment transaction
+  round_off  nothing, unless the owner wants whole rupees: then the paise
+           that make what is left of the month whole (_round_off)
 
 Where a payment lands
 ---------------------
@@ -55,6 +57,7 @@ can disagree with the numbers printed beside it is worse than no badge.
 import calendar as _cal
 from datetime import date
 
+import salary
 from timeutil import today_ist
 
 from models import (AttendanceRecord, PayrollRecord, WorkerTransaction,
@@ -86,7 +89,7 @@ def months_between(start, end):
 
 def _empty(worker=None):
     owed = round(float(getattr(worker, 'opening_balance', None) or 0), 2)
-    return {'rows': [], 'earned': 0.0, 'drawn': 0.0, 'settled': 0.0,
+    return {'rows': [], 'earned': 0.0, 'drawn': 0.0, 'settled': 0.0, 'round_off': 0.0,
             'opening': owed, 'outstanding': owed, 'allocation': 'month',
             'oldest_open': None, 'open_months': 0}
 
@@ -124,15 +127,18 @@ def _days_of(worker, first, last):
         AttendanceRecord.date <= last).order_by(AttendanceRecord.date)]
 
 
-def build(worker, upto=None, compute_month=None, allocation='month', money=None):
+def build(worker, upto=None, compute_month=None, allocation='month', money=None, whole=None):
     """The worker's statement, oldest month first, plus the totals.
 
     `money` is his part of money_of(), when it was asked for everybody.
 
     `compute_month(worker, year, month, records)` returns this month's
-    (gross, deductions, net). It is passed in rather than imported so this
-    module stays free of the request-scoped payroll code, and so a test can
-    hand it known figures.
+    (gross, deductions, net); and, if the last sum of it is to be whole rupees,
+    how (salary.WHOLE) and the paise that its lines were rounded by. It is
+    passed in rather than imported so this module stays free of the
+    request-scoped payroll code, and so a test can hand it known figures.
+
+    `whole`: how what is owed in the end is made whole rupees, if it is.
     """
     if not worker or not worker.join_date:
         return _empty()
@@ -165,8 +171,10 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None)
         # He has not begun yet. What he has been given already is his to work off.
         extra, drawn, settled = (round(sum(float(t.amount or 0) for t in txns if t.txn_type in kinds), 2) for kinds in (
             TRANSACTION_EARNING_TYPES, TRANSACTION_DEDUCTION_TYPES, TRANSACTION_SETTLEMENT_TYPES))
+        left = round(owed_before + extra - drawn - settled, 2)
+        owed = float(salary.whole_rupees(left, whole)) if whole else left
         return dict(_empty(worker), allocation=allocation, earned=extra, drawn=drawn, settled=settled,
-                    outstanding=round(owed_before + extra - drawn - settled, 2))
+                    outstanding=owed, round_off=round(owed - left, 2))
 
     by_month = {}
     for r in _days_of(worker, first, span_end):
@@ -187,7 +195,7 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None)
     # Pass one: what each month was worth. Fixed by its attendance, so it is
     # settled before any money is allocated against it.
     span = list(months_between(starts, upto))
-    earned = {}
+    earned, hows, paise = {}, {}, {}
     for year, month in span:
         # Net of what comes off the wage, not the gross. The deductions were
         # always computed and handed to this loop, and this loop used to
@@ -202,8 +210,9 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None)
         # transaction deductions out of this figure on purpose, because the
         # allocation below already counts every advance as money handed
         # over, and taking it off here as well would subtract it twice.
-        gross, deductions, _net = compute_month(
+        gross, deductions, _net, *how = compute_month(
             worker, year, month, by_month.get((year, month), []))
+        hows[(year, month)], paise[(year, month)] = how if how and how[0] else (None, 0.0)
         earned[(year, month)] = round(
             float(gross or 0) - float(deductions or 0), 2)
 
@@ -215,8 +224,10 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None)
     from_payroll = {k: p.own_settled for k, p in payroll.items()
                     if k in earned}
 
-    applied = _allocate(span, earned, from_payroll, payments, allocation,
-                        owed_before)
+    hows[span[-1]] = hows[span[-1]] or whole
+    off = _round_off(span, earned, paise, from_payroll, payments, owed_before, hows)
+    applied = _allocate(span, {key: earned[key] + off[key] for key in span}, from_payroll,
+                        payments, allocation, owed_before)
 
     rows = []
     balance = owed_before
@@ -229,7 +240,7 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None)
         gross = earned[key]
 
         opening = balance
-        balance = round(opening + gross - drawn - settled, 2)
+        balance = round(opening + gross + off[key] - drawn - settled, 2)
         earned_total += gross
         drawn_total += drawn
         settled_total += settled
@@ -242,6 +253,7 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None)
             'earned': gross,
             'drawn': drawn,
             'settled': settled,
+            'round_off': off[key],
             # Each payment by name, date and the part of it that landed here.
             'draws': hit['draws'],
             'from_payroll': round(from_payroll.get(key, 0.0), 2),
@@ -260,12 +272,42 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None)
         'earned': round(earned_total, 2),
         'drawn': round(drawn_total, 2),
         'settled': round(settled_total, 2),
+        'round_off': round(sum(off.values()), 2),
         'outstanding': round(balance, 2),
         'allocation': allocation,
         # What an employer wants at a glance: how far back the arrears go.
         'oldest_open': open_rows[0]['label'] if open_rows else None,
         'open_months': len(open_rows),
     }
+
+
+def _round_off(span, earned, paise, from_payroll, payments, owed_before, hows):
+    """{month: what makes the sum that is left of it whole rupees}, for the months
+    the owner wants so (`hows`: {month: one of salary.WHOLE, or None}).
+
+    By the month the money is dated in, as the payslip has it, whatever month the
+    house rule puts it on: what is owed in all does not hang on that rule. And an
+    account that is square without it is square: whoever was paid what the
+    screen said before there was a choice is not owed a rupee because of it."""
+    given = {key: from_payroll.get(key, 0.0) for key in span}
+    for txn in payments:
+        key = max((txn.date.year, txn.date.month), span[0])
+        if key in given:
+            given[key] += float(txn.amount or 0)
+    off, left, without = {}, owed_before, owed_before
+    for key in span:
+        month = earned[key] - given[key]
+        without = round(without + month, 2)
+        as_it_comes = left + month
+        if not hows[key]:
+            left = as_it_comes
+        elif abs(without) < EPSILON:
+            left = 0.0
+        else:
+            left = float(salary.whole_rupees(as_it_comes + paise[key], hows[key]))
+        off[key] = round(left - as_it_comes, 2)
+        left = round(left, 2)
+    return off
 
 
 def _allocate(span, earned, from_payroll, payments, allocation, owed_before=0.0):
