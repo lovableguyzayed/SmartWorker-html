@@ -122,7 +122,7 @@ visit('/dashboard')
 check('  and the message is taken off the phone', until(lambda: not mine(), 60, 3), True)
 
 for name in os.listdir(OUT):
-    if name.startswith('10-') and name.endswith('.png'):
+    if name.startswith('10-month') and name.endswith('.png'):
         shot = Image.open(os.path.join(OUT, name)).convert('RGB')
         shot.resize((540, round(shot.height * 540 / shot.width)), Image.LANCZOS).quantize(64).save(os.path.join(OUT, name), optimize=True)
 
