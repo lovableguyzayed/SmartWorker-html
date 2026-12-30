@@ -1701,6 +1701,8 @@ jab bhi apna account bnayenge tab ye departments users phale aone account me add
 - असली Render और मालिक के फ़ोन पर test नहीं हुआ
 - `routes.py`, `models.py`, `app.py`, `salary.py`, `reminders.py`, `i18n.py`, `templates/late_fine.html` (नई), `templates/notifications.html`, `templates/settings.html`; नया टेस्ट `tests/test_late_fine.py`; चार पुराने टेस्ट की सूची में नई स्क्रीन।
   मालिक के जवाब लिखने वाला हिस्सा अब एक ही जगह है (`_write_rules`), पहले राउंड ऑफ़, ग़ैरहाज़िरी और काम के समय में तीन अलग नक़लें थीं
+- नया कोड शुरू करके देखा, जैसे Render करता है (दो हिस्से एक साथ, live कोड का बनाया Postgres): 6 में से 6 बार ठीक, दोनों ख़ाने जुड़े, और हर रक़म वही
+- **30 दिसंबर को live**, मालिक की हाँ के बाद ("Live kar do") (`6d90994`)
 
 
 ## आगे का नियम
