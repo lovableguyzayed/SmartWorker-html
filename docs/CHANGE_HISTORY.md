@@ -1668,6 +1668,7 @@ jab bhi apna account bnayenge tab ye departments users phale aone account me add
 - `routes.py`, `static/js/offline-sync.js`, `templates/_money_lately.html`, `templates/base.html`, `templates/notifications.html`, `reminders.py`, `i18n.py`; नया टेस्ट `tests/test_month_of_advances.py`; `test_big_sums` में रोज़ की छोटी रक़म अब
   अलग महीने में देखी जाती है
 - **साथ में दिखी, ठीक नहीं की:** जिस मज़दूर का रेट लिखा ही नहीं, उसकी एक बड़ी रक़म पर पुराना सवाल "एक महीने की कमाई (₹10,000)" बोलता है, जबकि वह सिर्फ़ एक गोल रक़म है। नया सवाल ऐसे मज़दूर की कमाई का नाम नहीं लेता
+- **30 दिसंबर को live**, मालिक की हाँ के बाद ("72 live kar do") (`bb47f9b`)
 
 
 ## आगे का नियम
