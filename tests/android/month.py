@@ -3,7 +3,10 @@ question in the phone's own window, with internet and without, and the message t
 the owner about what a mukadam wrote.
 
 Run by .github/workflows/reminders.yml when it is asked for by name (only: month).
+Its pictures are made small: the others weigh 24 MB each time they are taken.
 """
+from PIL import Image
+
 from phone import *  # noqa: F401,F403
 
 BOX = "!document.getElementById('quick-money-modal').classList.contains('hidden')"
@@ -117,6 +120,11 @@ js("document.querySelector('[data-over-the-month] form button').click()")
 check('"That is right": it goes', until(lambda: js("document.readyState === 'complete' && location.pathname === '/notifications' && !document.querySelector('[data-over-the-month]')", 2), 30), True)
 visit('/dashboard')
 check('  and the message is taken off the phone', until(lambda: not mine(), 60, 3), True)
+
+for name in os.listdir(OUT):
+    if name.startswith('10-') and name.endswith('.png'):
+        shot = Image.open(os.path.join(OUT, name)).convert('RGB')
+        shot.resize((540, round(shot.height * 540 / shot.width)), Image.LANCZOS).quantize(64).save(os.path.join(OUT, name), optimize=True)
 
 good = sum(1 for _, ok in results if ok)
 print('\n%d of %d passed' % (good, len(results)), flush=True)
