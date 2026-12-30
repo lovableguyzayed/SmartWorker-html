@@ -57,6 +57,34 @@
         {% endfor %}
     </section>
     {% endif %}
+    {% if over_the_month %}
+    {# Given by a mukadam, or written with no signal: no owner was asked whether
+       it may be more than the month is worth (over_the_month in routes.py). #}
+    <section data-over-the-month class="bg-white rounded-2xl shadow border-2 border-yellow-200 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Advances above a month of pay') }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('A supervisor wrote it, or it was written with no internet, so you were not asked.') }}</p>
+        {% for one in over_the_month %}
+        <div class="border border-lightGray rounded-xl p-3 mt-3">
+            <div class="text-sm font-semibold text-gray-800 break-words">{{ one.worker.full_name }}</div>
+            <div class="text-sm text-gray-800">
+                {{- (_('%(month)s: %(sum)s in advances. A month of pay: %(pay)s.') if one.pay else _('%(month)s: %(sum)s in advances. No pay rate is written.'))
+                    % {'month': one.day|ldate('%B %Y'), 'sum': one.total|money, 'pay': one.pay|money} }}</div>
+            {% for entry in one.entries[-3:] %}
+            <div class="text-xs text-gray-600 mt-1 break-words"><span class="whitespace-nowrap">{{ entry.amount|money }}, {{ entry.date|ldate('%d %b') }}</span>{% if writer_of(entry) %} · {{ writer_of(entry) }}{% endif %}</div>
+            {% endfor %}
+            <div class="tiles gap-2 mt-3">
+                <a href="{{ url_for('transactions', month=one.day.month, year=one.day.year, worker=one.worker.id) }}"
+                   class="tap-target w-full h-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium">{{ _('Look') }}</a>
+                <form method="POST" action="{{ url_for('over_answer', txn_id=one.entries[-1].id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="shown" value="{{ '%.2f' % one.total }}">
+                    <button class="tap-target w-full h-full flex items-center justify-center border-2 border-gray-200 text-gray-600 p-3 rounded-xl text-sm font-medium">{{ _('That is right') }}</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
     {% if new_men %}
     <section data-new-men class="bg-white rounded-2xl shadow border-2 border-amber-200 p-4 mb-3">
         <h2 class="text-base font-semibold text-gray-800">{{ _('New worker: write the pay rate') }}</h2>

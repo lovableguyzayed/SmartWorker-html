@@ -391,6 +391,9 @@ def stuck_work(p):
                              (R.written_before(), 'Perhaps written twice earlier: %(who)s', '/transactions/twice')):
         if same:
             found.append((p.say(words, who=p.names(_whose(same), 2)), url))
+    above = R.over_the_month()
+    if above:
+        found.append((p.say('Advances above a month of pay: %(who)s', who=p.names(_theirs(above), 2)), '/notifications'))
     # Only where workers do confirm their money: elsewhere none ever will be.
     if WorkerTransaction.query.filter(WorkerTransaction.acknowledged_at.isnot(None)).first():
         silent = WorkerTransaction.query.filter(
@@ -441,6 +444,29 @@ def twice(p):
                 what=p.say(R.TRANSACTION_TYPE_LABELS[txn.txn_type]), day=p.day_words(txn.date)),
           '/notifications', slot=max(t.id for s in new for t in s.entries),
           until=p.now + timedelta(days=7), now=True)
+
+
+def over_month(p):
+    """The advances of a month came to more than the month is worth, and no owner
+    was asked: a mukadam wrote it, or it had waited on a phone. The same day, and
+    once a day for a week; after that stuck_work() goes on saying it."""
+    new = [one for one in R.over_the_month() if one.since >= p.now - timedelta(days=7)]
+    if not new:
+        return
+    one = new[0]
+    said = '%(month)s: %(sum)s in advances. A month of pay: %(pay)s.' if one.pay else \
+        '%(month)s: %(sum)s in advances. No pay rate is written.'
+    p.add(p.today, p.now.time(),
+          p.say('Advances above a month of pay: %(who)s', who=p.names(_theirs(new), 2)),
+          p.say('Look at each, and say whether it is right.') if len(new) > 1 else
+          p.say(said, month=i18n.format_date(one.day, '%B %Y', p.lang), sum=money.money(one.total), pay=money.money(one.pay)),
+          '/notifications', slot=max(txn.id for one in new for txn in one.entries),
+          until=p.now + timedelta(days=7), now=True)
+
+
+def _theirs(cards):
+    """Whose cards they are, each worker once."""
+    return list(dict.fromkeys(one.worker.full_name for one in cards))
 
 
 def backup(p):
@@ -533,6 +559,7 @@ KINDS = [
     Kind('deposits', 'PF and ESI deposit', OWNER, deposits, MONEY),
     Kind('wage_floor', 'Minimum wage changes', OWNER, wage_floor, MONEY),
     Kind('twice', 'The same money written twice', OWNER, twice, MONEY),
+    Kind('over_month', 'Advances above a month of pay', OWNER, over_month, MONEY),
     Kind('money_for_me', 'Money given to me', WORKER, money_for_me, MONEY),
     Kind('backup', 'Backup not taken', OWNER, backup, SAFETY),
     Kind('database', 'Database about to close', OWNER, database, SAFETY),

@@ -127,11 +127,11 @@ with sync_playwright() as p:
         enter(big)
         tab.wait_for_timeout(900)
         check('  yes: it is', saved(), [float(big)])
+        forget()        # what a month's advances come to is asked by itself (test_month_of_advances)
         tab.asked.clear()
         enter(small)
         tab.wait_for_timeout(900)
-        check('  an everyday sum is asked nothing', ([a for a in tab.asked if '₹' in a and '?' in a], saved()),
-              ([], sorted([float(small), float(big)])))
+        check('  an everyday sum is asked nothing', ([a for a in tab.asked if '₹' in a and '?' in a], saved()), ([], [float(small)]))
 
     print('\n== on the phone ==')
     tab = phone(OWNER)

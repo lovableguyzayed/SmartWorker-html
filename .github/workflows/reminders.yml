@@ -21,7 +21,11 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'run or english; empty for both'
+        description: 'run, english or month; empty for the first two'
+        required: false
+        default: ''
+      pictures:
+        description: 'no: kept with this run for a few days, and not committed'
         required: false
         default: ''
 
@@ -87,8 +91,15 @@ jobs:
             sleep 8
             adb install -r app.apk
             python tests/android/${{ matrix.part }}.py ${{ env.PICTURES }} 2>&1 | tee run.log; grep -q "passed" run.log && ! grep -q "  FAIL " run.log || touch failed
+      - name: Keep the pictures with this run only
+        if: always() && inputs.pictures == 'no'
+        uses: actions/upload-artifact@v4
+        with: { name: 'pictures-${{ matrix.part }}', path: '${{ env.PICTURES }}/10-*.png', retention-days: 5 }
+      - name: Whether everything passed
+        if: always() && inputs.pictures == 'no'
+        run: test ! -f failed
       - name: Keep the pictures
-        if: always()
+        if: always() && inputs.pictures != 'no'
         run: |
           mkdir -p $PICTURES; cp run.log $PICTURES/run.log || true; tail -30 server.log > $PICTURES/server-end.log || true
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
