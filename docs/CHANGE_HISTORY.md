@@ -1631,6 +1631,7 @@ jab bhi apna account bnayenge tab ye departments users phale aone account me add
 - असली Android पर दोबारा नहीं चलाया, फ़ोन की तरफ़ कुछ नहीं बदला। असली Render पर test नहीं हुआ
 - `requirements.txt`, `tests/test_database_driver.py`। `pyproject.toml` और `uv.lock` Replit के हैं, live उन्हें नहीं पढ़ता, इसलिए नहीं छुए।
   `email-validator` को ऐप आज कहीं नहीं बुलाती; हटाया नहीं, यह क़दम सिर्फ़ नंबर पक्के करने का है
+- **30 दिसंबर को live**, मालिक की हाँ के बाद ("Step 71 live kar do") (`087fd9c`)
 
 
 ## आगे का नियम
