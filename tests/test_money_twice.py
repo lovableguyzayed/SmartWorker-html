@@ -300,13 +300,13 @@ check('  it is not a line of the list as well', page.count('Zz Ramu'), 1)
 check('  the bell counts it as one', count(owner) - before, 1)
 check('  the page of the owner does not count it as unread mail', words(owner.get('/profile').get_data(as_text=True)).count('Notifications 1'), 0)
 owner.post('/notifications/mark_read')
-check('"all read" does not answer it', (len(cards(owner)), count(owner) - before), (1, 1))
+check('"all read" does not answer it: only the number goes', (len(cards(owner)), count(owner)), (1, 0))
 check('nobody else is told', [(c.get('/notifications').status_code, len(cards(c))) for c in (munshi, mukadam, other)][:2] + [len(cards(other))],
       [(302, 0), (302, 0), 0])
 check('  nor may they answer', [(c.post('/notifications/twice/%d' % first).status_code, len(cards(owner))) for c in (munshi, mukadam, other)],
       [(302, 1), (302, 1), (404, 1)])
 page = answer(said[0], 'one')
-check('"Cancel one": one is left, and the card is gone', (money(True), cards(owner), count(owner) - before),
+check('"Cancel one": one is left, and the card is gone', (money(True), cards(owner), count(owner)),
       ([(RAMU, 'advance', 700.0, 0, 'active'), (RAMU, 'advance', 700.0, 0, 'cancelled')], [], 0))
 check('  and it is said, with what is owed', 'Zz Ramu: one entry of ₹700 is cancelled.' in words(page))
 check('  the same button on an old screen does not take the other', ('This has been answered already.' in words(answer(said[0], 'one')), len(money())), (True, 1))
@@ -352,7 +352,7 @@ with app.app_context():
 owner.post('/notifications/mark_read')
 with app.app_context():
     check('"all read" is of one business', sorted((n.account_id == A, n.is_read) for n in m.Notification.query.execution_options(**ALL)
-                                                   if not n.category.startswith('twice:')), [(False, False), (True, True)])
+                                                   if not n.category.startswith(('twice:', 'seen:'))), [(False, False), (True, True)])
 
 print('\n== on the phone of the owner ==')
 forget()

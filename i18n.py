@@ -1079,6 +1079,7 @@ TRANSLATIONS = {
         'Took more than they earned': 'कमाई से ज़्यादा ले चुके',
         'Bring it back': 'फिर से चालू करें',
         'Saving…': 'सेव हो रहा है…',
+        'Marking as read…': 'पढ़ा हुआ मान रहे हैं…',
         'Opening…': 'खुल रहा है…',
         'Cancel this entry': 'यह एंट्री रद्द करें',
         '%(n)s took more than they earned': '%(n)s मज़दूर कमाई से ज़्यादा ले चुके हैं',
@@ -2707,6 +2708,7 @@ def translate_notes(text, lang):
 #: already in flight still comes out in the reader's language.
 FLASH_MESSAGES = {
     'hi': {
+        'Marked as read.': 'सब पढ़ा हुआ मान लिया।',
         # To a munshi who is adding somebody.
         'This person worked here before and has left. Please ask the owner to take them back.':
             'ये पहले यहाँ काम करके छोड़ चुके हैं। मालिक से कहें कि इन्हें वापस ले लें।',
