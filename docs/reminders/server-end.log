@@ -1,30 +1,30 @@
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:48] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:48] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:48] "GET /sw.js HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:49] "GET /sw.js HTTP/1.1" 200 -
+page /login 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:05] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:05] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
 page /login 303 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:53] "[32mPOST /login HTTP/1.1[0m" 303 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:06] "[32mPOST /login HTTP/1.1[0m" 303 -
 page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:53] "GET /me HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:06] "GET /me HTTP/1.1" 200 -
 page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:53] "GET /me HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:54] "GET /api/reminders?fresh=1 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:08:58] "GET /api/reminders?fresh=1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:06] "GET /me HTTP/1.1" 200 -
+page /sw.js 302 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:07] "[32mGET /sw.js HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:07] "GET /api/reminders HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:07] "GET /api/reminders?fresh=1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:10] "GET /api/reminders?fresh=1 HTTP/1.1" 200 -
 page /worker/1/account 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:05] "GET /worker/1/account HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:06] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:08] "GET /api/reminders HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:18] "GET /worker/1/account HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:19] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:21] "GET /api/reminders HTTP/1.1" 200 -
 page /sw.js 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:09] "[32mGET /sw.js HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:09] "GET /api/reminders HTTP/1.1" 200 -
-page / 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:24] "[32mGET / HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:22] "[32mGET /sw.js HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:23] "GET /api/reminders HTTP/1.1" 200 -
 page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:24] "GET /me HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:25] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:38] "GET /me HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:39] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
 page /reminders 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:26] "GET /reminders HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:26] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:39] "GET /reminders HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:40] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:42] "GET /api/reminders HTTP/1.1" 200 -
 page /sw.js 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:28] "[32mGET /sw.js HTTP/1.1[0m" 302 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 04:09:28] "GET /api/reminders HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:23:43] "[32mGET /sw.js HTTP/1.1[0m" 302 -
