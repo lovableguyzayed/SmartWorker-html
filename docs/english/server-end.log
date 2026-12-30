@@ -1,30 +1,30 @@
-INFO:root:Backup taken for account 2: 6 workers, 67 attendance rows, 7720 bytes
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:26] "GET /settings/backup?copy=1 HTTP/1.1" 200 -
-page /settings/backup 204 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:26] "[35m[1mGET /settings/backup?copy=1&still=1 HTTP/1.1[0m" 204 -
-page /payroll/slip/2 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:27] "GET /payroll/slip/2?month=12&year=2026 HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:27] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:13] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:13] "GET /sw.js HTTP/1.1" 200 -
 page /notifications 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:28] "GET /notifications HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:28] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:29] "GET /sw.js HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:14] "GET /notifications HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:14] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:15] "GET /sw.js HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:15] "GET /_test/job/Mohammad%20Imran%20Ansari/33/333 HTTP/1.1" 200 -
 page /language/hi 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:30] "[32mPOST /language/hi HTTP/1.1[0m" 302 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:16] "[32mPOST /language/hi HTTP/1.1[0m" 302 -
 page /profile 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:30] "GET /profile HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:16] "GET /profile HTTP/1.1" 200 -
 page /dashboard 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:30] "GET /dashboard HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:31] "GET /sw.js HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:31] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:16] "GET /dashboard HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:16] "GET /sw.js HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:16] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
 page /workers 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:32] "GET /workers HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:18] "GET /workers HTTP/1.1" 200 -
 page /attendance 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:33] "GET /attendance HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:18] "GET /attendance HTTP/1.1" 200 -
 page /payroll 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:33] "GET /payroll HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:33] "GET /sw.js HTTP/1.1" 200 -
-page /settings/late-fine 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:33] "GET /settings/late-fine HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:33] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 10:35:35] "GET /sw.js HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:18] "GET /payroll HTTP/1.1" 200 -
+page /transactions 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:19] "GET /transactions HTTP/1.1" 200 -
+page /payroll/late-jobs 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:19] "GET /payroll/late-jobs HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:19] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:19] "GET /sw.js HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:21] "GET /sw.js HTTP/1.1" 200 -
+page /dashboard 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 12:12:21] "GET /dashboard HTTP/1.1" 200 -
