@@ -1629,7 +1629,8 @@ jab bhi apna account bnayenge tab ye departments users phale aone account me add
 - **एक पुरानी कमी मिली, इस क़दम से उसका कोई लेना-देना नहीं:** बिल्कुल ख़ाली Postgres पर सर्वर पहली बार में गिर जाता है, क्योंकि उसके दो हिस्से एक ही पल में वही table बनाते हैं (पुराने नंबरों पर भी, 3 में से 3 बार);
   दोबारा शुरू होते ही ठीक चलता है। भरे हुए डेटाबेस में एक नई table या एक नया ख़ाना जुड़े तो 5 में से 5 बार ठीक शुरू हुआ, इसलिए live पर असर नहीं दिखता। ठीक नहीं किया, मालिक से पूछना है
 - असली Android पर दोबारा नहीं चलाया, फ़ोन की तरफ़ कुछ नहीं बदला। असली Render पर test नहीं हुआ
-- `requirements.txt`, `tests/test_database_driver.py`। `pyproject.toml` और `uv.lock` Replit के हैं, live उन्हें नहीं पढ़ता, इसलिए नहीं छुए
+- `requirements.txt`, `tests/test_database_driver.py`। `pyproject.toml` और `uv.lock` Replit के हैं, live उन्हें नहीं पढ़ता, इसलिए नहीं छुए।
+  `email-validator` को ऐप आज कहीं नहीं बुलाती; हटाया नहीं, यह क़दम सिर्फ़ नंबर पक्के करने का है
 
 
 ## आगे का नियम
