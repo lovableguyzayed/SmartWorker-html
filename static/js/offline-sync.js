@@ -1147,10 +1147,11 @@ async function sureOnPhone(path, body) {
 /* What the month's advances come to with this one, if it takes them past what
  * the month is worth, or ten days' pay further than that (goes_past in
  * routes.py). Of the month the screen was drawn in: of another this phone
- * does not know what was given. A worker added on this phone was given nothing
- * that is not here too, and what they earn is on the list money is given from. */
+ * does not know what was given. Nor on a screen kept since before the figures
+ * were on it. A worker added on this phone was given nothing that is not here
+ * too, and what they earn is on the list money is given from. */
 function monthWith(said, day, waiting, drawn, kinds) {
-  if (!drawn || !IN_ADVANCE.includes(said.get('txn_type'))) return null;
+  if (!drawn || !drawn.dataset.month || !IN_ADVANCE.includes(said.get('txn_type'))) return null;
   const known = JSON.parse(drawn.dataset.month), id = said.get('worker_id'), sum = Number(said.get('amount'));
   if (known.month !== day.slice(0, 7)) return null;
   const added = newManIn(said) && document.querySelector(`#txn-worker option[value="${CSS.escape(id)}"]`);

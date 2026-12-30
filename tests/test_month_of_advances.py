@@ -645,6 +645,18 @@ with sync_playwright() as p:
     signal(own, True)
     until(own, lambda: len(money()) == 2)
 
+    # Right after an update the phone still has screens of before, without the figures.
+    forget()
+    put(14000)
+    own.asked.clear()
+    fill_quick(own, '1500')
+    own.evaluate("() => document.getElementById('money-lately').removeAttribute('data-month')")
+    signal(own, False)
+    own.locator(save_quick).tap()
+    check('on a screen kept since before this was there: not asked, and not lost', (until(own, lambda: waiting(own) == 1), own.asked), (True, []))
+    signal(own, True)
+    check('  it goes, and the owner is told', (until(own, lambda: len(money()) == 2), len(cards())), (True, 1))
+
     print('\n== a worker added on the phone ==')
     forget()
     own.goto(BASE + '/transactions')
