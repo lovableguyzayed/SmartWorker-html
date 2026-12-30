@@ -85,7 +85,7 @@ SMALL = """() => [...document.querySelectorAll('body *')].filter((e) => !['SCRIP
     .map((e) => getComputedStyle(e).fontSize + ' ' + e.className + ' ' + e.textContent.trim().slice(0, 30))"""
 SCREENS = {
     '9811101801': ['/dashboard', '/workers', '/attendance', '/attendance?date=%s' % (T - timedelta(days=1)), '/scan', '/payroll', '/dues',
-                   '/transactions', '/assignments', '/closures', '/settings', '/settings/absence', '/settings/round', '/settings/departments', '/settings/departments/first', '/profile', '/notifications', '/reminders',
+                   '/transactions', '/assignments', '/closures', '/settings', '/settings/absence', '/settings/round', '/settings/late-fine', '/settings/departments', '/settings/departments/first', '/profile', '/notifications', '/reminders',
                    '/add_worker', '/worker/%d' % W, '/edit_worker/%d' % W, '/worker_attendance/%d' % W, '/worker/%d/account' % W,
                    '/worker/%d/report' % W, '/payroll/slip/%d' % W, '/payroll/preview', '/payroll/twice', '/payroll/half-days', '/id_card/%d' % W, '/no-such-page'],
     '9811101802': ['/dashboard', '/attendance', '/scan', '/workers', '/profile', '/notifications'],

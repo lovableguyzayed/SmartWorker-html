@@ -158,7 +158,7 @@ SCREENS = {
             '/edit_worker/%d' % I[0], '/edit_worker/%d' % I[3], '/edit_worker/%d' % I[5], '/edit_worker/%d' % FRESH, '/worker/%d/login/powers' % I[3],
             '/attendance', '/attendance?date=' + PAST, '/scan', '/payroll', '/payroll?month=8&year=2026', '/payroll/preview',
             '/payroll/slip/%d' % I[0], '/payroll/slip/%d' % I[3], '/payroll/slip/%d?month=8&year=2026' % I[0], '/payroll/old-rates',
-            '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence', '/settings/round', '/settings/departments',
+            '/payroll/half-days', '/payroll/twice', '/dues', '/transactions', '/transactions/twice', '/closures', '/assignments', '/notifications', '/settings', '/settings/absence', '/settings/round', '/settings/late-fine', '/settings/departments',
             '/settings/shift', '/settings/restore', '/reminders', '/profile', '/account/delete'],
     MUNSHI: ['/dashboard', '/attendance', '/attendance?search=xyz', '/workers', '/add_worker', '/scan', '/profile', '/worker/%d' % I[0]],
     WORKER: ['/me', '/me/payslip', '/worker/%d/account' % I[0], '/reminders'],

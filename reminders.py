@@ -381,6 +381,10 @@ def stuck_work(p):
     if halves:
         found.append((p.say('Half a day at the old rate: %(who)s', who=p.names([w.full_name for w, _ in halves], 2)),
                       '/payroll/half-days'))
+    fined = R.late_fine_not_asked()
+    if fined:
+        found.append((p.say('Late fine above the day\'s pay: %(who)s', who=p.names([w.full_name for w, _ in fined], 2)),
+                      '/settings/late-fine'))
     over = [r for r in p.owed if r['owed'] < -0.5]
     if over:
         found.append((p.say('Took more than earned: %(who)s', who=p.names([r['name'] for r in over], 2)),
@@ -701,6 +705,7 @@ DECIDED = {
     'company_settings': 'no: the name and address of the business', 'company_settings.updated_at': _SET,
     'company_settings.absence_from': 'stuck_work',
     'company_settings.round_from': 'no: a rule of the owner; the payroll screen asks, beside a sum with paise in it',
+    'company_settings.fine_stops_from': 'stuck_work',
     # Not written yet: a card behind the bell (bell_notices), not a sound.
     'company_settings.shift_start': 'no: a setting, and the bell asks for it until it is written',
     'company_settings.shift_end': 'no: a setting, and the bell asks for it until it is written',
