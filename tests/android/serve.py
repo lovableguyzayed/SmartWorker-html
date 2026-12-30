@@ -149,6 +149,23 @@ def came_late(name, minutes):
     return jsonify(w.id)
 
 
+@app.route('/_test/job/<name>/<int:days>/<int:penalty>')
+def late_job(name, days, penalty):
+    """A job of ₹20,000 from before its penalty had a limit, so many days past its last day. More than a
+    month past, it was called finished too, and nobody wrote on which day. [the worker, the job]"""
+    began = today_ist() - timedelta(days=days + 10)
+    w = m.Worker(account_id=A, worker_id='TH%d' % days, full_name=name, phone='90000001%02d' % days, department='Civil', position='Mistri', pay_type='project',
+                 project_rate=20000, status='active', employee_type='Contract', overtime_enabled=False, join_date=began)
+    job = m.Project(account_id=A, name=name + ' ka kaam', start_date=began, deadline=began + timedelta(days=10), penalty_type='fixed', penalty_value=penalty,
+                    status='completed' if days > 31 else 'active')
+    db.session.add_all([w, job])
+    db.session.flush()
+    job.closed_on = None
+    db.session.add(m.ProjectAssignment(account_id=A, worker_id=w.id, project_id=job.id, start_date=began))
+    db.session.commit()
+    return jsonify([w.id, job.id])
+
+
 @app.route('/_test/men/<int:after>')
 def men(after):
     """Whoever was added after that number: [[number, name, mobile, rate, days marked]]"""

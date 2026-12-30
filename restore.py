@@ -40,6 +40,8 @@ _PLACES = {'worker_id': 'workers', 'site_id': 'sites', 'project_id': 'projects',
 #: The same, as "3,7,12" in one column.
 LISTS = {'assigned_site_ids': 'sites', 'assigned_project_ids': 'projects',
          'assigned_worker_ids': 'workers'}
+#: And in the rules a month was paid by, the projects whose penalty stopped.
+STOPPED = re.compile(r'(?<="penalty_stops": \[)[\d, ]+(?=\])')
 
 #: Rows a new workspace may already have, and what makes one the same one.
 #: These are settings: the backup's figure replaces what is there.
@@ -204,6 +206,9 @@ def load(session, tables, backup, account, me, same_person, taken_login):
                 there = ids[LISTS[column]]
                 value = ','.join(str(there[int(n)]) for n in (value or '').split(',')
                                  if n.strip().isdigit() and int(n) in there) or None
+            elif column == 'policy_json' and value:
+                value = STOPPED.sub(lambda found: ', '.join(
+                    str(ids['projects'][int(n)]) for n in found.group().split(',') if int(n) in ids['projects']), value)
             else:
                 target = refers_to(table, column)
                 if target and value is not None:

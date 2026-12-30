@@ -522,7 +522,7 @@
 
                     {% if pay_summary.delay_penalty > 0 %}
                     <div class="pay-row">
-                        <span class="text-sm text-gray-600">{{ _('Project Delay Penalty') }}</span>
+                        <span class="text-sm text-gray-600">{{ _('Project Delay Penalty') }} ({% for part in pay_summary.delay_breakdown %}{{ ', ' if not loop.first }}{{ _('%(n)s day(s)') % {'n': part.days} }} × {{ part.per_day|money }}{% endfor %})</span>
                         <span class="amount text-sm font-medium text-red-700">−{{ pay_summary.delay_penalty|money }}</span>
                     </div>
                     {% endif %}

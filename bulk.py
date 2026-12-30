@@ -643,10 +643,11 @@ def _bulk_entities(scope, action):
         target = 'archived' if action == 'archive' else 'active'
         for row in rows:
             row.status = target
+        undated = [row for row in rows if model is Project and R.cut_to_today(row)]
         db.session.commit()
         said = _plural(n, noun)
         if action == 'archive':
-            return _reply([_msg(f'Archived {n} {said}.')])
+            return _reply([_msg(f'Archived {n} {said}.')] + ([_msg(R.CUT_TO_TODAY, 'info')] if undated else []))
         return _reply([_msg(f'Restored {n} {said}.')])
 
     if action == 'delete':

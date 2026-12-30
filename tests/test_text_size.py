@@ -56,7 +56,14 @@ with app.app_context():
             db.session.add(m.AttendanceRecord(account_id=A, worker_id=w.id, date=day, status='absent' if back == 3 else 'present',
                                               check_in_time=datetime.combine(day, time(9)), check_out_time=datetime.combine(day, time(18))))
         db.session.add(m.WorkerTransaction(account_id=A, worker_id=w.id, txn_type='advance', amount=500, date=T))
+    # The question at /payroll/late-jobs.
+    late = m.Project(account_id=A, name='Zz Deewar', status='completed', deadline=T - timedelta(days=60), penalty_type='fixed', penalty_value=1000)
+    mistri = m.Worker(account_id=A, worker_id='TS9', full_name='Zz Mistri', phone='9811100559', department='Civil', position='Mistri', employee_type='Contract', status='active',
+                      join_date=T - timedelta(days=70), pay_type='project', project_rate=20000)
+    db.session.add_all([late, mistri])
+    db.session.flush()
     db.session.add_all([
+        m.ProjectAssignment(account_id=A, worker_id=mistri.id, project_id=late.id, start_date=T - timedelta(days=70)),
         m.ProjectAssignment(account_id=A, worker_id=W, site_id=site.id, start_date=T - timedelta(days=30), status='active'),
         m.WorkerModification(account_id=A, worker_id=W, mod_type='salary_change', field_name='Monthly Salary', old_value='1', new_value='2'),
         m.WorkerModification(account_id=A, worker_id=w.id, mod_type='salary_change', field_name='Daily Rate', old_value='450.0', new_value='500.0'),
@@ -87,7 +94,7 @@ SCREENS = {
     '9811101801': ['/dashboard', '/workers', '/attendance', '/attendance?date=%s' % (T - timedelta(days=1)), '/scan', '/payroll', '/dues',
                    '/transactions', '/assignments', '/closures', '/settings', '/settings/absence', '/settings/round', '/settings/late-fine', '/settings/departments', '/settings/departments/first', '/profile', '/notifications', '/reminders',
                    '/add_worker', '/worker/%d' % W, '/edit_worker/%d' % W, '/worker_attendance/%d' % W, '/worker/%d/account' % W,
-                   '/worker/%d/report' % W, '/payroll/slip/%d' % W, '/payroll/preview', '/payroll/twice', '/payroll/half-days', '/id_card/%d' % W, '/no-such-page'],
+                   '/worker/%d/report' % W, '/payroll/slip/%d' % W, '/payroll/preview', '/payroll/twice', '/payroll/half-days', '/payroll/late-jobs', '/id_card/%d' % W, '/no-such-page'],
     '9811101802': ['/dashboard', '/attendance', '/scan', '/workers', '/profile', '/notifications'],
     '9811101803': ['/me', '/me/payslip', '/profile', '/notifications'],
 }

@@ -169,6 +169,14 @@
            class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Look') }}</a>
     </section>
     {% endif %}
+    {% if late_jobs %}
+    <section data-late-jobs class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Delay penalty: %(n)s project(s)') % {'n': late_jobs} }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('More is cut than the job has been late. Look, and say what is right.') }}</p>
+        <a href="{{ url_for('late_jobs_page') }}"
+           class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Look') }}</a>
+    </section>
+    {% endif %}
     {% if notifications %}
     {# A hundred rows carrying the same sentence with a different name in it
        was the whole screen. They are grouped by day now, and a run written by

@@ -87,6 +87,19 @@ def months_between(start, end):
             y, mth = y + 1, 1
 
 
+def last_day(worker, upto, given, paid_months):
+    """The day an account goes to. Nothing is earned after somebody's last day, so the
+    months stop there; or at the last money given to them, which is often the
+    settlement a month later, or a later month that was marked paid."""
+    left_on = getattr(worker, 'left_on', None)
+    if not left_on:
+        return upto
+    last = [worker.pay_start, min(upto, left_on)]
+    last += [min(t.date, upto) for t in given[-1:]]
+    last += [min(date(p.year, p.month, 1), upto) for p in paid_months if p.settled_amount]
+    return max(last)
+
+
 def _empty(worker=None):
     owed = round(float(getattr(worker, 'opening_balance', None) or 0), 2)
     return {'rows': [], 'earned': 0.0, 'drawn': 0.0, 'settled': 0.0, 'round_off': 0.0,
@@ -182,15 +195,7 @@ def build(worker, upto=None, compute_month=None, allocation='month', money=None,
 
     payroll = {(p.year, p.month): p for p in paid_months}
 
-    # He earned nothing after his last day, so the months stop there; or at the
-    # last money given to him, which is often the settlement a month later, or
-    # a later month that was marked paid.
-    left_on = getattr(worker, 'left_on', None)
-    if left_on:
-        last = [starts, min(upto, left_on)]
-        last += [min(t.date, upto) for t in txns[-1:]]
-        last += [min(date(y, mth, 1), upto) for (y, mth), p in payroll.items() if p.settled_amount]
-        upto = max(last)
+    upto = last_day(worker, upto, txns, paid_months)
 
     # Pass one: what each month was worth. Fixed by its attendance, so it is
     # settled before any money is allocated against it.
