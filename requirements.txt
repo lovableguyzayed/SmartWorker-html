@@ -1,36 +1,59 @@
-email-validator>=2.2.0
-flask>=3.1.1
-flask-sqlalchemy>=3.1.1
-flask-wtf>=1.2.0
-gunicorn>=23.0.0
-
-# Both Postgres drivers, on purpose.
+# One exact number for every library: the ones the whole test suite passed
+# with. Every deploy installs this file, so what is live is what was tested.
 #
-# SQLAlchemy 2.1 changed what a plain postgresql:// URL means. Under 2.0 it
-# loaded psycopg2; under 2.1 it loads psycopg (v3). Nothing in this app said
-# which driver it wanted, and sqlalchemy was pinned only as >=2.0.41 — so a
-# fresh pip install on the host picked up 2.1, postgresql:// quietly changed
-# meaning, and production died on
+# It used to say ">=", and then a deploy takes whatever was released that
+# morning, tried here or not. That has stopped the live app once already:
+# SQLAlchemy 2.1 changed what a plain postgresql:// URL means (2.0 loads
+# psycopg2, 2.1 loads psycopg), a fresh install picked it up, and production
+# died on
 #
 #     ModuleNotFoundError: No module named 'psycopg'
 #
 # with no commit of ours anywhere near it. Local development never saw it:
 # development is SQLite and loads neither driver.
 #
-# psycopg (v3) is what the current default resolves to. psycopg2-binary
-# stays because a URL may still name it — postgresql+psycopg2:// — and a
-# connection string somebody pasted months ago should not stop working
-# because we tidied a requirements file.
-psycopg[binary]>=3.2
-psycopg2-binary>=2.9.10
+# The price: a newer version, a repaired one too, only comes when somebody
+# writes its number here. To do that: change the number, run
+#     python3 -m pip install -r requirements.txt
+# and then every test, and let it go live as a step of its own.
+# tests/test_database_driver.py fails while a library has no number, while one
+# comes in that is not in this list, and while the tests run with other
+# numbers than these.
 
-flask-login>=0.6.3
-# Upper bound deliberately. The break above was a minor release changing a
-# default under a running service; <3 means the next one has to be let in
-# on purpose rather than on a redeploy nobody connected to it.
-sqlalchemy>=2.0.41,<3
-werkzeug>=3.1.3
-qrcode>=8.2
-pillow>=11.2.1
-flask-compress>=1.15
-openpyxl>=3.1.5
+# What the app itself uses.
+email-validator==2.4.0
+flask==3.1.3
+flask-compress==1.26
+flask-login==0.6.3
+flask-sqlalchemy==3.1.1
+flask-wtf==1.3.0
+gunicorn==27.0.1
+openpyxl==3.1.5
+pillow==13.0.0
+qrcode==8.3.1
+sqlalchemy==2.1.10
+werkzeug==3.1.9
+
+# Both Postgres drivers, on purpose. psycopg (v3) is the one a plain
+# postgresql:// URL loads. psycopg2-binary stays because a URL may still name
+# it (postgresql+psycopg2://), and a connection string somebody pasted months
+# ago should not stop working because we tidied this file.
+psycopg[binary]==3.3.11
+psycopg2-binary==2.9.13
+
+# What those bring along. They need a number as much as the others do.
+# backports.zstd is part of Python itself from 3.14 on and cannot be installed
+# there: without the condition the whole install would stop.
+backports.zstd==1.9.0; python_version < "3.14"
+blinker==1.9.0
+brotli==1.2.1
+click==8.5.1
+dnspython==2.9.2
+et_xmlfile==2.0.0
+idna==3.22
+itsdangerous==2.2.0
+jinja2==3.1.6
+markupsafe==3.0.4
+psycopg-binary==3.3.11
+typing_extensions==4.16.0
+wtforms==3.3.2
