@@ -476,8 +476,7 @@ def departments():
     return json.load(urllib.request.urlopen('http://127.0.0.1:5000/_test/departments/9822200009', timeout=20))
 
 
-visit('/profile')
-js("document.getElementById('logout-form').submit()")
+js("document.querySelector('form[action$=\"/logout\"]').submit()")     # on the worker's own screen, which has no Profile
 until(lambda: js("!!document.querySelector('[name=password]')", 2), 40)
 visit('/register')
 js("(() => { for (const [name, said] of [['full_name', 'Naya Malik'], ['mobile', '9822200009'], ['password', 'naya12345']]) "
