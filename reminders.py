@@ -387,10 +387,10 @@ def stuck_work(p):
                       '/worker/%d/account' % over[0]['id']))
     if R.months_counted_twice():
         found.append((p.say('A month may have been paid twice'), '/payroll/twice'))
-    same = R.written_twice()
-    if same:
-        found.append((p.say('Written twice? %(who)s', who=p.names([s.entries[0].worker.full_name for s in same], 2)),
-                      '/notifications'))
+    for same, words, url in ((R.written_twice(), 'Written twice? %(who)s', '/notifications'),
+                             (R.written_before(), 'Perhaps written twice earlier: %(who)s', '/transactions/twice')):
+        if same:
+            found.append((p.say(words, who=p.names(_whose(same), 2)), url))
     # Only where workers do confirm their money: elsewhere none ever will be.
     if WorkerTransaction.query.filter(WorkerTransaction.acknowledged_at.isnot(None)).first():
         silent = WorkerTransaction.query.filter(
@@ -421,6 +421,11 @@ def new_men(p):
               slot=men[0].id, until=p.now + timedelta(days=7), now=True)
 
 
+def _whose(same):
+    """Each of them once, however much there is of theirs."""
+    return list(dict.fromkeys(s.spare.worker.full_name for s in same))
+
+
 def twice(p):
     """The same money written twice, where nobody could be asked: it had waited on
     a phone. The same day, and once a day for a week; after that stuck_work()
@@ -430,7 +435,7 @@ def twice(p):
         return
     txn = new[0].entries[0]
     p.add(p.today, p.now.time(),
-          p.say('Written twice? %(who)s', who=p.names([s.entries[0].worker.full_name for s in new], 2)),
+          p.say('Written twice? %(who)s', who=p.names(_whose(new), 2)),
           p.say('Look at each. Where it is the same money, cancel one.') if len(new) > 1 else
           p.say('%(sum)s, %(what)s, %(day)s. If it is the same money, cancel one.', sum=money.money(txn.amount),
                 what=p.say(R.TRANSACTION_TYPE_LABELS[txn.txn_type]), day=p.day_words(txn.date)),

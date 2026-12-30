@@ -324,6 +324,18 @@ TRANSLATIONS = {
         'Cancel one': 'एक रद्द करें',
         'Both are right': 'दोनों सही हैं',
         'All are right': 'सब सही हैं',
+        # From before the app asked (routes.written_before, money_twice.html).
+        'Written twice?': 'दो बार लिखा गया?',
+        'Perhaps written twice earlier: %(n)s': 'शायद पहले दो बार लिखा गया: %(n)s',
+        'The app did not ask then. Look, and say what is right.': 'ऐप तब पूछती नहीं थी। देखकर बताएँ कि सही क्या है।',
+        'Each of these is written more than once: the same worker, day, type and sum. The app did not ask then, and until 23 December 2026 one entry could arrive twice on a weak line. Say for each what is right. Nothing changes until you press.':
+            'ये एक से ज़्यादा बार लिखे हैं: वही मज़दूर, वही दिन, वही किस्म, उतनी ही रक़म। ऐप तब पूछती नहीं थी, और 23 दिसंबर 2026 से पहले कमज़ोर इंटरनेट पर एक ही एंट्री दो बार भी पहुँच जाती थी। '
+            'हर एक पर बताएँ कि सही क्या है। जब तक आप न दबाएँ, कुछ नहीं बदलता।',
+        'It is the same money: cancel one': 'एक ही पैसा है: एक रद्द करें',
+        'Took %(sum)s more than they earned': 'कमाई से %(sum)s ज़्यादा ले चुके',
+        'All %(n)s are right': 'सभी %(n)s सही हैं',
+        'Leave all %(n)s as they are? You will not be asked about them again.':
+            'सभी %(n)s जैसे हैं वैसे ही रहने दें? इनके बारे में फिर नहीं पूछा जाएगा।',
         'It is the only copy if the server is lost.': 'सर्वर ख़राब हुआ तो यही कॉपी काम आएगी।',
         'It lets you back in if you forget your password. Write it on paper.':
             'पासवर्ड भूल जाएँ तो इससे वापस आ सकेंगे। काग़ज़ पर लिख लें।',
@@ -507,6 +519,7 @@ TRANSLATIONS = {
         'Took more than earned: %(who)s': 'कमाई से ज़्यादा लिया: %(who)s',
         'The same money written twice': 'एक ही पैसा दो बार लिखा गया',
         'Written twice? %(who)s': 'दो बार लिखा गया? %(who)s',
+        'Perhaps written twice earlier: %(who)s': 'शायद पहले दो बार लिखा गया: %(who)s',
         '%(sum)s, %(what)s, %(day)s. If it is the same money, cancel one.':
             '%(sum)s, %(what)s, %(day)s। यह एक ही बार का पैसा है तो एक रद्द करें।',
         'Look at each. Where it is the same money, cancel one.': 'एक-एक देखें। जहाँ एक ही बार का पैसा है, वहाँ एक रद्द करें।',
@@ -2747,6 +2760,7 @@ FLASH_MESSAGES = {
         'The last day cannot be in the future.': 'आख़िरी दिन आगे की तारीख़ का नहीं हो सकता।',
         'Written down. The app will not remind you of the database again.': 'लिख लिया। अब ऐप डेटाबेस की याद नहीं दिलाएगी।',
         'It stays as it is. You will not be asked about it again.': 'जैसा है वैसा ही रहेगा। इसके बारे में फिर नहीं पूछा जाएगा।',
+        'It was changed meanwhile. Look again.': 'इस बीच यह बदल गया। फिर से देखें।',
         'Last day saved.': 'आख़िरी दिन सेव हो गया।',
         'Write their last day first, or their salary will be paid for the time they were away.':
             'पहले आख़िरी दिन लिखें, वरना जितने दिन वे नहीं थे उनकी भी तनख़्वाह जुड़ेगी।',
@@ -3159,6 +3173,10 @@ _FLASH_PATTERNS_SOURCE = {
         (r'^(.+): half a day is half of the rate from (.+?): (.+)\. Still owed: (.+)\.$',
          r'\1: \2 से आधा दिन रेट का आधा: \3। देना बाक़ी: \4।'),
         (r'^(.+): half a day stays (.+)\.$', r'\1: आधे दिन के \2 ही रहेंगे।'),
+        (r'^(.+): one entry of (.+?) is cancelled\. Still owed: (.+)\.$',
+         r'\1: \2 की एक एंट्री रद्द हुई। देना बाक़ी: \3।'),
+        (r'^(.+): one entry of (.+?) is cancelled\. Took (.+) more than they earned\.$',
+         r'\1: \2 की एक एंट्री रद्द हुई। कमाई से \3 ज़्यादा ले चुके।'),
         (r'^(.+): half day written, (₹\S+)\.$', r'\1: आधा दिन लिखा गया, \2।'),
         (r'^(.+): half day written\. It counts as half a day absent\.$',
          r'\1: आधा दिन लिखा गया। यह आधे दिन की ग़ैरहाज़िरी गिना जाएगा।'),

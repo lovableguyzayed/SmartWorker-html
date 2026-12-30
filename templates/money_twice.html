@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Written twice?') }}{% endblock %}
+
+{# Money that was there more than once before the app asked (written_before in
+   routes.py). One question for each, and both answers with what is owed after
+   it, as in half_days.html. Nothing moves until one is given. #}
+
+{% macro owed(sum) %}
+<span class="block text-sm text-gray-700">
+    {%- if sum < 0 %}{{ _('Took %(sum)s more than they earned') % {'sum': (-sum)|money} }}{% else %}{{ _('Still owed: %(sum)s') % {'sum': sum|money} }}{% endif -%}
+</span>
+{% endmacro %}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('notifications') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <h1 class="text-xl font-semibold min-w-0">{{ _('Written twice?') }}</h1>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    {% if rows %}
+    <p class="text-sm text-gray-700">{{ _('Each of these is written more than once: the same worker, day, type and sum. The app did not ask then, and until 23 December 2026 one entry could arrive twice on a weak line. Say for each what is right. Nothing changes until you press.') }}</p>
+    {% for row in rows %}
+    {% set same = row.twice.entries %}
+    <section data-twice="{{ same[0].id }}" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800 break-words">{{ row.worker.full_name }}</h2>
+        <div class="text-sm text-gray-800">{{ same[0].amount|money }} ·&nbsp;{{ same[0].txn_type|ltxn }} <span class="whitespace-nowrap">· {{ same[0].date|ldate('%d %b %Y') }}</span></div>
+        {% if row.worker.status != 'active' %}<div class="text-sm text-gray-600">{{ _('Has left') }}</div>{% endif %}
+        {% include '_same_money.html' %}
+        <form method="POST" action="{{ url_for('twice_answer', txn_id=same[0].id) }}" class="mt-3 space-y-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="from" value="list">
+            <input type="hidden" name="shown" value="{{ marks_of(same) }}">
+            <button type="submit" name="answer" value="one" class="tap-target w-full text-left border-2 border-accent rounded-xl p-3">
+                <span class="block text-sm font-semibold text-accent">{{ _('It is the same money: cancel one') }}</span>
+                {{ owed(row.then) }}
+            </button>
+            <button type="submit" name="answer" value="right" class="tap-target w-full text-left border border-lightGray rounded-xl p-3">
+                <span class="block text-sm font-semibold text-gray-800">{{ _('Both are right') if same|length == 2 else _('All are right') }}</span>
+                {{ owed(row.now) }}
+            </button>
+        </form>
+    </section>
+    {% endfor %}
+    {% if count > rows|length %}<p class="text-sm text-gray-600 text-center">{{ _('and %n more')|replace('%n', count - rows|length) }}</p>{% endif %}
+    {% if count > 2 %}
+    <form method="POST" action="{{ url_for('all_are_right') }}" data-confirm="{{ _('Leave all %(n)s as they are? You will not be asked about them again.') % {'n': count} }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="shown" value="{{ count }}">
+        <button type="submit" class="tap-target w-full border border-lightGray text-gray-700 rounded-xl p-3 text-sm font-medium">{{ _('All %(n)s are right') % {'n': count} }}</button>
+    </form>
+    {% endif %}
+    {% else %}
+    <p class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4 text-sm text-gray-700">{{ _('Nothing to answer here.') }}</p>
+    {% endif %}
+</main>
+{% endblock %}

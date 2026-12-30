@@ -1431,7 +1431,7 @@ def inject_globals():
         if current_user.is_admin:
             unread = listed_notes().filter_by(is_read=False).count()
     return dict(company=company, unread_notifications=unread, ask_above_for=ask_above, backup_mark=backup_mark,
-                may_add_workers=may_add_workers, money_lately=money_lately, written_by=written_by)
+                may_add_workers=may_add_workers, money_lately=money_lately, written_by=written_by, marks_of=marks_of)
 
 
 def backup_mark():
@@ -2259,6 +2259,7 @@ def bell_notices():
     """What the owner should do some day, kept behind the bell and off Home."""
     return {'database_closing': database_closing(),
             'written_twice': written_twice(),
+            'written_before': len(written_before()),
             'new_men': new_men_to_price(),
             'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
@@ -10027,13 +10028,14 @@ def written_by(txn):
         _fmt_clock(at)) if piece)
 
 
-def tell_twice(txn):
+def tell_twice(txn, answered=False):
     """Nobody could be asked: it waited on a phone, or came from a screen as
-    old as the app was. The owner is, behind the bell and on their phone."""
+    old as the app was. The owner is, behind the bell and on their phone.
+    `answered`: the owner has said already that it is right."""
     db.session.flush()              # it has no number until then
-    notify_admin('The same money written twice', ' · '.join((
+    db.session.add(Notification(title='The same money written twice', body=' · '.join((
         txn.worker.full_name, money.money(txn.amount), TRANSACTION_TYPE_LABELS[txn.txn_type],
-        txn.date.strftime('%d %b %Y'))), category=TWICE + str(txn.id))
+        txn.date.strftime('%d %b %Y'))), category=TWICE + str(txn.id), is_read=answered))
 
 
 def written_twice():
@@ -10047,24 +10049,143 @@ def written_twice():
         txn = tenant_get(WorkerTransaction, parse_int(note.category[len(TWICE):], 0))
         same = same_money(txn.worker_id, txn.txn_type, txn.amount, txn.date) if txn and txn.status == 'active' else []
         if len(same) > 1:
-            # Not the one the worker says they received, nor one that can be found
-            # at the bank, while there is another. Then the later one.
-            spare = min(same, key=lambda t: (t.is_acknowledged, bool(t.reference_no), -t.id))
-            found[same[0].id] = Twice(same, spare, note.created_at)
+            found[same[0].id] = Twice(same, spare_of(same), note.created_at)
     return list(found.values())
+
+
+def spare_of(same):
+    """Which of them goes, if it was one payment. Not the one the worker says they
+    received, nor one that can be found at the bank, while there is another.
+    Then the later one."""
+    return min(same, key=lambda t: (t.is_acknowledged, bool(t.reference_no), -t.id))
+
+
+#: Whoever writes the same money again is asked since the night before this day.
+#: Money that was there twice by then is looked for, and shown (written_before).
+ASKS_SINCE = datetime(2026, 12, 30, 3)
+
+
+def written_before():
+    """Money that was there more than once before the app asked, and of which the
+    owner has not said yet what is right. The newest day first.
+
+    Two people wrote it, or one did twice, or it was the app itself: until 23
+    December 2026 a payment whose answer was lost on the way was sent again, and
+    written again. Which of them it was only the owner can know."""
+    if not current_user.is_authenticated or not current_user.is_admin:
+        return []
+    t = WorkerTransaction
+    what = (t.worker_id, t.date, t.txn_type, t.amount)
+    twice = {tuple(row) for row in db.session.query(*what).filter(
+        t.status == 'active', or_(t.created_at.is_(None), t.created_at < ASKS_SINCE)).group_by(*what).having(func.count(t.id) > 1)}
+    if not twice:
+        return []
+    found = {key: [] for key in twice}
+    for txn in t.query.filter(t.status == 'active', t.worker_id.in_({key[0] for key in twice}),
+                              t.date.in_({key[1] for key in twice})).options(joinedload(t.worker)).order_by(t.id):
+        found.get((txn.worker_id, txn.date, txn.txn_type, txn.amount), []).append(txn)
+    told = {category for (category,) in db.session.query(Notification.category).filter(
+        Notification.category.startswith(TWICE))}
+    rows = [Twice(same, spare_of(same), None) for same in found.values()
+            if not told & {TWICE + str(txn.id) for txn in same} and not _plainly_apart(same)]
+    return sorted(rows, key=lambda row: (-row.spare.date.toordinal(), row.spare.worker.full_name, row.spare.id))
+
+
+def _plainly_apart(same):
+    """Nothing to ask: the worker says each of them was received, or each has a
+    number of its own at the bank. Or they are from before the account begins,
+    and count for nothing."""
+    begins, numbers = same[0].worker.account_from, {txn.reference_no for txn in same}
+    return (all(txn.is_acknowledged for txn in same)
+            or len(numbers) == len(same) and all(numbers)
+            or bool(begins and same[0].date < begins))
+
+
+#: So many on one screen: what is owed is worked out for each of them.
+TWICE_SHOWN = 20
+
+
+@app.route('/transactions/twice')
+@admin_required
+def money_twice():
+    """Each of them with what is owed now, and with one of them cancelled."""
+    twice, today = written_before(), today_ist()
+    shown = twice[:TWICE_SHOWN]
+    workers = list({one.spare.worker_id: one.spare.worker for one in shown}.values())
+    _prefetch_dues_months(workers, today)
+    rule, given = _dues_allocation(), ledger.money_of(workers, today)
+    owed = {w.id: worker_ledger(w, allocation=rule, money=given[w.id])['outstanding'] for w in workers}
+    rows = [{'twice': one, 'worker': one.spare.worker, 'now': owed[one.spare.worker_id],
+             # Money given takes down what is owed, and a bonus puts it up.
+             'then': owed[one.spare.worker_id] + one.spare.amount * (-1 if one.spare.is_earning else 1)}
+            for one in shown]
+    return render_template('money_twice.html', rows=rows, count=len(twice), payment_modes=PAYMENT_MODE_LABELS)
+
+
+@app.route('/transactions/twice', methods=['POST'])
+@admin_required
+def all_are_right():
+    """Where the same is given several times a day, and rightly: all of them."""
+    one_at_a_time()
+    twice = written_before()
+    if request.form.get('shown') != str(len(twice)):
+        flash('It was changed meanwhile. Look again.', 'warning')
+        return redirect(url_for('money_twice'))
+    for one in twice:
+        _is_right(one.entries)
+    db.session.commit()
+    flash('It stays as it is. You will not be asked about it again.', 'success')
+    return redirect(url_for('notifications'))
+
+
+def _is_right(same):
+    """They were given each for itself: the owner has said so, of each of them."""
+    told = {note.category: note for note in Notification.query.filter(
+        Notification.category.in_([TWICE + str(txn.id) for txn in same]))}
+    for txn in same:
+        if TWICE + str(txn.id) in told:
+            told[TWICE + str(txn.id)].is_read = True
+        else:
+            tell_twice(txn, answered=True)
 
 
 @app.route('/notifications/twice/<int:txn_id>', methods=['POST'])
 @admin_required
-def twice_is_right(txn_id):
-    """It was given twice, or more often: nothing is to be cancelled."""
+def twice_answer(txn_id):
+    """One of them goes, or all of them are right. Read afresh: an answer given on
+    yesterday's screen, or sent twice, may not take away the only one that is
+    left."""
+    one_at_a_time()
     txn = tenant_get_or_404(WorkerTransaction, txn_id)
-    same = [TWICE + str(t.id) for t in same_money(txn.worker_id, txn.txn_type, txn.amount, txn.date)]
-    for note in Notification.query.filter(Notification.category.in_(same)):
-        note.is_read = True
-    db.session.commit()
-    flash('It stays as it is. You will not be asked about it again.', 'success')
-    return redirect(url_for('notifications'))
+    same = same_money(txn.worker_id, txn.txn_type, txn.amount, txn.date) if txn.status == 'active' else []
+    if len(same) < 2:
+        flash('This has been answered already.', 'info')
+    elif request.form.get('shown', marks_of(same)) != marks_of(same):
+        flash('It was changed meanwhile. Look again.', 'warning')
+    elif request.form.get('answer') == 'one':
+        spare, worker = spare_of(same), txn.worker
+        spare.status = 'cancelled'
+        db.session.commit()
+        owed = worker_ledger(worker)['outstanding']
+        if owed < 0:
+            flash(f'{worker.full_name}: one entry of {money.money(spare.amount)} is cancelled. '
+                  f'Took {money.money(-owed)} more than they earned.', 'success')
+        else:
+            flash(f'{worker.full_name}: one entry of {money.money(spare.amount)} is cancelled. '
+                  f'Still owed: {money.money(owed)}.', 'success')
+        note = _payroll_effect_note(worker, spare.date)
+        if note:
+            flash(note, 'warning')
+    else:
+        _is_right(same)
+        db.session.commit()
+        flash('It stays as it is. You will not be asked about it again.', 'success')
+    return redirect(url_for('money_twice') if request.form.get('from') == 'list' and written_before() else url_for('notifications'))
+
+
+def marks_of(same):
+    """Which entries an answer is about."""
+    return '-'.join(str(t.id) for t in same)
 
 
 def listed_notes():
