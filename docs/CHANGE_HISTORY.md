@@ -1742,6 +1742,8 @@ jab bhi apna account bnayenge tab ye departments users phale aone account me add
 - मिला, पर नहीं छेड़ा: (1) जिस महीने सिर्फ़ देरी की कटौती हो, उसकी पर्ची पर "पहले ले लिया" लिखा आता है, जबकि मज़दूर ने कुछ लिया नहीं; (2) महीने का कुल वेतन शून्य से नीचे और लाखों में हो (−₹5,41,506), तो छोटे फ़ोन पर "−" एक लाइन में और रक़म दूसरी में आती है
 - असली Render और मालिक के फ़ोन पर test नहीं हुआ
 - `routes.py`, `models.py`, `app.py`, `ledger.py`, `restore.py`, `bulk.py`, `reminders.py`, `i18n.py`, `templates/late_jobs.html` (नई), `templates/notifications.html`, `templates/settings.html`, `templates/payroll_slip.html`; नया टेस्ट `tests/test_late_jobs.py` और `tests/android/job.py`; चार पुराने टेस्ट की सूची में नई स्क्रीन
+- नया कोड शुरू करके देखा, जैसे Render करता है (दो हिस्से एक साथ, live कोड का बनाया Postgres): 6 में से 6 बार ठीक, दोनों ख़ाने जुड़े, और हर रक़म वही
+- **30 दिसंबर को live**, मालिक की हाँ के बाद ("74 live kar do") (`0ddd6c2`)
 
 
 
