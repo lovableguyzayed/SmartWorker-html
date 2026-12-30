@@ -1,30 +1,30 @@
-page /login 303 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:29] "[32mPOST /login HTTP/1.1[0m" 303 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:29] "GET /me HTTP/1.1" 200 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:29] "GET /me HTTP/1.1" 200 -
-page /sw.js 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:30] "[32mGET /sw.js HTTP/1.1[0m" 302 -
-page /language/hi 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:32] "[32mPOST /language/hi HTTP/1.1[0m" 302 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:32] "GET /me HTTP/1.1" 200 -
-page /login 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:32] "[32mGET /login HTTP/1.1[0m" 302 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:32] "GET /me HTTP/1.1" 200 -
-page /profile 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:34] "[32mGET /profile HTTP/1.1[0m" 302 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:34] "GET /me HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:34] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-page /sw.js 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:17:36] "[32mGET /sw.js HTTP/1.1[0m" 302 -
-page /register 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:18:56] "[32mGET /register HTTP/1.1[0m" 302 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:18:56] "GET /me HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:18:56] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-page /sw.js 302 from the app
-INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:18:58] "[32mGET /sw.js HTTP/1.1[0m" 302 -
+page /transactions 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:14] "GET /transactions HTTP/1.1" 200 -
+page /settings/departments 302 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:14] "[32mPOST /settings/departments HTTP/1.1[0m" 302 -
+page /settings/departments 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:14] "GET /settings/departments HTTP/1.1" 200 -
+page /assignments 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:14] "GET /assignments HTTP/1.1" 200 -
+page /settings 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:14] "GET /settings HTTP/1.1" 200 -
+page /notifications 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:15] "GET /notifications HTTP/1.1" 200 -
+page /closures 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:15] "GET /closures HTTP/1.1" 200 -
+page /profile 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:15] "GET /profile HTTP/1.1" 200 -
+page /settings/shift 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:15] "GET /settings/shift HTTP/1.1" 200 -
+page /settings/absence 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:15] "GET /settings/absence HTTP/1.1" 200 -
+page /settings/round 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:15] "GET /settings/round HTTP/1.1" 200 -
+page /settings/departments 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:16] "GET /settings/departments HTTP/1.1" 200 -
+page /settings/departments 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:16] "GET /settings/departments HTTP/1.1" 200 -
+page /reminders 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:16] "GET /reminders HTTP/1.1" 200 -
+page /add_worker 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 06:39:16] "GET /add_worker HTTP/1.1" 200 -
