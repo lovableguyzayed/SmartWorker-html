@@ -3763,7 +3763,7 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
     if late_deductions > 0:
         policy_notes.append(f'Late policy deduction applied per {late_unit_label}.')
     if stopped_days:
-        policy_notes.append(f'On {stopped_days} day(s) the late fine was more than the day\'s pay, so only the day\'s pay was cut.')
+        policy_notes.append('On %d day(s) the late fine was more than the day\'s pay, so only the day\'s pay was cut.' % stopped_days)
         if salary_breakdown:            # the payslip of a salary prints these, and not the notes
             salary_breakdown['explanation'].append(policy_notes[-1])
 
