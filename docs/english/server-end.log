@@ -1,30 +1,30 @@
-page /attendance 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:42] "GET /attendance HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:42] "GET /_test/men/19 HTTP/1.1" 200 -
-page /dashboard 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:46] "GET /dashboard HTTP/1.1" 200 -
-page /profile 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:49] "GET /profile HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:49] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:50] "POST /api/sign_out HTTP/1.1" 200 -
+page /workers 302 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:13] "[32mGET /workers HTTP/1.1[0m" 302 -
 page /login 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:50] "GET /login HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:13] "GET /login?next=/workers HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:13] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:15] "GET /sw.js HTTP/1.1" 200 -
+page /worker/1 302 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:54] "[32mGET /worker/1 HTTP/1.1[0m" 302 -
 page /login 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:50] "GET /login HTTP/1.1" 200 -
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:50] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
-page /login 303 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:51] "[32mPOST /login HTTP/1.1[0m" 303 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:51] "GET /me HTTP/1.1" 200 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:51] "GET /me HTTP/1.1" 200 -
-page /sw.js 302 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:52] "[32mGET /sw.js HTTP/1.1[0m" 302 -
-page /language/hi 302 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:54] "[32mPOST /language/hi HTTP/1.1[0m" 302 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:54] "GET /me HTTP/1.1" 200 -
-page /login 302 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:54] "[32mGET /login HTTP/1.1[0m" 302 -
-page /me 200 from the app
-INFO:werkzeug:127.0.0.1 - - [29/Dec/2026 22:34:54] "GET /me HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:54] "GET /login?next=/worker/1 HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:54] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:47:56] "GET /sw.js HTTP/1.1" 200 -
+page /transactions 302 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:48:35] "[32mGET /transactions HTTP/1.1[0m" 302 -
+page /login 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:48:35] "GET /login?next=/transactions HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:48:35] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:48:37] "GET /sw.js HTTP/1.1" 200 -
+page /attendance 302 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:16] "[32mGET /attendance HTTP/1.1[0m" 302 -
+page /login 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:16] "GET /login?next=/attendance HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:16] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:18] "GET /sw.js HTTP/1.1" 200 -
+page /dashboard 302 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:57] "[32mGET /dashboard HTTP/1.1[0m" 302 -
+page /login 200 from the app
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:57] "GET /login?next=/dashboard HTTP/1.1" 200 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:58] "[36mGET /static/vendor/fontawesome/webfonts/fa-solid-900.woff2 HTTP/1.1[0m" 304 -
+INFO:werkzeug:127.0.0.1 - - [30/Dec/2026 03:49:59] "GET /sw.js HTTP/1.1" 200 -
