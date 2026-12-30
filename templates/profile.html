@@ -209,6 +209,10 @@
                 <i class="fa-solid fa-users mr-2"></i>
                 {{ _('Manage Workers') }}
             </a>
+            <a href="{{ url_for('settings_departments') }}" class="col-span-2 flex flex-col items-center justify-center p-4 bg-accent/10 text-accent rounded-2xl text-center">
+                <span><i class="fa-solid fa-building mr-2"></i>{{ _('Departments') }}</span>
+                <span class="text-xs text-gray-600 mt-1">{{ _('Which names are offered when you add a worker') }}</span>
+            </a>
             <a href="{{ url_for('notifications') }}" class="flex flex-wrap items-center justify-center px-1 py-4 bg-blue-500/10 text-blue-600 rounded-2xl hover:bg-blue-500/20 transition-colors relative">
                 <i class="fa-solid fa-bell mr-2"></i>
                 {{ _('Notifications') }}

@@ -220,6 +220,7 @@ try:
         pg.fill('[name=mobile]', '9811100022')
         pg.fill('[name=password]', 'doosra12345')
         pg.press('[name=password]', 'Enter')
+        pg.locator('#first-departments a').click(timeout=20000)      # which departments: later
         pg.wait_for_selector('nav.app-bottom-nav', timeout=20000)
         pg.wait_for_timeout(15500)
         pg.goto(B + '/workers')

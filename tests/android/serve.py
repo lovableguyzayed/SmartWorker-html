@@ -101,6 +101,13 @@ def move(seconds):
     return timeutil.now_ist().isoformat()
 
 
+@app.route('/_test/marks')
+def marks():
+    """Today in the first business: {worker: how many marks}."""
+    return dict(db.session.execute(db.text('SELECT worker_id, COUNT(*) FROM attendance_records WHERE account_id = :a '
+                                           'AND date = :d GROUP BY worker_id'), {'a': A, 'd': today_ist().isoformat()}).all())
+
+
 @app.route('/_test/money/<int:after>')
 def written(after):
     """What money was written after that number: [[number, worker, kind, sum, day]]"""
@@ -114,6 +121,16 @@ def men(after):
     everybody = {'include_all_tenants': True}
     return jsonify([[w.id, w.full_name, w.phone, w.pay_rate or 0, m.AttendanceRecord.query.execution_options(**everybody).filter_by(worker_id=w.id).count()]
                     for w in m.Worker.query.execution_options(**everybody).filter(m.Worker.id > after).order_by(m.Worker.id)])
+
+
+@app.route('/_test/departments/<phone>')
+def departments(phone):
+    """Of the business of that login: its departments, whether the app's usual names
+    are offered as well, and what its workers are in."""
+    everybody, of = {'include_all_tenants': True}, m.User.query.filter_by(phone=phone).one().account_id
+    company = m.CompanySetting.query.execution_options(**everybody).filter_by(account_id=of).first()
+    return jsonify([[d.name for d in m.Department.query.execution_options(**everybody).filter_by(account_id=of, status='active').order_by(m.Department.id)],
+                    company and company.usual_departments, [w.department for w in m.Worker.query.execution_options(**everybody).filter_by(account_id=of)]])
 
 
 @app.after_request

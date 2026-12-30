@@ -1,0 +1,15 @@
+{# Are the app's six usual departments on the worker form as well? One press, and
+   it is saved. On the departments screen, and in Settings, where `back` says so. #}
+<form method="POST" action="{{ url_for('settings_departments') }}" data-usual-names>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="do" value="usual">
+    {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
+    <button name="to" value="{{ 'no' if usual else 'yes' }}" role="checkbox" aria-checked="{{ 'true' if usual else 'false' }}"
+            class="w-full flex items-center justify-between gap-3 text-left bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <span class="min-w-0">
+            <span class="block text-base font-semibold text-gray-800">{{ _("Show the app's usual names too") }}</span>
+            <span class="block text-sm text-gray-600 mt-1">{{ usual_names|map('ldept')|join(', ') }}</span>
+        </span>
+        <span class="tick"><i class="fa-solid fa-check"></i></span>
+    </button>
+</form>

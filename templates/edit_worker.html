@@ -127,12 +127,25 @@
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">{{ _('Department') }}</label>
-                    <select name="department" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                    {# One that is in no list is written, and is in the list from then
+                       on. Of the two boxes the one on the screen has the name. #}
+                    {% if departments %}
+                    <select name="department" id="department-list" required class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
                         <option value="">{{ _('Select Department') }}</option>
                         {% for name, shown in departments %}
                         <option value="{{ name }}" {{ 'selected' if worker and worker.department == name }}>{{ shown }}</option>
                         {% endfor %}
                     </select>
+                    {% endif %}
+                    <input type="text" id="department-written" {{ 'hidden' if departments else 'name=department required' }} maxlength="50"
+                           placeholder="{{ _('Department name') }}" aria-label="{{ _('Department name') }}"
+                           class="w-full p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent focus:border-accent">
+                    {% if departments %}
+                    <button type="button" data-act="writeDepartment" class="tap-target mt-1 text-left text-sm font-medium text-accent">
+                        <span id="department-other"><i class="fa-solid fa-plus mr-2"></i>{{ _('Write a new department') }}</span>
+                        <span id="department-back" hidden>{{ _('Choose from the list') }}</span>
+                    </button>
+                    {% endif %}
                 </div>
 
                 <div>
@@ -767,6 +780,25 @@
 {% endif %}
 
 <script nonce="{{ csp_nonce }}">
+// A department that is not in the list, or back to the list. Pressed it turns over;
+// offline-sync.js says which, for a worker who is waiting on this phone.
+function writeDepartment(write) {
+    const list = document.getElementById('department-list');
+    const written = document.getElementById('department-written');
+    if (!list) return;
+    const pressed = typeof write !== 'boolean';
+    if (pressed) write = written.hidden;
+    [[list, !write], [written, write]].forEach(function(one) {
+        one[0].hidden = !one[1];
+        one[0].required = one[1];
+        if (one[1]) one[0].name = 'department';
+        else one[0].removeAttribute('name');
+    });
+    document.getElementById('department-other').hidden = write;
+    document.getElementById('department-back').hidden = !write;
+    if (pressed && write) written.focus();
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     const payTypeSelect = document.getElementById('pay-type-select');
     const dailyRate = document.getElementById('daily-rate');

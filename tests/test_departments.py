@@ -5,6 +5,9 @@ appeared there, and a worker whose department was not one of the six opened
 with the box empty: to correct his phone number he had to be put in another
 department first. Adding the same name twice in Settings was an error page.
 
+The six stay beside the owner's own until the owner takes them off; that, and the
+screens of Step 70, are in test_own_departments.py.
+
 Runs on a database of its own, made here and thrown away.
 """
 import html
@@ -104,8 +107,8 @@ print('\n== his own ==')
 check('one is added', add_department(c, 'Khadan')[0], 200)
 add_department(c, 'क्रशर')
 names, chosen, shown = box(c, '/add_worker')
-check('they are in the form, with the one already in use',
-      (names, chosen), (['Construction', 'Khadan', 'क्रशर'], None))
+check('they are in the form beside the six, Other last',
+      (names, chosen), (sorted(USUAL[:-1] + ['Khadan', 'क्रशर']) + ['Other'], None))
 check('the other business sees none of it', box(other, '/add_worker')[0], USUAL)
 c.post('/add_worker', data=form('Zz Naya', 'क्रशर'))
 check('a worker goes in, with an ID that can be typed', worker('Zz Naya')[1:3],
@@ -121,7 +124,7 @@ check('and there is still one', departments(ACC),
 check('another business may use the name', add_department(other, 'Khadan')[0], 200)
 long = 'Zz ' + 'b' * 90
 add_department(c, long)
-check('a long name is cut to what a worker can hold', box(c, '/add_worker')[0][2], long[:50])
+check('a long name is cut to what a worker can hold', [n for n in box(c, '/add_worker')[0] if n[:2] == 'Zz'], [long[:50]])
 
 print('\n== put away ==')
 with app.app_context():
@@ -134,7 +137,7 @@ check('adding it again says where it is', (status, 'but archived. Restore it bel
       (200, True))
 c.post('/settings/department/%d/archive' % ids['Khadan'])
 c.post('/settings/department/%d/archive' % ids[long[:50]])
-check('all put away: the six are back', box(c, '/add_worker')[0], USUAL)
+check('all put away: the six are there', box(c, '/add_worker')[0], USUAL)
 
 print('\n== one from a list that is not here ==')
 with app.app_context():

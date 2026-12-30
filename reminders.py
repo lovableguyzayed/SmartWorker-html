@@ -677,7 +677,7 @@ DECIDED = {
     # Not written yet: a card behind the bell (bell_notices), not a sound.
     'company_settings.shift_start': 'no: a setting, and the bell asks for it until it is written',
     'company_settings.shift_end': 'no: a setting, and the bell asks for it until it is written',
-    'departments': 'no: a list of names', 'departments.status': 'no: put away by hand',
+    'departments': 'no: a list of names that nothing waits for; a new business is asked once, on signing up', 'departments.status': 'no: put away by hand',
     'departments.created_at': _SET,
     'leave_adjustments': 'no: a correction already made', 'leave_adjustments.effective_date':
         'no: a correction already made', 'leave_adjustments.created_at': _SET,

@@ -585,6 +585,26 @@ input:checked + .toggle-slider:before {
 /* One of a few answers, and the one that is ticked. */
 .one-of:has(input:checked) { border-color: #0062cc; background-color: #eff6ff; }
 
+/* Names to press, as many as there are (departments_first.html). The tick takes the
+   room that was on both sides: the next one does not move from under a finger. */
+.pick { display: flex; align-items: center; min-height: 2.75rem; padding: 0.375rem 1.625rem; border: 2px solid #e5e7eb; border-radius: 0.75rem; color: #374151; line-height: 1.25; overflow-wrap: anywhere; cursor: pointer; }
+.pick i { display: none; width: 1rem; margin-right: 0.5rem; text-align: center; }
+input:checked + .pick { padding-inline: 0.875rem; border-color: #0062cc; background: #eff6ff; color: #0062cc; }
+input:checked + .pick i { display: block; }
+input:focus-visible + .pick { outline: 3px solid #0a84ff; outline-offset: 2px; }
+
+/* A tick box that is a button: pressed, it is saved (_usual_names.html). */
+.tick { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 1.625rem; height: 1.625rem; border: 2px solid #6b7280; border-radius: 0.375rem; background: #fff; color: #fff; font-size: 1rem; }
+[aria-checked="true"] > .tick { border-color: #0062cc; background: #0062cc; }
+
+.dept-row { padding-left: 0.75rem; min-height: 3rem; row-gap: 0; }
+
+/* A box and the button that belongs to it. The button goes under it when the words
+   that stand in the empty box would be cut. */
+.box-and-button { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.box-and-button > input { flex: 999 1 9.5rem; min-width: 0; }
+.box-and-button > button { flex: 1 0 auto; min-height: 3rem; }
+
 /* A name and the word beside it. The word goes under the name when the name's
    longest part has no room left. */
 .name-line { display: flex; justify-content: space-between; gap: 0.25rem 0.5rem; }

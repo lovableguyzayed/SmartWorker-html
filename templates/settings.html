@@ -396,18 +396,19 @@
     <section id="section-departments" class="settings-section hidden space-y-4">
         <div class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ _('Add Department') }}</h2>
-            <form method="POST" action="{{ url_for('settings_department_save') }}" class="flex gap-2">
+            <form method="POST" action="{{ url_for('settings_department_save') }}" class="box-and-button">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="name" maxlength="50" placeholder="{{ _('Department name') }}" required
-                       class="flex-1 min-w-0 p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
-                <button type="submit" class="px-5 shrink-0 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Add') }}</button>
+                       class="p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
+                <button type="submit" class="px-5 bg-accent text-white rounded-xl font-medium hover:bg-primary transition-colors">{{ _('Add') }}</button>
             </form>
         </div>
+        {% with back = 'settings' %}{% include '_usual_names.html' %}{% endwith %}
         <div class="space-y-3" data-ms-scope="departments" data-ms-noun="{{ noun('department') }}" data-ms-plural="{{ noun('departments') }}">
             {% for dept in departments %}
             <div class="bg-white rounded-2xl shadow border border-gray-100 p-4 flex items-center justify-between {{ 'opacity-60' if dept.status == 'archived' else '' }}"
-                 data-ms-item="{{ dept.id }}" data-ms-label="{{ dept.name }}">
-                <div class="font-semibold text-gray-800">{{ dept.name }}
+                 data-ms-item="{{ dept.id }}" data-ms-label="{{ dept.name|ldept }}">
+                <div class="font-semibold text-gray-800">{{ dept.name|ldept }}
                     {% if dept.status == 'archived' %}<span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full ml-1">{{ _('Archived') }}</span>{% endif %}
                 </div>
                 <div class="flex items-center space-x-1">
@@ -422,7 +423,7 @@
                 </div>
             </div>
             {% else %}
-            <div class="text-center text-sm text-gray-500 py-6">{{ _('No departments yet. The worker form shows six common names until you add your own here.') }}</div>
+            <div class="text-center text-sm text-gray-500 py-6">{{ _('No departments of your own yet.') }}</div>
             {% endfor %}
         </div>
     </section>

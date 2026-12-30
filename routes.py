@@ -11,6 +11,7 @@ import re
 import secrets
 import tempfile
 import time
+import unicodedata
 import calendar as _cal
 from collections import Counter, namedtuple
 from datetime import datetime, date, timedelta
@@ -1733,7 +1734,8 @@ def login():
         authguard.clear('pw_fail_id', id_key)
         sign_in(user)
         clear_login_otp_session()
-        next_page = safe_redirect_target(request.args.get('next'), home_for(user))
+        first = session.pop('new_owner', None) == user.id
+        next_page = safe_redirect_target(request.args.get('next'), url_for('first_departments') if first else home_for(user))
         return redirect(next_page, code=303)
     else:
         clear_login_otp_session()
@@ -1868,7 +1870,7 @@ def register_details():
     user = create_owner(full_name[:100], mobile, business[:120] or None, email or None)
     clear_register_otp_session()
     sign_in(user)
-    return jsonify({'success': True, 'redirect_url': home_for(user)})
+    return jsonify({'success': True, 'redirect_url': url_for('first_departments')})
 
 
 @app.route('/register', methods=['GET', 'POST'])
@@ -1918,6 +1920,7 @@ def register():
                 make_account=True, account_name=workspace or f"{full_name}'s Workspace",
             )
             if result.get('needs_confirmation'):
+                session['new_owner'] = user.id      # login() asks for the departments then
                 flash('Registration successful! Check your email to confirm your account, then log in.', 'success')
                 return redirect(url_for('login'))
         else:
@@ -1926,7 +1929,7 @@ def register():
 
         clear_register_otp_session()
         sign_in(user)
-        return redirect(home_for(user), code=303)
+        return redirect(url_for('first_departments'), code=303)
 
     return render_template('register.html', form={})
 
@@ -3965,16 +3968,26 @@ def _wage_category_label(category):
     return i18n.translate('every worker', _current_lang())
 
 
-#: What the worker form offers until the owner makes his own in Settings.
+#: The app's own names, for a business that has not said which departments it
+#: has, or wants these as well (settings_departments).
 USUAL_DEPARTMENTS = ('Construction', 'Administration', 'Security',
                      'Maintenance', 'Cleaning', 'Other')
+
+
+def usual_shown(made):
+    """Are the six usual names on the worker form? As the owner said; and where
+    nothing was said, as it always was: while there is none of their own."""
+    company = CompanySetting.query.first()
+    if company and company.usual_departments is not None:
+        return company.usual_departments
+    return all(d.status == 'archived' for d in made)
 
 
 def department_choices(worker=None):
     """[(name kept, name shown)] for the worker form.
 
-    His own departments from Settings, and any that a worker is already in.
-    Six usual names if he has made none. An archived one is not offered. The
+    The owner's own departments, any that a worker is already in, and the six
+    usual names where they are shown. An archived one is not offered. The
     department of the worker being edited always is, letter for letter:
     without it the box opened empty, and he had to be put somewhere else
     before anything about him could be saved.
@@ -3982,8 +3995,8 @@ def department_choices(worker=None):
     made = Department.query.all()
     hidden = {d.name.casefold() for d in made if d.status == 'archived'}
     names = [d.name for d in made if d.status != 'archived']
-    if not names:
-        names = [n for n in USUAL_DEPARTMENTS if n.casefold() not in hidden]
+    if usual_shown(made):
+        names += [n for n in USUAL_DEPARTMENTS if n.casefold() not in hidden]
     used = db.session.query(Worker.department).distinct()
     names += sorted(n for (n,) in used if n and n.casefold() not in hidden)
 
@@ -3994,6 +4007,61 @@ def department_choices(worker=None):
         found.setdefault(name.casefold(), name)
     return [(n, _ldept(n))
             for n in sorted(found.values(), key=lambda n: (n == 'Other', n.casefold()))]
+
+
+def as_it_is_kept(name):
+    """A department by the name it has already. SECURITY and सुरक्षा are the app's own
+    Security, and "khadan" is the Khadan that is there: written once more, it
+    stood in the list twice. With or without the dot under a Hindi letter, which
+    not every keyboard has."""
+    def plain(text):
+        return unicodedata.normalize('NFD', text).replace('\u093c', '').casefold()
+
+    # Whole as well: one from before there was a limit is longer than a box holds.
+    whole, name = plain(name or ''), clean_text(name, 'department')
+    there = [d.name for d in Department.query.order_by(Department.id)]
+    there += [n for (n,) in db.session.query(Worker.department).distinct() if n]
+    return next((known for known in there if plain(known) in (plain(name), whole)), None) or next(
+        (usual for usual in USUAL_DEPARTMENTS if plain(name) in (plain(usual), plain(i18n.translate(usual, 'hi')))), name)
+
+
+def add_department(name):
+    """Put a department (as_it_is_kept) on the list of the business, which is held
+    (one_at_a_time): 'added', 'back' if it had been taken off, or 'there' if it is
+    on it already."""
+    made = Department.query.all()
+    row = next((d for d in made if d.name == name), None)
+    if row is not None:
+        was, row.status = row.status, 'active'
+        return 'back' if was == 'archived' else 'there'
+    if usual_shown(made):
+        # The first department of their own took the six usual names away. They
+        # stay now, until the owner takes them off.
+        company_row().usual_departments = True
+    db.session.add(Department(name=name))
+    return 'added'
+
+
+def department_on_form(was=None):
+    """The department a worker form came with. One that was written there, because it
+    was in no list, is on the list from now on. `was`: what the worker is in now."""
+    name = clean_text(request.form.get('department'), 'department')
+    if not name or name == was or name in dict(department_choices()):
+        return name
+    one_at_a_time()
+    name = as_it_is_kept(name)
+    if name not in dict(department_choices()):
+        add_department(name)
+    return name
+
+
+def company_row():
+    """The settings of this business, made if there were none."""
+    row = CompanySetting.query.first()
+    if row is None:
+        row = CompanySetting()
+        db.session.add(row)
+    return row
 
 
 @app.route('/add_worker', methods=['GET', 'POST'])
@@ -4008,7 +4076,8 @@ def add_worker():
         # Two people adding a worker at one moment were given the same number,
         # and one of the two had everything to type again.
         one_at_a_time()
-        worker_id = generate_worker_id(request.form.get('department') or 'GEN')
+        department = department_on_form()
+        worker_id = generate_worker_id(department or 'GEN')
         
         # Create new worker
         worker = Worker()
@@ -4020,7 +4089,7 @@ def add_worker():
         worker.email = clean_text(request.form.get('email'), 'email') or None
         worker.address = (request.form.get('address') or '').strip() or None
         worker.position = clean_text(request.form.get('position'), 'position')
-        worker.department = clean_text(request.form.get('department'), 'department')
+        worker.department = department
         worker.employee_type = clean_text(request.form.get('employee_type'), 'employee_type')
         missing = [label for label, value in (
             ('name', worker.full_name), ('phone', worker.phone),
@@ -4529,6 +4598,7 @@ def edit_worker(worker_id):
         paid_by = terms.of(worker)
         first_rate = terms.never_priced(worker)
         joined, began = worker.join_date, worker.pay_start
+        department = department_on_form(was=worker.department)
         # Update worker details
         worker.full_name = clean_text(request.form.get('full_name'), 'full_name')
         worker.phone = (normalize_mobile_number(request.form.get('phone'))
@@ -4537,7 +4607,7 @@ def edit_worker(worker_id):
         worker.email = clean_text(request.form.get('email'), 'email') or None
         worker.address = (request.form.get('address') or '').strip() or None
         worker.position = clean_text(request.form.get('position'), 'position')
-        worker.department = clean_text(request.form.get('department'), 'department')
+        worker.department = department
         worker.employee_type = clean_text(request.form.get('employee_type'), 'employee_type')
         missing = [label for label, value in (
             ('name', worker.full_name), ('phone', worker.phone),
@@ -7957,7 +8027,7 @@ def settings():
                            sites=sites,
                            projects=projects,
                            tasks=tasks,
-                           departments=departments,
+                           departments=departments, **usual_names(departments),
                            attendance_users=attendance_users,
                            salary_policy=salary_policy,
                            salary_policy_saved=policy_row is not None,
@@ -8049,7 +8119,7 @@ def settings_company():
     return redirect(url_for('settings'))
 
 def _save_entity(model, entity_label):
-    """Shared add/edit handler for sites, projects, tasks and departments."""
+    """Shared add/edit handler for sites, projects and tasks."""
     entity_id = parse_int(request.form.get('id'), 0)
     if entity_id:
         entity = tenant_get_or_404(model, entity_id)
@@ -8082,20 +8152,6 @@ def _save_entity(model, entity_label):
             entity.status = requested_status
         if entity.completion_date and entity.status == 'active':
             entity.status = 'completed'
-    elif model is Department:
-        # As long as the box on the worker it is copied into.
-        entity.name = clean_text(entity.name, 'department')
-        with db.session.no_autoflush:
-            same = next((d for d in Department.query.all() if d is not entity
-                         and d.name.casefold() == entity.name.casefold()), None)
-        if same:
-            name, archived = same.name, same.status == 'archived'
-            db.session.rollback()
-            if archived:
-                flash('%s is already here, but archived. Restore it below.' % name, 'info')
-            else:
-                flash('%s is already here.' % name, 'info')
-            return redirect(url_for('settings') + '#section-departments')
     elif model is WorkTask:
         entity.project_id = one_of_mine(Project, request.form.get('project_id'))
         entity.category = request.form.get('category', '').strip() or None
@@ -8155,7 +8211,8 @@ def _delete_entity(model, entity_id, entity_label):
     entity = tenant_get_or_404(model, entity_id)
     used_by = _entity_references(model, entity)
     if used_by:
-        flash(f'Not deleted, because it has been used: {entity.name}. '
+        name = _ldept(entity.name) if model is Department else entity.name
+        flash(f'Not deleted, because it has been used: {name}. '
               f'Archive it: old records keep the name.', 'error')
         return redirect(url_for('settings'))
     db.session.delete(entity)
@@ -8211,7 +8268,108 @@ def settings_task_delete(entity_id):
 @app.route('/settings/department/save', methods=['POST'])
 @admin_required
 def settings_department_save():
-    return _save_entity(Department, 'Department')
+    one_at_a_time()
+    name = as_it_is_kept(request.form.get('name'))
+    if not name:
+        flash('Department name is required.', 'error')
+    elif Department.query.filter_by(name=name, status='archived').first():
+        flash('%s is already here, but archived. Restore it below.' % _ldept(name), 'info')
+    elif add_department(name) == 'there':
+        flash('%s is already here.' % _ldept(name), 'info')
+    else:
+        db.session.commit()
+        flash('Department saved successfully.', 'success')
+    return redirect(url_for('settings'))
+
+
+@app.route('/settings/departments', methods=['GET', 'POST'])
+@admin_required
+def settings_departments():
+    """The departments of this business, with how many work in each, and whether the
+    six usual names are on the worker form as well. That last one stands in
+    Settings too (_usual_names.html), and goes back there."""
+    if request.method == 'POST':
+        one_at_a_time()
+        flash(*change_departments(request.form.get('do'), as_it_is_kept(request.form.get('name'))))
+        db.session.commit()
+        return redirect(url_for('settings' if request.form.get('back') == 'settings' else 'settings_departments'))
+    made = Department.query.order_by(Department.id).all()
+    rows = {d.name.casefold(): SimpleNamespace(name=d.name, people=0, away=d.status == 'archived') for d in made}
+    for name, status, count in db.session.query(Worker.department, Worker.status, func.count()).group_by(
+            Worker.department, Worker.status).order_by(Worker.department):
+        if name:
+            row = rows.setdefault(name.casefold(), SimpleNamespace(name=name, people=0, away=False))
+            row.people += count if status == 'active' else 0
+    return render_template('departments.html', mine=[row for row in rows.values() if not row.away],
+                           away=[row for row in rows.values() if row.away], **usual_names(made))
+
+
+def usual_names(made):
+    """For _usual_names.html: the six, less those that were taken off, and whether they
+    are on the worker form."""
+    away = {d.name.casefold() for d in made if d.status == 'archived'}
+    return {'usual': usual_shown(made), 'usual_names': [n for n in USUAL_DEPARTMENTS if n.casefold() not in away]}
+
+
+def change_departments(do, name):
+    """One press on the departments screen. What to say about it, and how."""
+    made = Department.query.all()
+    if do == 'usual':
+        to = asked_state('yes' if usual_shown(made) else 'no', 'yes', 'no')
+        if to is None:
+            return ALREADY_SO, 'info'
+        company_row().usual_departments = to == 'yes'
+        return ("The app's usual names are on the worker form too now." if to == 'yes'
+                else 'Only your own departments are on the worker form now.'), 'success'
+    if not name:
+        return 'Department name is required.', 'error'
+    row = next((d for d in made if d.name == name), None)
+    somebody = any((n or '').casefold() == name.casefold() for (n,) in db.session.query(Worker.department).distinct())
+    if do != 'remove':
+        # With somebody in it, it is on the screen without a row of its own.
+        said = 'there' if somebody and row is None else add_department(name)
+        return {'added': 'Department %s added.', 'back': '%s is on the worker form again.',
+                'there': '%s is already here.'}[said] % _ldept(name), 'info' if said == 'there' else 'success'
+    if not somebody and not (name in USUAL_DEPARTMENTS and usual_shown(made)):
+        if row is None:
+            return ALREADY_SO, 'info'
+        db.session.delete(row)
+        return 'Department %s removed.' % _ldept(name), 'success'
+    # Somebody is in it, or was, and keeps it. One of the usual names is not
+    # offered with the others either: with its row gone it would be.
+    if row is None:
+        row = Department(name=name)
+        db.session.add(row)
+    row.status = 'archived'
+    return ('%s is not on the form of a new worker any more. Whoever is in it stays in it.' if somebody
+            else '%s is not on the form of a new worker any more.') % _ldept(name), 'success'
+
+
+@app.route('/settings/departments/first', methods=['GET', 'POST'])
+@admin_required
+def first_departments():
+    """Once, right after signing up: which departments are there? What is pressed or
+    written here is the list, and the six usual names are off it. "Later" leaves
+    those as they are."""
+    if request.method == 'POST':
+        one_at_a_time()
+        written = [one for one in request.form.getlist('name') + re.split(r'[,\n]', request.form.get('more') or '') if one.strip()]
+        if not written:
+            flash('Press at least one, or Later.', 'error')
+            return redirect(url_for('first_departments'))
+        for one in written[:40]:
+            # Each as it is kept by then: "kitchen" is the Kitchen before it.
+            add_department(as_it_is_kept(one))
+        company_row().usual_departments = False
+        db.session.commit()
+        flash('Departments saved.', 'success')
+        return redirect(home_for(current_user))
+    if Department.query.first():
+        # Answered already, and come back to with Back.
+        return redirect(url_for('settings_departments'))
+    return render_template('departments_first.html', names=('Construction', 'Security', 'Maintenance', 'Cleaning',
+                                                            'Administration'))
+
 
 @app.route('/settings/department/<int:entity_id>/archive', methods=['POST'])
 @admin_required
@@ -9198,7 +9356,7 @@ def phone_pages():
     main = [url_for(name) for name in (
         'dashboard', 'attendance', 'workers', 'scan', 'payroll', 'dues', 'transactions', 'assignments', 'settings',
         'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'settings_round',
-        'reminders_page', 'add_worker')]
+        'settings_departments', 'reminders_page', 'add_worker')]
     main += [url_for('attendance', start=n) for n in range(ATTENDANCE_PER_PAGE, len(here), ATTENDANCE_PER_PAGE)]
     main += [url_for('payroll', page=n, month=today.month, year=today.year)
              for n in range(2, (len(here) - 1) // PAYROLL_PER_PAGE + 2)]

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ _('Departments') }}{% endblock %}
+
+{# The departments of this business: who works in them, one more or one less, and
+   whether the app's own six are offered beside them. The forms say where they go:
+   come back to with Back, the address is still that of the first question. #}
+
+{% block content %}
+<header class="bg-gradient-to-br from-primary via-blue-900 to-accent text-white p-4 pt-6 rounded-b-3xl shadow-xl">
+    <div class="flex items-center gap-3">
+        <a href="{{ url_for('profile') }}"
+           class="tap-target w-10 h-10 bg-white/15 rounded-xl flex items-center justify-center shrink-0"
+           aria-label="{{ _('Back') }}">
+            <i class="fa-solid fa-arrow-left"></i>
+        </a>
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold">{{ _('Departments') }}</h1>
+            <div class="text-sm opacity-90">{{ _('These names are offered when you add a worker') }}</div>
+        </div>
+    </div>
+</header>
+
+<main class="p-4 pb-8 space-y-4">
+    <section id="my-departments" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Your departments') }}</h2>
+        <ul class="mt-1">
+            {% for row in mine %}
+            <li class="dept-row who-line flex items-center gap-2 border-b border-gray-100">
+                <span class="flex-1 min-w-0 break-words font-semibold text-gray-800">{{ row.name|ldept }}</span>
+                <span class="flex items-center gap-2 shrink-0">
+                    <span class="text-sm text-gray-600">{{ _('%(count)s worker(s)') % {'count': row.people} if row.people else _('Nobody') }}</span>
+                    <form method="POST" action="{{ url_for('settings_departments') }}" data-confirm="{{ _('Take “%(name)s” off the list?') % {'name': row.name|ldept} }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="name" value="{{ row.name }}">
+                        <button name="do" value="remove" aria-label="{{ _('Remove') }}: {{ row.name|ldept }}" class="icon-btn text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+                    </form>
+                </span>
+            </li>
+            {% else %}
+            <li class="text-sm text-gray-600 py-2">{{ _('None yet. Write the first one below.') }}</li>
+            {% endfor %}
+        </ul>
+        <form method="POST" action="{{ url_for('settings_departments') }}" class="box-and-button mt-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="do" value="add">
+            <input type="text" name="name" maxlength="50" required placeholder="{{ _('Department name') }}" aria-label="{{ _('Department name') }}"
+                   class="p-3 border border-lightGray rounded-xl focus:ring-2 focus:ring-accent">
+            <button type="submit" class="px-5 bg-accent text-white rounded-xl font-medium">{{ _('Add') }}</button>
+        </form>
+    </section>
+
+    {% include '_usual_names.html' %}
+
+    {% if away %}
+    <section id="taken-off" class="bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Taken off the list') }}</h2>
+        <ul class="mt-1">
+            {% for row in away %}
+            <li class="dept-row who-line flex items-center gap-2">
+                <span class="flex-1 min-w-0 break-words text-gray-600">{{ row.name|ldept }}</span>
+                <span class="flex items-center gap-2 shrink-0">
+                    {% if row.people %}<span class="text-sm text-gray-600">{{ _('%(count)s worker(s)') % {'count': row.people} }}</span>{% endif %}
+                    <form method="POST" action="{{ url_for('settings_departments') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="name" value="{{ row.name }}">
+                        <button name="do" value="add" class="tap-target px-2 text-sm font-medium text-accent">{{ _('Restore') }}</button>
+                    </form>
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+</main>
+{% endblock %}

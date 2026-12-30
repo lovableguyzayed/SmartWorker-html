@@ -662,7 +662,7 @@ def _bulk_entities(scope, action):
         if gone:
             said.append(_msg(f'Deleted {gone} {_plural(gone, noun)}.'))
         if used:
-            names = ', '.join(row.name for row in used)
+            names = ', '.join(R._ldept(row.name) if model is Department else row.name for row in used)
             said.append(_msg(f'Not deleted, because it has been used: {names}. '
                              f'Archive it: old records keep the name.', 'warning' if gone else 'error'))
         return _reply(said, success=bool(gone))

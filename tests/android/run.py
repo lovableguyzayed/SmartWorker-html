@@ -370,7 +370,7 @@ time.sleep(8)
 
 print('\n== signing out ==', flush=True)
 js("location.href='/profile'")
-until(lambda: js("!!document.getElementById('logout-form')", 2), 30)
+until(lambda: js("!!document.getElementById('logout-form') && !!window.remindSigningOut", 2), 30)      # the form is there before the script
 js("remindSigningOut(); document.getElementById('logout-form').submit()")
 check('the page after it really is the sign-in page', bool(until(lambda: where().startswith('/login'), 40)))
 print('    address:', js('location.href'), flush=True)

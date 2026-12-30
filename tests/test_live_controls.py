@@ -100,7 +100,8 @@ DOUBLED = """() => {
     const box = input.getBoundingClientRect();
     for (const icon of document.querySelectorAll('i[class*=fa-]')) {
       const r = icon.getBoundingClientRect();
-      if (!r.width) continue;
+      // The bar at the foot lies over whatever is scrolled under it.
+      if (!r.width || icon.closest('.app-bottom-nav')) continue;
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       if (cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom) {
         bad.push(icon.className);
