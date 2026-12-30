@@ -488,6 +488,21 @@
             <i class="fa-solid fa-chevron-right text-gray-500"></i>
         </a>
 
+        {# Only where somebody is fined for coming late, or the owner has said. #}
+        {% if fine_stops or late_fined %}
+        <a href="{{ url_for('settings_late_fine') }}" class="tap-target w-full flex items-center justify-between gap-3 bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
+            <span class="min-w-0">
+                <span class="block text-base font-semibold text-gray-800">{{ _('Limit of the late fine') }}</span>
+                <span class="block text-sm text-gray-600">
+                    {%- if fine_stops_from %}{{ _(salary_labels.fine_stops[fine_stops]) }} · {{ _('from %(month)s') % {'month': fine_stops_from|ldate('%B %Y')} }}
+                    {%- elif fine_stops %}{{ _(salary_labels.fine_stops[fine_stops]) }}
+                    {%- else %}{{ _('Not chosen yet: the whole fine is cut.') }}{% endif -%}
+                </span>
+            </span>
+            <i class="fa-solid fa-chevron-right text-gray-500"></i>
+        </a>
+        {% endif %}
+
         <a href="{{ url_for('settings_absence') }}" class="tap-target w-full flex items-center justify-between gap-3 bg-white rounded-3xl shadow-lg border border-gray-100 p-4">
             <span class="min-w-0">
                 <span class="block text-base font-semibold text-gray-800">{{ _('Pay for absent days') }}</span>

@@ -161,6 +161,14 @@
            class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Look') }}</a>
     </section>
     {% endif %}
+    {% if late_fine_not_asked %}
+    <section data-late-fine class="bg-white rounded-2xl shadow border border-gray-100 p-4 mb-3">
+        <h2 class="text-base font-semibold text-gray-800">{{ _('Late fine above the day\'s pay: %(n)s worker(s)') % {'n': late_fine_not_asked} }}</h2>
+        <p class="text-sm text-gray-600 mt-1">{{ _('On some days the fine took more than the worker earned. Look, and say whether it may.') }}</p>
+        <a href="{{ url_for('settings_late_fine') }}"
+           class="tap-target w-full flex items-center justify-center border-2 border-accent text-accent p-3 rounded-xl text-sm font-medium mt-3">{{ _('Look') }}</a>
+    </section>
+    {% endif %}
     {% if notifications %}
     {# A hundred rows carrying the same sentence with a different name in it
        was the whole screen. They are grouped by day now, and a run written by
@@ -223,7 +231,7 @@
             ] %}
         {% include '_selection_bar.html' %}
     {% endwith %}
-    {% elif not (database_closing or written_twice or written_before or new_men or backup_due or needs_recovery_code or absence_not_asked or rates_changed or half_days_left or shift_not_written) %}
+    {% elif nothing_waits %}
     <div class="text-center py-12">
         <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <i class="fa-solid fa-bell-slash text-3xl text-gray-500"></i>

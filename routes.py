@@ -578,6 +578,39 @@ def fined_days(worker, records):
     return days
 
 
+def _both_times(records):
+    return [r for r in records if r.status in ('present', 'late') and r.check_in_time and r.check_out_time
+            and r.check_out_time > r.check_in_time]
+
+
+def _worked_in(records):
+    return sum(int((r.check_out_time - r.check_in_time).total_seconds() // 60) for r in _both_times(records))
+
+
+def _late_in(worker, records):
+    return sum(_fined(worker, r) for r in _both_times(records))
+
+
+def _fine_of(worker, record):
+    """The fine for one day, by the minute, the hour or the day, however much that is."""
+    kind = (worker.late_deduction_type or 'day').lower()
+    return float(worker.late_deduction_per_day or 0) * (
+        _late_in(worker, [record]) / (60.0 if kind == 'hour' else 1.0) if kind in ('minute', 'hour')
+        else fined_days(worker, [record]))
+
+
+def _worth_of(worker, record, basis_days, halves=False):
+    """What one day at work came to by itself, for its fine to be held against: the
+    wage of that day, the hours of it, or a day of the salary. `halves`: a day that
+    is marked half costs a monthly worker half a day, so it was worth the other."""
+    if worker.pay_type == 'hourly':
+        return _worked_in([record]) / 60.0 * float(worker.hourly_rate or 0)
+    if worker.pay_type != 'monthly':
+        return _daily_wage(worker, record)[0]
+    day = float(worker.monthly_salary or 0) / (basis_days or 30)
+    return day / 2 if halves and record.is_half_day and not on_half_day_closure(worker, record.date) else day
+
+
 def calculate_late_minutes_for_record(worker, attendance_record):
     return _late_minutes(terms.on(worker, attendance_record and attendance_record.date), attendance_record)
 
@@ -2274,6 +2307,7 @@ def bell_notices():
             'absence_not_asked': absence_not_asked(),
             'rates_changed': len(rates_changed_before()),
             'half_days_left': len(half_days_left()),
+            'late_fine_not_asked': len(late_fine_not_asked()),
             'shift_not_written': (not company_shift().kept and Worker.query.filter(
                 Worker.pay_type.in_(('daily', 'monthly')), Worker.status == 'active').first() is not None)}
 
@@ -3121,6 +3155,100 @@ def _round_answer():
     return g._round_answer
 
 
+def _fine_answer():
+    """(how much of a day the fine for coming late may take, first day): 'day', not
+    more than that day was worth, or 'keep', the whole fine. (None, None) while the
+    owner has not said, and then it is the whole fine too.
+
+    Once per request, as _absence_answer: a screen may put its own in its place."""
+    if not hasattr(g, '_fine_answer'):
+        row = CompanySetting.query.first()
+        g._fine_answer = (row.fine_stops, row.fine_stops_from) if row and row.fine_stops else (None, None)
+    return g._fine_answer
+
+
+def _fined_above_from(then):
+    """Who comes before this minute of the day cannot be fined more than the day is
+    worth, on these terms: no day at work is worth less than half of one. 0: it may be
+    on any day. None: on none."""
+    fine, kind = float(then.late_deduction_per_day or 0), (then.late_deduction_type or 'day').lower()
+    if (not then.late_policy_enabled or not fine or then.pay_type == 'project'
+            or then.pay_type == 'daily' and then.late_free_minutes is not None):      # it stops by itself
+        return None
+    least = {'daily': min(float(then.daily_rate or 0) / 2, _half_of(then)),
+             'monthly': float(then.monthly_salary or 0) / 31 / 2}.get(then.pay_type, 0)
+    if kind not in ('minute', 'hour'):
+        return 0 if fine > least else None
+    if not then.start_time:
+        return None
+    if not least or not then.end_time or then.end_time <= then.start_time:            # past midnight
+        return 0
+    return then.start_time.hour * 60 + then.start_time.minute + least / (fine / 60 if kind == 'hour' else fine)
+
+
+def fines_above_pay(since):
+    """[(worker, [(day, its fine, what the day was worth)])] since a day: a man paid
+    ₹389 for it was fined ₹600. By the worker's own rule, whatever the owner has said
+    (settings_late_fine), and not in a month that is paid: that is as it was paid.
+
+    Home asks each time it is opened, so only the days on which somebody came late
+    enough for it are read."""
+    fined, any_day, soonest = [], [], []
+    for worker in Worker.query.filter(db.or_(
+            db.and_(Worker.late_policy_enabled.is_(True), Worker.late_deduction_per_day > 0),
+            Worker.id.in_(db.session.query(WorkerTerms.worker_id).filter(WorkerTerms.until >= since)))).order_by(
+                Worker.full_name, Worker.id):
+        above = [_fined_above_from(then) for then, _, _ in terms.spans(worker, since, today_ist())]
+        above = [minute for minute in above if minute is not None]
+        if not above:
+            continue
+        fined.append(worker)
+        if min(above) > 0:
+            soonest.append(min(above))
+        else:
+            any_day.append(worker.id)
+    if not fined:
+        return []
+    day, came = AttendanceRecord, AttendanceRecord.check_in_time
+    late_enough = [func.extract('hour', came) * 60 + func.extract('minute', came) >= min(soonest)] if soonest else []
+    marked = {}
+    for who, *row in day.query.with_entities(day.worker_id, *(getattr(day, name) for name in ledger.Day.__slots__)).filter(
+            day.worker_id.in_([w.id for w in fined]), day.date >= since, day.status.in_(('present', 'late')),
+            db.or_(day.worker_id.in_(any_day), *late_enough)).order_by(day.date):
+        marked.setdefault(who, []).append(ledger.Day(*row))
+    found = []
+    for worker in fined:
+        above, first, last = [], worker.pay_start, worker.left_on
+        for record in marked.get(worker.id, []):
+            then = terms.on(worker, record.date)
+            if (not then.late_policy_enabled or then.pay_type == 'project'
+                    or not (first or record.date) <= record.date <= (last or record.date)):
+                continue
+            fine = _fine_of(then, record)
+            if fine < ledger.EPSILON:
+                continue
+            month, policy = record.date.replace(day=1), None
+            if then.pay_type == 'monthly':
+                policy = resolve_salary_policy(then, month)
+            basis = policy and salary.basis_days_for(policy, month, month)
+            if then.late_free_minutes is not None and then.pay_type in ('daily', 'monthly'):
+                fine = min(fine, _worth_of(then, record, basis))
+            worth = _worth_of(then, record, basis, policy and policy['absence_deduction_enabled'])
+            if fine > worth + ledger.EPSILON and not _paid_in_full(worker, month):
+                above.append((record.date, fine, worth))
+        if above:
+            found.append((worker, above))
+    return found
+
+
+def late_fine_not_asked():
+    """Whose fine took more than the day was worth, this month or the last, until the
+    owner has said whether it may."""
+    if _fine_answer()[0]:
+        return []
+    return fines_above_pay((today_ist().replace(day=1) - timedelta(days=1)).replace(day=1))
+
+
 def _settled_months(worker):
     """{(worker, year, month): what was paid for it, and by which rules}, for every
     month of this business with money in it. Asked once."""
@@ -3145,6 +3273,27 @@ def _marked(worker, on):
     return float(had or 0), float(row.paid_on_account or 0), row
 
 
+def _paid_in_full(worker, on):
+    """The row of the month of this day, if all of it is marked as handed over."""
+    marked = _marked(worker, on)
+    if marked and payment_state_for(marked[0], marked[2].net_pay) == 'paid':
+        return marked[2]
+    return None
+
+
+def fine_stops(worker, on):
+    """Does a fine stop at what its day was worth, in the month of this day, for a
+    worker whose own rule does not see to it? As the owner said (settings_late_fine);
+    and a month that is paid goes on as it was paid."""
+    if on is None or not has_app_context():
+        return False
+    paid = _paid_in_full(worker, on)
+    if paid:
+        return '"fine_stops": true' in (paid.policy_json or '')
+    how, first = _fine_answer()
+    return how == 'day' and on >= first
+
+
 def round_rule(worker, on, left):
     """How what is `left` to hand over for the month of this day is made whole
     rupees ('nearest', 'up', 'down'), or None: as it comes.
@@ -3153,9 +3302,9 @@ def round_rule(worker, on, left):
     is left alone, until there is more to hand over for it: days worked since."""
     if on is None or not has_app_context():
         return None
-    marked = _marked(worker, on)
-    if marked and payment_state_for(marked[0], marked[2].net_pay) == 'paid':
-        kept = re.search(r'"round_last": "(\w+)"', marked[2].policy_json or '')
+    paid = _paid_in_full(worker, on)
+    if paid:
+        kept = re.search(r'"round_last": "(\w+)"', paid.policy_json or '')
         if kept or left < ledger.EPSILON:
             return kept and kept.group(1)
     how, first = _round_answer()
@@ -3460,16 +3609,6 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             overtime_units += units
             overtime_pay += units * float(then.overtime_rate)
 
-    def _both_times(records):
-        return [r for r in records if r.status in ('present', 'late') and r.check_in_time and r.check_out_time
-                and r.check_out_time > r.check_in_time]
-
-    def _worked_in(records):
-        return sum(int((r.check_out_time - r.check_in_time).total_seconds() // 60) for r in _both_times(records))
-
-    def _late_in(then, records):
-        return sum(_fined(then, r) for r in _both_times(records))
-
     worked_minutes = _worked_in(attendance_records) if hours else None
     late_minutes = sum(_late_in(then, records) for then, records, _, _ in spans) if hours else None
 
@@ -3589,9 +3728,12 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             policy_notes.append('The contract is one amount for the whole job, counted once, in %s %d.'
                                 % (MONTH_NAMES[begins.month - 1], begins.year))
 
+    stops, stopped_days = None, 0
     for then, records, _, _ in spans:
         if not then.late_policy_enabled or then.late_deduction_per_day is None:
             continue
+        if stops is None:
+            stops = fine_stops(worker, period_start)
         late_deduction_type = (then.late_deduction_type or 'day').lower()
         minutes = _late_in(then, records)
         if late_deduction_type == 'minute':
@@ -3605,18 +3747,25 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
             late_unit_label = 'day'
         late_units += units
         fine = units * float(then.late_deduction_per_day or 0)
-        if then.late_free_minutes is not None and then.pay_type in ('daily', 'monthly'):
+        newer = then.late_free_minutes is not None and then.pay_type in ('daily', 'monthly')
+        if newer or stops and then.pay_type != 'project':
             # Three hours at Rs 5 a minute is more than the day was worth.
-            a_day = (float(then.monthly_salary or 0) / (salary_breakdown['basis_days'] or 30)
-                     if then.pay_type == 'monthly' else None)
-            fine = sum(min(_daily_wage(then, r)[0] if a_day is None else a_day,
-                           float(then.late_deduction_per_day or 0) * (
-                               fined_days(then, [r]) if late_deduction_type == 'day'
-                               else _late_in(then, [r]) / (60.0 if late_deduction_type == 'hour' else 1.0)))
-                       for r in records if r.status in ('present', 'late'))
+            basis = salary_breakdown and salary_breakdown['basis_days']
+            halves = stops and salary_breakdown and salary_breakdown['policy']['absence_deduction_enabled']
+            days = [(_fine_of(then, r), _worth_of(then, r, basis, halves))
+                    for r in records if r.status in ('present', 'late')]
+            over = sum(cut > worth + ledger.EPSILON for cut, worth in days)
+            stopped_days += over
+            # Where no day is over, the sum stays the one it was, to the last paisa.
+            if newer or over:
+                fine = sum(min(day) for day in days)
         late_deductions += fine
     if late_deductions > 0:
         policy_notes.append(f'Late policy deduction applied per {late_unit_label}.')
+    if stopped_days:
+        policy_notes.append('On %d day(s) the late fine was more than the day\'s pay, so only the day\'s pay was cut.' % stopped_days)
+        if salary_breakdown:            # the payslip of a salary prints these, and not the notes
+            salary_breakdown['explanation'].append(policy_notes[-1])
 
     deductions = leave_deductions + late_deductions
     if overtime_pay > 0:
@@ -3807,8 +3956,9 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         estimated_pay += round_off
     # Kept with the month when it is saved (rules_to_keep), and on the payslip.
     policy = None
-    if round_how or salary_breakdown:
-        policy = dict((salary_breakdown or {}).get('policy') or resolve_salary_policy(worker, period_start), round_last=round_how)
+    if round_how or salary_breakdown or stops:
+        policy = dict((salary_breakdown or {}).get('policy') or resolve_salary_policy(worker, period_start), round_last=round_how,
+                      fine_stops=bool(stops))
     if salary_breakdown:
         salary_breakdown['policy'] = policy
     policy_note = ' '.join(policy_notes)
@@ -3854,6 +4004,8 @@ def calculate_pay_summary(worker, attendance_records, period_start=None, period_
         'late_minutes': late_minutes,
         'late_units': round(late_units, 2),
         'late_unit_label': late_unit_label,
+        # Days whose fine was more than the day was worth, and was cut short.
+        'late_stopped_days': stopped_days,
         'leave_days': leave_days,
         'extra_leave_days': extra_leave_days,
         'policy_note': policy_note,
@@ -8038,6 +8190,10 @@ def settings():
                            absence_rule=_absence_answer()[0], absence_free=_absence_answer()[2] or 0,
                            round_last=company.round_last if company else None,
                            round_from=company.round_from if company else None,
+                           fine_stops=company.fine_stops if company else None,
+                           fine_stops_from=company.fine_stops_from if company else None,
+                           late_fined=Worker.query.filter(Worker.status == 'active', Worker.late_policy_enabled.is_(True),
+                                                          Worker.late_deduction_per_day > 0).first() is not None,
                            monthly_worker_count=monthly_worker_count,
                            salary_labels=salary.LABELS,
                            statutory_deductions=statutory_deductions,
@@ -9357,7 +9513,7 @@ def phone_pages():
     main = [url_for(name) for name in (
         'dashboard', 'attendance', 'workers', 'scan', 'payroll', 'dues', 'transactions', 'assignments', 'settings',
         'notifications', 'closures', 'profile', 'settings_shift', 'settings_absence', 'settings_round',
-        'settings_departments', 'reminders_page', 'add_worker')]
+        'settings_late_fine', 'settings_departments', 'reminders_page', 'add_worker')]
     main += [url_for('attendance', start=n) for n in range(ATTENDANCE_PER_PAGE, len(here), ATTENDANCE_PER_PAGE)]
     main += [url_for('payroll', page=n, month=today.month, year=today.year)
              for n in range(2, (len(here) - 1) // PAYROLL_PER_PAGE + 2)]
@@ -11001,8 +11157,9 @@ def group_notifications(items, today):
 @admin_required
 def notifications():
     items = listed_notes().order_by(Notification.created_at.desc()).limit(100).all()
+    cards = bell_notices()
     return render_template('notifications.html', payment_modes=PAYMENT_MODE_LABELS,
-                           notifications=items, **bell_notices(),
+                           notifications=items, **cards, nothing_waits=not any(cards.values()),
                            groups=group_notifications(items, today_ist()))
 
 @app.route('/notifications/mark_read', methods=['POST'])
@@ -11195,21 +11352,49 @@ def _absence_effect(answer):
     return [row for row in zip(people, now, then) if abs(row[1] - row[2]) > 0.005]
 
 
-def _round_effect(answer):
-    """[(worker, owed now, owed under this answer)] for whoever it changes."""
+def _owed_under(answer, asked, people):
+    """[(worker, owed now, owed under this answer)] for whoever it changes. `asked`:
+    the function that says what the answer is now (_round_answer), whose word is
+    changed for the length of this."""
     today = today_ist()
-    people, _ = workers_with_accounts()
     _prefetch_dues_months(people, today)
     given = ledger.money_of(people, today)
 
     def owed():
         return [worker_ledger(w, money=given[w.id])['outstanding'] for w in people]
-    now = owed()
-    saved, g._round_answer = _round_answer(), answer
+    now, saved = owed(), asked()
+    setattr(g, asked.__name__, answer)
     then = owed()
-    g._round_answer = saved
+    setattr(g, asked.__name__, saved)
     return sorted((row for row in zip(people, now, then) if abs(row[1] - row[2]) > 0.005),
                   key=lambda row: (row[0].full_name, row[0].id))
+
+
+def _round_effect(answer):
+    return _owed_under(answer, _round_answer, workers_with_accounts()[0])
+
+
+def _fine_effect(answer):
+    """Only whoever has such a day, since the first month either answer is for."""
+    first = [day for how, day in (_fine_answer(), answer) if how == 'day']
+    return _owed_under(answer, _fine_answer, [worker for worker, _ in fines_above_pay(min(first))]) if first else []
+
+
+def _write_rules(new):
+    """The owner's answers, {field: value}, on the row of the business, with a line in
+    the list of changes for each that is another than it was."""
+    row = CompanySetting.query.first()
+    if not row:
+        row = CompanySetting()
+        db.session.add(row)
+    for field, value in new.items():
+        old = getattr(row, field)
+        if old != value:
+            db.session.add(SalaryPolicyAudit(
+                field=field, old_value='' if old is None else str(old),
+                new_value='' if value is None else str(value), changed_by=current_user.id))
+            setattr(row, field, value)
+    db.session.commit()
 
 
 @app.route('/settings/round', methods=['GET', 'POST'])
@@ -11236,17 +11421,7 @@ def settings_round():
         first = None if how == 'keep' else first if start == 'kept' and first else months.get(start, this_month)
         changes = _round_effect((how, first) if first else (None, None))
         if request.form.get('sure') == '1' or not changes:
-            if not row:
-                row = CompanySetting()
-                db.session.add(row)
-            for field, new in (('round_last', how), ('round_from', first)):
-                old = getattr(row, field)
-                if old != new:
-                    db.session.add(SalaryPolicyAudit(
-                        field=field, old_value='' if old is None else str(old),
-                        new_value='' if new is None else str(new), changed_by=current_user.id))
-                    setattr(row, field, new)
-            db.session.commit()
+            _write_rules({'round_last': how, 'round_from': first})
             flash({'up': 'Saved: what is handed over is rounded up to whole rupees.',
                    'down': 'Saved: what is handed over is rounded down to whole rupees.',
                    'nearest': 'Saved: what is handed over is rounded to the nearest rupee.',
@@ -11259,6 +11434,43 @@ def settings_round():
     return render_template('round_off.html', how=how, first=first, start=start, months=months, changes=changes,
                            whole_already=any(abs(was - round(was)) < 0.005 for _worker, was, _will in changes or ()),
                            labels=salary.LABELS['round_last'])
+
+
+@app.route('/settings/late-fine', methods=['GET', 'POST'])
+@admin_required
+def settings_late_fine():
+    """How much of a day the fine for coming late may take: not more than the day was
+    worth, or all of it. The rule a new worker gets has the limit in it; for whoever
+    was here before, only the owner can say.
+
+    Shows the days it is about, and whose balance would change, before it is saved."""
+    this_month = today_ist().replace(day=1)
+    months = {'last': (this_month - timedelta(days=1)).replace(day=1), 'this': this_month}
+    row = CompanySetting.query.first()
+    how, first = (row.fine_stops, row.fine_stops_from) if row else (None, None)
+    above, changes = fines_above_pay(months['last']), None
+    if request.method == 'POST':
+        how = request.form.get('how')
+        if how not in salary.LABELS['fine_stops']:
+            flash('Choose one of the two.', 'error')
+            return redirect(url_for('settings_late_fine'))
+        start = request.form.get('start')
+        first = None if how == 'keep' else first if start == 'kept' and first else months.get(start, this_month)
+        changes = _fine_effect((how, first))
+        if request.form.get('sure') == '1' or not changes:
+            _write_rules({'fine_stops': how, 'fine_stops_from': first})
+            flash({'day': 'Saved: the fine of a day is not more than that day\'s pay.',
+                   'keep': 'Saved: the whole fine is cut, even above that day\'s pay.'}[how], 'success')
+            return redirect(url_for('payroll'))
+    elif first:
+        start = next((name for name, day in months.items() if day == first), 'kept')
+    else:
+        # So that every day on the list is in it.
+        start = 'last' if any(day < this_month for _, days in above for day, _, _ in days) else 'this'
+    return render_template('late_fine.html', how=how, first=first, start=start, months=months, above=above, changes=changes,
+                           labels=salary.LABELS['fine_stops'],
+                           newer=Worker.query.filter(Worker.status == 'active', Worker.late_policy_enabled.is_(True),
+                                                     Worker.late_free_minutes.isnot(None)).first() is not None)
 
 
 @app.route('/settings/shift', methods=['GET', 'POST'])
@@ -11283,22 +11495,10 @@ def settings_shift():
         if wrong:
             flash(wrong, 'error')
             return redirect(url_for('settings_shift'))
-        row = CompanySetting.query.first()
-        if not row:
-            row = CompanySetting()
-            db.session.add(row)
-        new = {'shift_start': start, 'shift_end': end, 'late_fine_type': kind, 'late_fine': fine if kind else None,
-               'late_free_minutes': min(max(parse_int(request.form.get('free'), 0), 0), 120),
-               'overtime_after_minutes': min(max(parse_int(request.form.get('over'), 15), 0), 120),
-               'holiday_method': method, 'holiday_percent': percent}
-        for field, value in new.items():
-            old = getattr(row, field)
-            if old != value:
-                db.session.add(SalaryPolicyAudit(
-                    field=field, old_value='' if old is None else str(old),
-                    new_value='' if value is None else str(value), changed_by=current_user.id))
-                setattr(row, field, value)
-        db.session.commit()
+        _write_rules({'shift_start': start, 'shift_end': end, 'late_fine_type': kind, 'late_fine': fine if kind else None,
+                      'late_free_minutes': min(max(parse_int(request.form.get('free'), 0), 0), 120),
+                      'overtime_after_minutes': min(max(parse_int(request.form.get('over'), 15), 0), 120),
+                      'holiday_method': method, 'holiday_percent': percent})
         flash('Saved. A new worker gets these hours by themselves.', 'success')
         return redirect(url_for('settings_shift'))
     shift = company_shift()
@@ -11471,18 +11671,7 @@ def settings_absence():
         first = {'next': next_month, 'all': None, 'kept': first}.get(start, this_month)
         changes = _absence_effect((rule, first, free))
         if request.form.get('sure') == '1' or not changes:
-            row = CompanySetting.query.first()
-            if not row:
-                row = CompanySetting()
-                db.session.add(row)
-            for field, new in (('absence_rule', rule), ('absence_from', first), ('absence_free_days', free)):
-                old = getattr(row, field)
-                if old != new:
-                    db.session.add(SalaryPolicyAudit(
-                        field=field, old_value='' if old is None else str(old),
-                        new_value='' if new is None else str(new), changed_by=current_user.id))
-                    setattr(row, field, new)
-            db.session.commit()
+            _write_rules({'absence_rule': rule, 'absence_from': first, 'absence_free_days': free})
             flash('Saved: a day absent is cut from the monthly salary.' if rule == 'cut'
                   else 'Saved: monthly workers get the full salary even when absent.', 'success')
             return redirect(url_for('payroll'))

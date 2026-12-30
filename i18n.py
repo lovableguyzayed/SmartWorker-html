@@ -536,6 +536,22 @@ TRANSLATIONS = {
         'Round off (up)': 'राउंड ऑफ़ (ऊपर)',
         'Round off (down)': 'राउंड ऑफ़ (नीचे)',
         'This month, %(month)s': 'इस महीने से, %(month)s',
+        # How much of a day the fine for coming late may take (late_fine.html, routes.settings_late_fine).
+        'Limit of the late fine': 'देर के जुर्माने की हद',
+        'Limit of the late fine: from when': 'देर के जुर्माने की हद: कब से',
+        'The fine was more than that day\'s pay': 'जुर्माना उस दिन की कमाई से ज़्यादा',
+        '%(day)s: pay %(pay)s, fine %(fine)s': '%(day)s: कमाई %(pay)s, जुर्माना %(fine)s',
+        'How much may the fine of one day be?': 'एक दिन का जुर्माना ज़्यादा से ज़्यादा कितना कटे?',
+        'Not more than that day\'s pay': 'उस दिन की कमाई से ज़्यादा नहीं',
+        'The whole fine, even above that day\'s pay': 'पूरा जुर्माना, चाहे उस दिन की कमाई से ज़्यादा हो',
+        'Pay %(pay)s, fine %(fine)s: %(cut)s is cut.': 'कमाई %(pay)s, जुर्माना %(fine)s: %(cut)s कटेगा।',
+        'For new workers, and those who got their hours from Settings, it is never more than one day\'s pay.':
+            'नए मज़दूरों का, और जिन्हें काम का समय सेटिंग्स से मिला है उनका, जुर्माना पहले से एक दिन की कमाई से ज़्यादा नहीं कटता।',
+        'Not chosen yet: the whole fine is cut.': 'अभी चुना नहीं। पूरा जुर्माना कटता है।',
+        'Late fine above the day\'s pay: %(n)s worker(s)': 'देर का जुर्माना दिन की कमाई से ज़्यादा: %(n)s मज़दूर',
+        'Late fine above the day\'s pay: %(who)s': 'देर का जुर्माना दिन की कमाई से ज़्यादा: %(who)s',
+        'On some days the fine took more than the worker earned. Look, and say whether it may.':
+            'किसी दिन जितना कमाया, जुर्माना उससे ज़्यादा कटा। देखकर बताएँ कि ऐसा हो या नहीं।',
         'Next month, %(month)s': 'अगले महीने से, %(month)s',
         'All months not yet paid': 'सारे महीने जो अभी नहीं दिए',
         'Months already marked paid do not change.': 'जो महीने “दे दिया” हैं वे नहीं बदलते।',
@@ -2541,6 +2557,8 @@ _NOTE_PATTERNS_SOURCE = {
          r'इस महीने \1 दिन हाज़िरी नहीं लगी। वे ग़ैरहाज़िर गिने गए।'),
         (r'^Late policy deduction applied per (\S+)\.$', lambda m: 'देर से आने की कटौती %s के हिसाब से लगी।'
          % {'day': 'दिन', 'hour': 'घंटे', 'minute': 'मिनट'}.get(m.group(1), m.group(1))),
+        (r"^On (\d+) day\(s\) the late fine was more than the day's pay, so only the day's pay was cut\.$",
+         r'\1 दिन जुर्माना उस दिन की कमाई से ज़्यादा था, इसलिए उतना ही कटा जितनी कमाई थी।'),
         (r'^Closure day extra pay \((\S+?)% via .+\) applied\.$', r'बंदी के दिन काम करने का ज़्यादा पैसा जुड़ा (\1%)।'),
         # A notification written before notifications were reworked into
         # grouped rows. The application no longer writes this shape, but a
@@ -2779,6 +2797,9 @@ FLASH_MESSAGES = {
         'Saved: what is handed over is rounded down to whole rupees.': 'सेव हो गया: देने की रक़म नीचे की तरफ़, पूरे रुपये में होगी।',
         'Saved: what is handed over is rounded to the nearest rupee.': 'सेव हो गया: देने की रक़म नज़दीकी रुपये में होगी।',
         'Saved: sums stay as they come, paise and all.': 'सेव हो गया: रक़म जैसी है वैसी रहेगी, पैसे समेत।',
+        'Choose one of the two.': 'दो में से एक चुनें।',
+        'Saved: the fine of a day is not more than that day\'s pay.': 'सेव हो गया: एक दिन का जुर्माना उस दिन की कमाई से ज़्यादा नहीं कटेगा।',
+        'Saved: the whole fine is cut, even above that day\'s pay.': 'सेव हो गया: पूरा जुर्माना कटेगा, चाहे उस दिन की कमाई से ज़्यादा हो।',
         # To a munshi who is adding somebody.
         'This person worked here before and has left. Please ask the owner to take them back.':
             'ये पहले यहाँ काम करके छोड़ चुके हैं। मालिक से कहें कि इन्हें वापस ले लें।',

@@ -235,6 +235,13 @@ class CompanySetting(db.Model):
     #: The first day of the first month that is worked out so.
     round_from = db.Column(db.Date, nullable=True)
 
+    #: How much of a day the fine for coming late may take: 'day', not more than
+    #: that day was worth, or 'keep', the whole fine. Empty until the owner has
+    #: been asked, and until then it is as it always was (routes.settings_late_fine).
+    fine_stops = db.Column(db.String(8), nullable=True)
+    #: The first day of the first month that is worked out so.
+    fine_stops_from = db.Column(db.Date, nullable=True)
+
     #: Are the app's six usual departments on the worker form as well? Empty
     #: until somebody has said so: then they are there while the business has
     #: none of its own, as it always was (routes.usual_shown).
