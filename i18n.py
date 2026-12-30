@@ -332,6 +332,19 @@ TRANSLATIONS = {
             '{who}: {sum}, {what}। यही आज पहले से लिखा है{by}। दोबारा लिखें?',
         '{who}: {sum}, {what}. The same is already written for {day}{by}. Write it again?':
             '{who}: {sum}, {what}। यही {day} को पहले से लिखा है{by}। दोबारा लिखें?',
+        # The month's advances above the month's pay (routes.above_the_month).
+        '{who}: with this, the advances of {month} come to {sum}. That is more than one month of pay ({pay}). Write it?':
+            '{who}: इसे मिलाकर {month} की पेशगी {sum} हो जाएगी। यह एक महीने की कमाई ({pay}) से ज़्यादा है। फिर भी लिखें?',
+        '{who}: with this, the advances of {month} come to {sum}. Is that right?':
+            '{who}: इसे मिलाकर {month} की पेशगी {sum} हो जाएगी। यह सही है?',
+        '{who}: with this, the advances you wrote for {month} come to {sum}. Is that right?':
+            '{who}: इसे मिलाकर {month} की आपकी लिखी पेशगी {sum} हो जाएगी। यह सही है?',
+        'Advances above a month of pay': 'पेशगी महीने की कमाई से ज़्यादा',
+        'A supervisor wrote it, or it was written with no internet, so you were not asked.':
+            'इसे मुकादम ने लिखा, या यह बिना इंटरनेट लिखा गया, इसलिए आपसे पूछा नहीं गया।',
+        '%(month)s: %(sum)s in advances. A month of pay: %(pay)s.': '%(month)s: पेशगी %(sum)s। महीने की कमाई: %(pay)s।',
+        '%(month)s: %(sum)s in advances. No pay rate is written.': '%(month)s: पेशगी %(sum)s। रेट नहीं लिखा है।',
+        'That is right': 'यह सही है',
         'by you': 'आपने',
         'by %(name)s': '%(name)s ने',
         'The same money written twice?': 'एक ही पैसा दो बार लिखा गया?',
@@ -566,6 +579,8 @@ TRANSLATIONS = {
         'Perhaps written twice earlier: %(who)s': 'शायद पहले दो बार लिखा गया: %(who)s',
         '%(sum)s, %(what)s, %(day)s. If it is the same money, cancel one.':
             '%(sum)s, %(what)s, %(day)s। यह एक ही बार का पैसा है तो एक रद्द करें।',
+        'Advances above a month of pay: %(who)s': 'पेशगी महीने की कमाई से ज़्यादा: %(who)s',
+        'Look at each, and say whether it is right.': 'एक-एक देखें और बताएँ कि सही है या नहीं।',
         'Look at each. Where it is the same money, cancel one.': 'एक-एक देखें। जहाँ एक ही बार का पैसा है, वहाँ एक रद्द करें।',
         'A month may have been paid twice': 'शायद किसी महीने का पैसा दो बार गया',
         'Payments the worker has not confirmed: %(n)s': 'मज़दूर ने नहीं माने: %(n)s भुगतान',
@@ -2818,6 +2833,8 @@ FLASH_MESSAGES = {
         'Written down. The app will not remind you of the database again.': 'लिख लिया। अब ऐप डेटाबेस की याद नहीं दिलाएगी।',
         'It stays as it is. You will not be asked about it again.': 'जैसा है वैसा ही रहेगा। इसके बारे में फिर नहीं पूछा जाएगा।',
         'It was changed meanwhile. Look again.': 'इस बीच यह बदल गया। फिर से देखें।',
+        'Noted. If more is given in that month, you will be told again.':
+            'ठीक है। उस महीने में और पेशगी दी गई तो फिर बताया जाएगा।',
         'Last day saved.': 'आख़िरी दिन सेव हो गया।',
         'Write their last day first, or their salary will be paid for the time they were away.':
             'पहले आख़िरी दिन लिखें, वरना जितने दिन वे नहीं थे उनकी भी तनख़्वाह जुड़ेगी।',

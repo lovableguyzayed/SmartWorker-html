@@ -1050,8 +1050,8 @@ function entryKey(path, body) {
   const pairs = body instanceof FormData || body instanceof URLSearchParams
     ? [...body.entries()] : [...new URLSearchParams(body || '').entries()];
   return path + '?' + JSON.stringify(pairs
-    // The yes to "written already" does not make it another entry.
-    .filter(([name]) => name !== 'csrf_token' && name !== 'again')
+    // The yes to a question does not make it another entry.
+    .filter(([name]) => !['csrf_token', 'again', 'so_much'].includes(name))
     // No photo chosen is a file as well, made anew with the time of each look
     // at it: the same worker, saved again, was another entry, and was added twice.
     .map(([name, v]) => [name, v instanceof File ? v.size && [v.name, v.size, v.lastModified] : v]));
@@ -1065,25 +1065,28 @@ function refForEntry(key) {
   return ref;
 }
 
-/* The same money once more: this worker, this day, this kind, this sum.
+/* The same money once more: this worker, this day, this kind, this sum. Or an
+ * advance with which the month's come to more than the month is worth.
  *
  * A mukadam gave an advance and wrote it, the owner heard of it and wrote it
  * too, and twice as much was cut from the wages. The server knows, writes
- * nothing, and answers with the question (already_written in routes.py). A yes
+ * nothing, and answers with the question (before_writing in routes.py). A yes
  * goes with the entry, under the number it had, and stays with it if it ends up
- * waiting on this phone. It is of those that are there now: 'again' says how
- * many. After a no nothing was written, and the form is as it was filled in.
+ * waiting on this phone. It is of what is there now: 'again' says how many of
+ * the same, 'so_much' what the month comes to. After a no nothing was written,
+ * and the form is as it was filled in.
  *
  * Asked between two sendings, not within one: its time runs on meanwhile. */
 async function orAsk(send, init) {
   if (!init.body || !init.body.set) return send(init);
-  init.headers.set(CAN_ASK_HEADER, '1');
+  init.headers.set(CAN_ASK_HEADER, 'same month');
   for (;;) {
     const res = await send(init);
     const said = res.status === 409 && await res.clone().json().catch(() => null);
     if (!said || !said.ask) return res;
     if (!window.confirm(said.ask)) return declined();
-    init.body.set('again', said.same);
+    if (said.same) init.body.set('again', said.same);
+    if (said.so_much) init.body.set('so_much', said.so_much);
   }
 }
 
@@ -1092,37 +1095,74 @@ function declined() {
     { status: 200, headers: { 'Content-Type': 'application/json', 'X-Declined': '1' } });
 }
 
-/* The same question with no signal, from what is on this phone: the entries
- * still waiting here, and those the server had when the screen was drawn
+/* The same questions with no signal, from what is on this phone: the entries
+ * still waiting here, and what the server had when the screen was drawn
  * (templates/_money_lately.html). What another phone has written since is not
  * known here. The server finds it when this arrives, and tells the owner. */
 const MONEY = ['/api/worker_transaction', '/api/attendance/transaction', '/transactions/save', '/me/team/transaction'];
+const IN_ADVANCE = ['advance', 'cash_advance', 'loan'];     // as in routes.py
 
 async function sureOnPhone(path, body) {
   const said = new URLSearchParams(body);
-  if (!MONEY.includes(path) || said.get('again')) return true;
+  if (!MONEY.includes(path)) return true;
   const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);      // in India
-  const as = (who, kind, sum, day) => [who, kind, Math.round(sum * 100), day || today].join('|');
-  const of = (one) => as(one.get('worker_id'), one.get('txn_type'), one.get('amount'), one.get('date'));
-  const waiting = (await entriesHere()).waiting.filter((item) => MONEY.includes(item.url))
-    .map((item) => of(new URLSearchParams(item.body)));
-  const drawn = document.getElementById('money-lately');
-  const there = drawn ? JSON.parse(drawn.dataset.lately).map((one) => as(...one)) : [];
-  const same = waiting.concat(there).filter((one) => one === of(said)).length;
-  if (!same) return true;
-
-  const sum = Number(said.get('amount'));
   const day = said.get('date') || today;
+  const waiting = (await entriesHere()).waiting.filter((item) => MONEY.includes(item.url))
+    .map((item) => new URLSearchParams(item.body));
+  const drawn = document.getElementById('money-lately');
   const kinds = JSON.parse(document.getElementById('offline-indicator').dataset.money);
-  const sure = window.confirm(syncText(day === today ? 'sameToday' : 'sameDay',
-    '{who}: {sum}, {what}. The same is already written for {day}. Write it again?')
-    .replace('{who}', entryLabel(path, body).who.replace(/\s*\([^)]*\)\s*$/, ''))
-    .replace('{sum}', '₹' + sum.toLocaleString('en-IN', { minimumFractionDigits: sum % 1 ? 2 : 0, maximumFractionDigits: 2 }))
-    .replace('{what}', (kinds[said.get('txn_type')] || [])[1] || '')
-    .replace('{day}', new Date(day + 'T00:00').toLocaleDateString(document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'long' }))
-    .replace('{by}', ''));
-  if (sure && body.set) body.set('again', same);
+  const lang = document.documentElement.lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const rupees = (sum) => '₹' + sum.toLocaleString('en-IN', { minimumFractionDigits: sum % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const words = (name, fallback, more) => Object.entries(Object.assign({
+    who: entryLabel(path, body).who.replace(/\s*\([^)]*\)\s*$/, ''), by: '',
+  }, more)).reduce((text, [slot, is]) => text.replace('{' + slot + '}', () => is), syncText(name, fallback));
+  const asked = [], yes = {};
+
+  const as = (who, kind, sum, on) => [who, kind, Math.round(sum * 100), on || today].join('|');
+  const of = (one) => as(one.get('worker_id'), one.get('txn_type'), one.get('amount'), one.get('date'));
+  const there = drawn ? JSON.parse(drawn.dataset.lately).map((one) => as(...one)) : [];
+  const same = waiting.map(of).concat(there).filter((one) => one === of(said)).length;
+  if (same && !said.get('again')) {
+    yes.again = same;
+    asked.push(words(day === today ? 'sameToday' : 'sameDay',
+      '{who}: {sum}, {what}. The same is already written for {day}. Write it again?', {
+        sum: rupees(Number(said.get('amount'))), what: (kinds[said.get('txn_type')] || [])[1] || '',
+        day: new Date(day + 'T00:00').toLocaleDateString(lang, { day: 'numeric', month: 'long' }) }));
+  }
+
+  const month = monthWith(said, day, waiting, drawn, kinds);
+  if (month && month.sum > (Number(said.get('so_much')) || 0) + 0.005) {
+    yes.so_much = month.sum;
+    asked.push(words('month' + month.words, '{who}: with this, the advances of {month} come to {sum}. Is that right?', {
+      sum: rupees(month.sum), pay: rupees(month.above),
+      month: new Date(day + 'T00:00').toLocaleDateString(lang, { month: 'long' }) }));
+  }
+
+  if (!asked.length) return true;
+  const sure = window.confirm(asked.join('\n\n'));
+  if (sure && body.set) Object.keys(yes).forEach((name) => body.set(name, yes[name]));
   return sure;
+}
+
+/* What the month's advances come to with this one, if it takes them past what
+ * the month is worth, or ten days' pay further than that (goes_past in
+ * routes.py). Of the month the screen was drawn in: of another this phone
+ * does not know what was given. Nor on a screen kept since before the figures
+ * were on it. A worker added on this phone was given nothing that is not here
+ * too, and what they earn is on the list money is given from. */
+function monthWith(said, day, waiting, drawn, kinds) {
+  if (!drawn || !drawn.dataset.month || !IN_ADVANCE.includes(said.get('txn_type'))) return null;
+  const known = JSON.parse(drawn.dataset.month), id = said.get('worker_id'), sum = Number(said.get('amount'));
+  if (known.month !== day.slice(0, 7)) return null;
+  const added = newManIn(said) && document.querySelector(`#txn-worker option[value="${CSS.escape(id)}"]`);
+  const [had, above, words] = known.of[id] || [0, Number(added && added.dataset.askAbove) || 0, 0];
+  const all = waiting.filter((one) => one.get('worker_id') === id && (one.get('date') || day).slice(0, 7) === known.month
+      && (kinds[one.get('txn_type')] || [])[0] === 'deduction')
+    .reduce((total, one) => total + Number(one.get('amount')), had);
+  const past = (total) => Math.ceil(3 * (Math.round(total * 100) - above * 100) / (above * 100));
+  // Above it all by itself: that was asked where it was typed (actions.js).
+  if (!above || sum > above || past(all + sum) <= Math.max(0, past(all))) return null;
+  return { sum: Math.round((all + sum) * 100) / 100, above, words };
 }
 
 /* Which other writes carry a number while there is a signal: every form the

@@ -1292,7 +1292,9 @@ ONCE_HEADER = 'X-Once'
 CAN_WAIT_HEADER = 'X-Can-Wait'
 
 #: On an entry somebody is standing over: they can be asked before it is
-#: written (already_written). Not on one that waited on a phone.
+#: written (before_writing). Not on one that waited on a phone. A phone that can
+#: be asked about the month's advances too says so in it: 'month'. One that has
+#: the scripts of before 30 December 2026 would ask that without end.
 CAN_ASK_HEADER = 'X-Can-Ask'
 
 
@@ -1432,7 +1434,8 @@ def inject_globals():
         if current_user.is_admin:
             unread = listed_notes().filter_by(is_read=False).count()
     return dict(company=company, unread_notifications=unread, ask_above_for=ask_above, backup_mark=backup_mark,
-                may_add_workers=may_add_workers, money_lately=money_lately, written_by=written_by, marks_of=marks_of)
+                may_add_workers=may_add_workers, money_lately=money_lately, money_this_month=money_this_month,
+                written_by=written_by, writer_of=writer_of, marks_of=marks_of)
 
 
 def backup_mark():
@@ -2263,6 +2266,7 @@ def bell_notices():
     return {'database_closing': database_closing(),
             'written_twice': written_twice(),
             'written_before': len(written_before()),
+            'over_the_month': over_the_month(),
             'new_men': new_men_to_price(),
             'backup_due': backup_due(),
             'needs_recovery_code': (may_have_recovery_code(current_user)
@@ -7486,7 +7490,7 @@ def supervisor_transaction():
     if too_early:
         flash(too_early, 'error')
         return redirect(back)
-    question, twin = already_written(worker, txn_type, amount, on_date)
+    question, written = before_writing(worker, txn_type, amount, on_date)
     if question:
         return question
     label = TRANSACTION_TYPE_LABELS[txn_type]
@@ -7497,8 +7501,7 @@ def supervisor_transaction():
         payment_mode=mode, reference_no=reference, created_at=_pressed_at(),
     )
     db.session.add(txn)
-    if twin:
-        tell_twice(txn)
+    written(txn)
     db.session.commit()
     flash(f'{label} of {money.money(amount)} added for {worker.full_name}.', 'success')
     effect = _payroll_effect_note(worker, on_date, txn_type)
@@ -8688,7 +8691,7 @@ def transactions_save():
         return redirect(redirect_to)
 
     txn = tenant_get_or_404(WorkerTransaction, txn_id) if txn_id else None
-    question, twin = already_written(worker, txn_type, amount, txn_date, changing=txn)
+    question, written = before_writing(worker, txn_type, amount, txn_date, changing=txn)
     if question:
         return question
     if not txn:
@@ -8704,8 +8707,7 @@ def transactions_save():
     txn.description = description
     txn.payment_mode = mode
     txn.reference_no = reference
-    if twin:
-        tell_twice(txn)
+    written(txn)
     db.session.commit()
 
     label = TRANSACTION_TYPE_LABELS[txn_type]
@@ -9058,7 +9060,7 @@ def worker_modify(worker_id):
         if too_early:
             flash(too_early, 'error')
             return redirect(url_for('worker_profile', worker_id=worker.id))
-        question, twin = already_written(worker, mod_type, amount, effective_date)
+        question, written = before_writing(worker, mod_type, amount, effective_date)
         if question:
             return question
         txn = WorkerTransaction(
@@ -9067,8 +9069,7 @@ def worker_modify(worker_id):
             created_by=current_user.id,
         )
         db.session.add(txn)
-        if twin:
-            tell_twice(txn)
+        written(txn)
         db.session.add(WorkerModification(
             worker_id=worker.id, mod_type=mod_type, field_name='Payment',
             new_value=f'₹{amount:,.2f}',
@@ -10070,7 +10071,7 @@ def api_attendance_transaction():
                         'messages': [{'category': 'error', 'text': too_early}],
                         'day': _day_payload(on_date)}), 200
 
-    question, twin = already_written(worker, txn_type, amount, on_date)
+    question, written = before_writing(worker, txn_type, amount, on_date)
     if question:
         return question
     txn = WorkerTransaction(
@@ -10079,8 +10080,7 @@ def api_attendance_transaction():
         created_by=current_user.id, created_at=_pressed_at(),
     )
     db.session.add(txn)
-    if twin:
-        tell_twice(txn)
+    written(txn)
     db.session.commit()
 
     messages = [{'category': 'success',
@@ -10243,13 +10243,16 @@ def ask_above(worker):
 
     A month of his pay. Asked on the phone before it is sent, and not refused
     here: with no internet nobody would be there to answer."""
-    if not may_see_pay(worker):
-        return ASK_ABOVE
-    worker = terms.on(worker, today_ist())
+    return may_see_pay(worker) and month_of_pay(worker) or ASK_ABOVE
+
+
+def month_of_pay(worker, day=None):
+    """What a month is worth to them at the rate of that day. 0 without a rate."""
+    worker = terms.on(worker, day or today_ist())
     month = {'monthly': worker.monthly_salary, 'daily': (worker.daily_rate or 0) * 30,
              'hourly': (worker.hourly_rate or 0) * 30 * float(worker.standard_working_hours or 8),
              'project': worker.project_rate}.get(worker.pay_type)
-    return int(round(month or 0)) or ASK_ABOVE
+    return int(round(month or 0))
 
 
 #: The first part of a note's category, before the number of the entry nobody
@@ -10265,6 +10268,24 @@ Twice = namedtuple('Twice', 'entries spare since')
 SAME_TODAY = '{who}: {sum}, {what}. The same is already written for today{by}. Write it again?'
 SAME_DAY = '{who}: {sum}, {what}. The same is already written for {day}{by}. Write it again?'
 
+#: Money put into a hand before it is earned. offline-sync.js has the same three.
+IN_ADVANCE = ('advance', 'cash_advance', 'loan')
+
+#: The category of a note, as TWICE: with this entry the advances of a month came
+#: to more than the month is worth, and no owner has said yes to it.
+OVER = 'over:'
+
+#: `entries`, those no owner was asked about; what the month's advances come to
+#: now, and what the month is worth (0 without a rate).
+Over = namedtuple('Over', 'entries worker day total pay since')
+
+#: The question about it, on the phone too. The second is for a worker without a
+#: rate. The third is for a mukadam, and about what they wrote themselves: the
+#: others would tell them what the worker earns, or is given by the owner.
+MONTH_OVER = '{who}: with this, the advances of {month} come to {sum}. That is more than one month of pay ({pay}). Write it?'
+MONTH_SUM = '{who}: with this, the advances of {month} come to {sum}. Is that right?'
+MONTH_YOURS = '{who}: with this, the advances you wrote for {month} come to {sum}. Is that right?'
+
 
 def same_money(worker_id, txn_type, amount, on_date):
     """Every entry that says the very same, oldest first: the worker, the day,
@@ -10275,22 +10296,44 @@ def same_money(worker_id, txn_type, amount, on_date):
         func.abs(WorkerTransaction.amount - amount) < 0.005).order_by(WorkerTransaction.id).all()
 
 
+def before_writing(worker, txn_type, amount, on_date, changing=None):
+    """(the answer that asks, what is to be done with the entry once it is there).
+
+    Whoever writes money is asked when the same is written already, and when the
+    month's advances come to more than the month is worth. Both in one question,
+    and a yes is to both. `changing` is an entry being put right."""
+    if changing and changing.status != 'active':
+        return None, lambda txn: None   # it counts for nothing
+    # One at a time for one worker. Two phones that find the signal together
+    # would each look before the other had written.
+    db.session.query(Worker.id).filter_by(id=worker.id).with_for_update(key_share=True).first()
+    same, twin = already_written(worker, txn_type, amount, on_date, changing)
+    month, unasked = above_the_month(worker, txn_type, amount, on_date, changing)
+    asked = [one for one in (same, month) if one]
+    if asked:
+        words = '\n\n'.join(one.pop('ask') for one in asked)
+        return (jsonify({'success': False, 'ask': words, **(same or {}), **(month or {})}), 409), None
+
+    def written(txn):
+        if twin:
+            tell_twice(txn)
+        if unasked:
+            tell_over(txn)
+    return None, written
+
+
 def already_written(worker, txn_type, amount, on_date, changing=None):
-    """(the question to answer with, the entry that is there already).
+    """(the question, the entry that is there already).
 
     A mukadam gives a worker 700 and writes it, the owner hears of it and writes
     it too, and 1,400 is cut from the wages. So whoever writes it second is
     asked, once. A yes comes back with the same entry, and how many they were
     told of ('again'): one more since then is another question. Where nobody can
     be asked the money was handed over all the same: it is written, and the owner
-    is told (tell_twice). `changing` is an entry being put right."""
-    if changing and (changing.status != 'active' or (
-            (changing.worker_id, changing.txn_type, changing.date) == (worker.id, txn_type, on_date)
-            and abs(changing.amount - amount) < 0.005)):
-        return None, None               # it counts for nothing, or stays the same money
-    # One at a time for one worker. Two phones that find the signal together
-    # would each look before the other had written.
-    db.session.query(Worker.id).filter_by(id=worker.id).with_for_update(key_share=True).first()
+    is told (tell_twice)."""
+    if changing and ((changing.worker_id, changing.txn_type, changing.date) == (worker.id, txn_type, on_date)
+                     and abs(changing.amount - amount) < 0.005):
+        return None, None               # it stays the same money
     same = same_money(worker.id, txn_type, amount, on_date)
     if len(same) <= parse_int(request.form.get('again'), 0):
         return None, None
@@ -10300,17 +10343,86 @@ def already_written(worker, txn_type, amount, on_date, changing=None):
     words = i18n.translate(SAME_TODAY if on_date == today_ist() else SAME_DAY, lang).format(
         who=worker.full_name, sum=money.money(amount), what=i18n.translate(TRANSACTION_TYPE_LABELS[txn_type], lang),
         day=i18n.format_date(on_date, '%d %B', lang).lstrip('0'), by=by and ' (%s)' % by)
-    return (jsonify({'success': False, 'ask': words, 'same': len(same)}), 409), None
+    return {'ask': words, 'same': len(same)}, None
+
+
+def advances_of(worker_id, day, by=None):
+    """What the advances of that day's month come to: the sum that Transactions
+    and the box on the worker's card have under that word. `by`: of one login."""
+    first, txn = day.replace(day=1), WorkerTransaction
+    found = db.session.query(func.sum(txn.amount)).filter(
+        txn.worker_id == worker_id, txn.txn_type.in_(TRANSACTION_DEDUCTION_TYPES), txn.status == 'active',
+        txn.date >= first, txn.date < (first + timedelta(days=32)).replace(day=1))
+    return round(float((found.filter(txn.created_by == by) if by else found).scalar() or 0), 2)
+
+
+def goes_past(before, now, month):
+    """Whether a month's advances go past what the month is worth, or past ten
+    days' pay more than that, or twenty, and so on. offline-sync.js counts alike.
+
+    Asked at every one of them, whoever has a loan of more than a month would
+    have a question at each two hundred rupees, and a question that is always
+    there is pressed away unread."""
+    def past(total):
+        return -(-3 * (round(total * 100) - month * 100) // (month * 100))
+    return now > month and (before <= month or past(now) > past(before))
+
+
+def above_the_month(worker, txn_type, amount, on_date, changing=None):
+    """(the question, whether the owner is to be told).
+
+    One sum above a month's pay is asked about on the phone (ask_above). Two
+    thousand here and three there were not, and nobody saw that together they
+    were more than the worker will earn. So the advance that takes the month past
+    its pay is asked about, and then each that takes it ten days' pay further. A
+    yes comes back with the sum it was said to ('so_much'): more than that by
+    then is another question.
+
+    The owner is told where no owner said yes: it waited on a phone, or a mukadam
+    wrote it. The mukadam is asked by a round sum and is not told that the owner
+    is: from that they would know what the worker earns."""
+    if txn_type not in IN_ADVANCE:
+        return None, False
+    sees, yes = may_see_pay(worker), parse_float(request.form.get('so_much'), 0.0) + 0.005
+
+    def with_this(by=None):
+        """What the month comes to with this entry, and what it came to until now."""
+        there = advances_of(worker.id, on_date, by)
+        was = (changing.amount if changing and changing.is_deduction and changing.worker_id == worker.id
+               and changing.date.replace(day=1) == on_date.replace(day=1)
+               and by in (None, changing.created_by) else 0)
+        return round(there - was + amount, 2), there
+
+    asks, before = with_this()
+    pay = month_of_pay(worker, on_date)
+    over = above = goes_past(before, asks, pay or ASK_ABOVE)
+    if not sees:
+        asks, before = with_this(current_user.id)
+        above = goes_past(before, asks, ASK_ABOVE)
+    # Above it all by itself: that has been asked, where it was typed.
+    said = asks <= yes or amount > ask_above(worker)
+    if above and not said and 'month' in request.headers.get(CAN_ASK_HEADER, ''):
+        lang = _current_lang()
+        words = i18n.translate((MONTH_OVER if pay else MONTH_SUM) if sees else MONTH_YOURS, lang).format(
+            who=worker.full_name, sum=money.money(asks), pay=money.money(pay),
+            month=i18n.format_date(on_date, '%B' if on_date.year == today_ist().year else '%B %Y', lang))
+        return {'ask': words, 'so_much': asks}, False
+    return None, over and not (current_user.is_admin and said)
+
+
+def writer_of(txn):
+    """'by Vikram', 'by you', or nothing where that is not known any more."""
+    lang, who = _current_lang(), db.session.get(User, txn.created_by) if txn.created_by else None
+    name = who and who.account_id == txn.account_id and (who.full_name or who.username)
+    return name and (i18n.translate('by you', lang) if who.id == current_user.id
+                     else i18n.translate('by %(name)s', lang) % {'name': name}) or ''
 
 
 def written_by(txn):
     """'by Vikram, 10:05 AM', and the day too when it is not the entry's own."""
     lang, at = _current_lang(), txn.created_at
-    who = db.session.get(User, txn.created_by) if txn.created_by else None
-    name = who and who.account_id == txn.account_id and (who.full_name or who.username)
     return ', '.join(piece for piece in (
-        name and (i18n.translate('by you', lang) if who.id == current_user.id
-                  else i18n.translate('by %(name)s', lang) % {'name': name}),
+        writer_of(txn),
         at and at.date() != txn.date and i18n.format_date(at, '%d %b', lang).lstrip('0'),
         _fmt_clock(at)) if piece)
 
@@ -10338,6 +10450,34 @@ def written_twice():
         if len(same) > 1:
             found[same[0].id] = Twice(same, spare_of(same), note.created_at)
     return list(found.values())
+
+
+def tell_over(txn):
+    """No owner was asked about the month: they are told behind the bell, and on
+    their phone."""
+    db.session.flush()              # it has no number until then
+    db.session.add(Notification(title='Advances above a month of pay', body=' · '.join((
+        txn.worker.full_name, money.money(txn.amount), TRANSACTION_TYPE_LABELS[txn.txn_type],
+        txn.date.strftime('%d %b %Y'))), category=OVER + str(txn.id)))
+
+
+def over_the_month():
+    """Whose advances of a month came to more than the month is worth, by an entry
+    no owner was asked about. Until the owner says it is right, or it is so no
+    more: an entry was cancelled, or the rate went up."""
+    if not current_user.is_admin:
+        return []
+    told = {parse_int(note.category[len(OVER):], 0): note.created_at for note in Notification.query.filter(
+        Notification.category.startswith(OVER), Notification.is_read.is_(False))}
+    found = {}
+    for txn in WorkerTransaction.query.filter(
+            WorkerTransaction.id.in_(told), WorkerTransaction.status == 'active', WorkerTransaction.txn_type.in_(IN_ADVANCE)
+            ).options(joinedload(WorkerTransaction.worker)).order_by(WorkerTransaction.id) if told else ():
+        found.setdefault((txn.worker_id, txn.date.replace(day=1)), []).append(txn)
+    rows = [Over(entries, entries[0].worker, first, advances_of(worker_id, first),
+                 month_of_pay(entries[0].worker, max(txn.date for txn in entries)), max(told[txn.id] for txn in entries))
+            for (worker_id, first), entries in found.items()]
+    return [row for row in rows if row.total > (row.pay or ASK_ABOVE)]
 
 
 def spare_of(same):
@@ -10470,6 +10610,26 @@ def twice_answer(txn_id):
     return redirect(url_for('money_twice') if request.form.get('from') == 'list' and written_before() else url_for('notifications'))
 
 
+@app.route('/notifications/over/<int:txn_id>', methods=['POST'])
+@admin_required
+def over_answer(txn_id):
+    """The owner has looked at what a month's advances come to: it is right. Said
+    of the sum that was shown. Whatever is given after it is told of again."""
+    one_at_a_time()
+    txn = tenant_get_or_404(WorkerTransaction, txn_id)
+    card = next((one for one in over_the_month() if txn in one.entries), None)
+    if not card:
+        flash('This has been answered already.', 'info')
+    elif request.form.get('shown') != '%.2f' % card.total:
+        flash('It was changed meanwhile. Look again.', 'warning')
+    else:
+        for note in Notification.query.filter(Notification.category.in_([OVER + str(one.id) for one in card.entries])):
+            note.is_read = True
+        db.session.commit()
+        flash('Noted. If more is given in that month, you will be told again.', 'success')
+    return redirect(url_for('notifications'))
+
+
 def marks_of(same):
     """Which entries an answer is about."""
     return '-'.join(str(t.id) for t in same)
@@ -10479,7 +10639,7 @@ def listed_notes():
     """The notes that are lines in the list. The rest are cards over it, or say
     that a card was marked as read."""
     kind = func.coalesce(Notification.category, '')
-    return Notification.query.filter(db.not_(kind.startswith(TWICE)), db.not_(kind.startswith(SEEN)))
+    return Notification.query.filter(*(db.not_(kind.startswith(card)) for card in (TWICE, OVER, SEEN)))
 
 
 def money_lately():
@@ -10492,6 +10652,27 @@ def money_lately():
     if not current_user.is_admin:
         rows = rows.filter(WorkerTransaction.created_by == current_user.id)
     return [[worker_id, kind, amount, day.isoformat()] for worker_id, kind, amount, day in rows]
+
+
+def money_this_month():
+    """Which month it is, and {worker: [what their advances of it come to, what is
+    asked above, which words]}, for a phone with no signal, as above_the_month has
+    it: words 0 with the pay, 1 where no rate is written, 2 for a mukadam, of what
+    they wrote themselves."""
+    today, admin = today_ist(), current_user.is_admin
+    said = {'month': today.strftime('%Y-%m'), 'of': {}}
+    if not (admin or current_user.is_worker and current_user.can_record_transactions):
+        return said
+    people = Worker.query.filter_by(status='active').all() if admin else _supervisor_team(current_user)
+    txn = WorkerTransaction
+    had = db.session.query(txn.worker_id, func.sum(txn.amount)).filter(
+        txn.txn_type.in_(TRANSACTION_DEDUCTION_TYPES), txn.status == 'active',
+        txn.date >= today.replace(day=1), txn.date <= today).group_by(txn.worker_id)
+    had = dict(tuple(row) for row in (had if admin else had.filter(txn.created_by == current_user.id)))
+    for worker in people:
+        pay = admin and month_of_pay(worker)
+        said['of'][worker.id] = [round(float(had.get(worker.id, 0)), 2), pay or ASK_ABOVE, 0 if pay else 1 if admin else 2]
+    return said
 
 
 def may_record_transaction_for(user, worker):
@@ -10567,7 +10748,7 @@ def api_worker_transaction():
 
     if messages:
         return jsonify({'success': False, 'messages': messages}), 400
-    question, twin = already_written(worker, txn_type, amount, on_date)
+    question, written = before_writing(worker, txn_type, amount, on_date)
     if question:
         return question
 
@@ -10580,8 +10761,7 @@ def api_worker_transaction():
         payment_mode=mode, reference_no=reference, created_at=_pressed_at(),
     )
     db.session.add(txn)
-    if twin:
-        tell_twice(txn)
+    written(txn)
 
     # Money booked by somebody who is not an administrator should be visible
     # to one without their having to go looking, the same way attendance

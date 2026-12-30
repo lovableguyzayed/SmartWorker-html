@@ -1,4 +1,5 @@
-{# The money of the last three days, on every screen it is written on. The phone
-   looks here, with no signal, whether the same is written already
-   (static/js/offline-sync.js, sureOnPhone). #}
-<div id="money-lately" hidden data-lately='{{ money_lately()|tojson }}'></div>
+{# The money of the last three days, on every screen it is written on, and what
+   the advances of this month come to for each worker. The phone looks here, with
+   no signal, whether the same is written already, and whether it is getting more
+   than the month is worth (static/js/offline-sync.js, sureOnPhone). #}
+<div id="money-lately" hidden data-lately='{{ money_lately()|tojson }}' data-month='{{ money_this_month()|tojson }}'></div>

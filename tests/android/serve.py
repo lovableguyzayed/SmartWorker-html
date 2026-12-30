@@ -115,6 +115,28 @@ def written(after):
         include_all_tenants=True).filter(m.WorkerTransaction.id > after).order_by(m.WorkerTransaction.id)])
 
 
+@app.route('/_test/mukadam/<name>/<int:amount>')
+def by_a_mukadam(name, amount):
+    """An advance written by somebody else on another phone, whom no owner was asked by."""
+    with app.test_client() as phone:
+        worker = m.Worker.query.execution_options(include_all_tenants=True).filter_by(account_id=A, full_name=name).one()
+        head = m.User.query.filter_by(username='tola').first()
+        if not head:
+            theirs = m.Worker.query.execution_options(include_all_tenants=True).filter_by(account_id=A, full_name='Mohan Lal').one()
+            head = m.User(username='tola', email='tola@x.test', phone='9811101505', full_name='Mohan Lal', role='worker', account_id=A, worker_id=theirs.id,
+                          can_mark_attendance=True, can_record_transactions=True, assigned_worker_ids=str(worker.id))
+            head.set_password('namuna12345')
+            db.session.add(head)
+            db.session.commit()
+        app.config['WTF_CSRF_ENABLED'] = False
+        try:
+            phone.post('/login', data={'username': '9811101505', 'password': 'namuna12345'})
+            said = phone.post('/me/team/transaction', data={'worker_id': worker.id, 'txn_type': 'advance', 'amount': amount, 'date': today_ist().isoformat()})
+        finally:
+            app.config['WTF_CSRF_ENABLED'] = True
+    return jsonify(said.status_code)
+
+
 @app.route('/_test/men/<int:after>')
 def men(after):
     """Whoever was added after that number: [[number, name, mobile, rate, days marked]]"""
