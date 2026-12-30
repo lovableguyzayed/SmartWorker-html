@@ -53,7 +53,7 @@ adb('uninstall', PKG)
 
 print('\n== the first with the one key ==', flush=True)
 check('it goes on', (put('first.apk'), version()), ('Success', '1.5.0'))
-launch()
+settled()
 if not check('it opens, and he signs in', bool(sign_in('9811101501', 'namuna12345'))):
     why()
     photo('00-what-is-there')

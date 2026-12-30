@@ -55,7 +55,7 @@ def until(found, seconds=30, step=1.0):
 # ── The page inside the app ──────────────────────────────────────────────────
 
 def pages():
-    pid = sh('pidof ' + PKG).strip()
+    pid = sh('pidof ' + PKG, ok=True).strip()
     if not pid:
         return []
     adb('forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + pid.split()[0])
@@ -197,6 +197,28 @@ def launch():
             return
         print('    not open yet, %d: %s' % (n + 1, ' '.join(said.split())[-160:]), flush=True)
     raise SystemExit('The app does not open on this emulator. Nothing was looked at.')
+
+
+def settled(quiet=60, most=300):
+    """The app open, on a phone that has come to rest.
+
+    An emulator that has only just been turned on takes the app away in its first two
+    minutes, some days: before the first sign-in, or right after it, and then everything
+    that follows is "not signed in". What Android says of it is written down, and the
+    checks begin once the app has stood open for a minute."""
+    launch()
+    end, since, pid = time.time() + most, time.time(), sh('pidof ' + PKG, ok=True).strip()
+    while time.time() < end and time.time() - since < quiet:
+        time.sleep(3)
+        now = sh('pidof ' + PKG, ok=True).strip()
+        if now == pid:
+            continue
+        print('    the app was taken away after %d seconds: %s' % (
+            time.time() - since, ' '.join(sh('dumpsys activity exit-info ' + PKG, ok=True).split())[:700]), flush=True)
+        if not now:
+            launch()
+            now = sh('pidof ' + PKG, ok=True).strip()
+        since, pid = time.time(), now
 
 
 def internet(on):

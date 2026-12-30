@@ -121,7 +121,7 @@ adb('reverse', 'tcp:5000', 'tcp:5000')
 sh('pm grant %s android.permission.CAMERA' % PKG, ok=True)
 
 print('== the language is changed inside the app ==', flush=True)
-launch()
+settled()
 if not check('the owner signs in', bool(sign_in(OWNER, PASSWORD))):
     raise SystemExit('Nobody is signed in. There is nothing to look at.')
 visit('/profile')
